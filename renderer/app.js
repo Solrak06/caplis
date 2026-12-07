@@ -173,7 +173,7 @@ function fitStage() {
 }
 
 // ---------- Línea de tiempo ----------
-const hasOverlayTracks = () => ({ text: (state.texts || []).length > 0, fx: (state.fx || []).length > 0 });
+const hasOverlayTracks = () => ({ text: (state.texts || []).length > 0, fx: (state.fx || []).length > 0, subs: !!(state.captions && (state.captions.items || []).length) });
 // Textos/efectos que coinciden en el tiempo van en filas distintas de su pista (si no, uno tapa al otro)
 const OV_ROW = 22;
 function ovDur(item, kind) { return kind === 'text' ? item.end - item.start : (item.dur ?? (CAT && CAT._raw.IMPACTS[item.type] ? CAT._raw.IMPACTS[item.type].dur : 0.3)); }
@@ -192,6 +192,7 @@ function renderHeads() {
   const ov = hasOverlayTracks();
   if (ov.text) { const d = document.createElement('div'); d.className = 'tl-head thin'; d.style.height = ovHeight(ovRows(state.texts, 'text').n) + 'px'; d.innerHTML = `${icon('text')}<span>Texto</span>`; h.append(d); }
   if (ov.fx) { const d = document.createElement('div'); d.className = 'tl-head thin'; d.style.height = ovHeight(ovRows(state.fx, 'fx').n) + 'px'; d.innerHTML = `${icon('fx')}<span>Efectos</span>`; h.append(d); }
+  if (ov.subs) { const d = document.createElement('div'); d.className = 'tl-head thin'; d.style.height = ovHeight(1) + 'px'; d.innerHTML = `${icon('cc')}<span>Subtítulos</span>`; h.append(d); }
   const main = document.createElement('div'); main.className = 'tl-head main'; main.innerHTML = `${icon('media')}<span>Vídeo</span>`; h.append(main);
   state.audioLanes.forEach((lane, i) => {
     const d = document.createElement('div'); d.className = 'tl-head';
@@ -295,6 +296,17 @@ function renderTracks() {
     const { rowOf, n } = ovRows(list, kind);
     const t = document.createElement('div'); t.className = 'track thin'; t.dataset.kind = kind; t.style.height = ovHeight(n) + 'px';
     (list || []).forEach((x) => { const el = makeOverlayEl(x, kind); el.style.top = (2 + (rowOf.get(x.id) || 0) * OV_ROW) + 'px'; el.style.height = (OV_ROW - 3) + 'px'; el.style.bottom = 'auto'; t.append(el); });
+    tr.append(t);
+  }
+  if (ov.subs) { // una fila con cada frase: clic = ir allí y editarla
+    const t = document.createElement('div'); t.className = 'track thin'; t.dataset.kind = 'subs'; t.style.height = ovHeight(1) + 'px';
+    state.captions.items.forEach((c, i) => {
+      const el = document.createElement('div'); el.className = 'clip ov subs';
+      el.style.left = c.start * PPS + 'px'; el.style.width = Math.max(6, (c.end - c.start) * PPS - 2) + 'px'; el.style.top = '2px'; el.style.height = (OV_ROW - 3) + 'px'; el.style.bottom = 'auto';
+      el.title = c.text; el.innerHTML = `<div class="label">${esc(c.text)}</div>`;
+      el.addEventListener('mousedown', (e) => { e.preventDefault(); e.stopPropagation(); seek(c.start + 0.01); openTab('subs'); const ta = $(`#subList .sub-row[data-i="${i}"] textarea`); if (ta) { ta.scrollIntoView({ block: 'center' }); ta.focus(); } });
+      t.append(el);
+    });
     tr.append(t);
   }
   const vt = document.createElement('div'); vt.className = 'track main' + (state.video.length ? '' : ' empty'); vt.dataset.kind = 'video';
@@ -418,7 +430,7 @@ function fxSummary(fx) {
   return p.length ? p.map((x) => `<span class="chip">${esc(x)}</span>`).join('') : '<span class="muted small">Natural, sin movimiento</span>';
 }
 function openTab(name) { const b = $(`.tabs button[data-tab="${name}"]`); if (b && !b.classList.contains('active')) b.click(); }
-const ASPECTS = [['1920x1080', '16:9', 'YouTube'], ['1080x1920', '9:16', 'Shorts'], ['1080x1080', '1:1', 'Cuadrado'], ['1080x1350', '4:5', 'Instagram']];
+const ASPECTS = [['1920x1080', '16:9', 'YouTube'], ['1080x1920', '9:16', 'Reels · TikTok'], ['1080x1080', '1:1', 'Cuadrado'], ['1080x1350', '4:5', 'Instagram']];
 function renderInspector() {
   const box = $('#inspector'); const c = selectedClip();
   if (!c) { renderProjectInspector(box); return; }
@@ -505,7 +517,7 @@ function renderProjectInspector(box) {
       <div class="lbl">Formato</div>
       <div class="aspect-pick" id="prjAspect">${ASPECTS.map(([v, a, s]) => { const [w, h] = v.split('x'); return `<button data-v="${v}"><span class="ar" style="aspect-ratio:${w}/${h}"></span>${a}<small>${s}</small></button>`; }).join('')}</div>
       <div class="lbl">Encuadre del vídeo</div>
-      <div class="seg" id="prjFit"><button data-v="contain" title="Se ve entero, con barras si no encaja">Ajustar</button><button data-v="cover" title="Llena la pantalla recortando los bordes">Rellenar</button></div>
+      <div class="seg" id="prjFit"><button data-v="contain" title="Se ve entero, con barras negras si no encaja">Entero</button><button data-v="cover" title="Llena la pantalla recortando los bordes">Llenar</button></div>
     </div>
     <div class="group">
       <div class="stat"><span>Duración</span><b>${fmtShort(totalDur())}</b></div>
@@ -1298,6 +1310,9 @@ function openExportDialog() {
   if ((state.texts || []).length) parts.push(state.texts.length + ' textos');
   if (state.captions && state.captions.burn && (state.captions.items || []).length) parts.push('con subtítulos');
   $('#expSummary').textContent = parts.join(' · ');
+  const cur = `${state.settings.width}x${state.settings.height}`;
+  $('#expAspect').innerHTML = ASPECTS.map(([v, a, s]) => { const [w, h] = v.split('x'); return `<button data-v="${v}" class="${v === cur ? 'on' : ''}"><span class="ar" style="aspect-ratio:${w}/${h}"></span>${a}<small>${s}</small></button>`; }).join('');
+  $$('#expAspect button').forEach((b) => b.onclick = () => { setAspect(b.dataset.v); openExportDialog(); });
   const mk = state.settings.master || (SOLO ? 'shorts' : 'none'); $('#expMaster').value = mk;
   $$('#expMasterPick button').forEach((b) => b.classList.toggle('on', b.dataset.v === mk));
   $('#exportDialog').classList.remove('hidden');
@@ -1549,8 +1564,9 @@ function renderLibRoots() {
   let el = $('#libRoots'); if (!el) { el = document.createElement('div'); el.id = 'libRoots'; el.className = 'lib-roots'; $('#libGroups').before(el); }
   const mine = (libData && libData.userRoots) || [];
   el.innerHTML = `<div class="lr-list">${mine.map((d) => `<span class="lr-chip" title="${esc(d)}">${esc(d.split(/[\/]/).pop())}<button data-rm="${esc(d)}" title="Quitar de la biblioteca (no borra nada)">×</button></span>`).join('')}
-    <button id="libAddRoot" class="ghost small">＋ Añadir carpeta</button></div>
+    <button id="libImportFile" class="primary small">＋ Importar música o sonido…</button><button id="libAddRoot" class="ghost small" title="Muestra aquí todos los audios de una carpeta tuya">＋ Añadir carpeta</button></div>
     <div class="lr-free muted small">Música gratis y legal: <a data-url="https://www.youtube.com/audiolibrary">Biblioteca de YouTube</a> · <a data-url="https://pixabay.com/music/">Pixabay Music</a> · <a data-url="https://freesound.org/">Freesound</a></div>`;
+  $('#libImportFile', el).onclick = async () => { const files = await caplis.openMedia(); for (const f of files || []) { if (/\.(mp3|wav|m4a|aac|flac|ogg|opus)$/i.test(f)) await addLibraryAudio(f); else toast('Eso no es un audio: impórtalo desde Medios.', { err: true }); } };
   $('#libAddRoot', el).onclick = async () => { const r = await caplis.audioAddRoot(); if (r) { libData = null; loadLibrary(); } };
   $$('[data-rm]', el).forEach((b) => b.onclick = async () => { await caplis.audioRemoveRoot(b.dataset.rm); libData = null; loadLibrary(); });
   $$('[data-url]', el).forEach((a) => a.onclick = () => caplis.openExternal(a.dataset.url));
@@ -1698,6 +1714,7 @@ function refreshSubSources() {
   state.video.forEach((c) => { if (c.audioOverride && state.media[c.audioOverride]) voices.push({ id: c.audioOverride, name: state.media[c.audioOverride].name, voice: true }); const m = state.media[c.mediaId]; if (m && m.hasAudio) voices.push({ id: c.mediaId, name: m.name + ' (vídeo)' }); });
   voices.sort((a, b) => (b.voice ? 1 : 0) - (a.voice ? 1 : 0));
   const seen = new Set(); sel.innerHTML = '';
+  if (state.video.length) { const o = document.createElement('option'); o.value = '__mix__'; o.textContent = 'Todo el vídeo (lo que se oye) · recomendado'; sel.append(o); }
   for (const v of voices) { if (seen.has(v.id)) continue; seen.add(v.id); const o = document.createElement('option'); o.value = v.id; o.textContent = v.name; sel.append(o); }
   $('#btnTranscribe').disabled = !voices.length; $('#btnTranscript').disabled = !voices.length;
   $('#subNote').textContent = voices.length ? 'La IA trabaja en tu PC; tarda más o menos lo que dura el audio.' : 'Añade un vídeo o una pista con voz para transcribir.';
@@ -1724,19 +1741,31 @@ function captureStyle() {
   };
   state.captions.burn = $('#subBurn').checked;
 }
+// Una palabra suelta pegada a la frase anterior («fría.») se une a ella: se lee mejor.
+function mergeOrphans(segs) {
+  const out = [];
+  for (const sg of segs) {
+    const prev = out[out.length - 1];
+    const words = String(sg.text || '').trim().split(/\s+/).filter(Boolean).length;
+    if (prev && words <= 1 && sg.start - prev.end < 0.25 && String(prev.text).length < 60) { prev.text = (prev.text.trim() + ' ' + sg.text.trim()); prev.end = sg.end; if (prev.words && sg.words) prev.words = prev.words.concat(sg.words); }
+    else out.push({ ...sg });
+  }
+  return out;
+}
 async function runTranscribe() {
-  if (!(await caplis.subsAvailable())) { toast('faster-whisper no está instalado. Ejecuta: pip install faster-whisper', { err: true }); return; }
-  const m = state.media[$('#subSource').value]; if (!m) return;
+  if (!(await caplis.subsAvailable())) { toast('Los subtítulos automáticos no están instalados: instálalos con el botón de arriba.', { err: true }); return; }
+  const mix = $('#subSource').value === '__mix__';
+  const m = state.media[$('#subSource').value]; if (!m && !mix) return;
   try {
     showJob('Transcribiendo con IA local…', false);
-    const res = await caplis.transcribe({ file: m.path, model: $('#subModel').value, lang: $('#subLang').value });
+    const res = await caplis.transcribe(mix ? { project: exportProject(), model: $('#subModel').value, lang: $('#subLang').value } : { file: m.path, model: $('#subModel').value, lang: $('#subLang').value });
     hideJob();
     state.captions = state.captions || {};
-    state.captions.items = res.segments || [];
+    state.captions.items = mergeOrphans(res.segments || []);
     captureStyle();
     $('#subStyle').classList.remove('hidden');
     renderSubList(); renderAll(); snapshot();
-    toast(state.captions.items.length + ' subtítulos generados.');
+    toast(state.captions.items.length ? `${state.captions.items.length} subtítulos listos: ya se ven en el vídeo. Corrige el texto en la lista de abajo; saldrán en el MP4.` : 'No se ha entendido ninguna frase. ¿Hay voz en el audio elegido?');
   } catch (e) { hideJob(); toast('Error al transcribir: ' + e.message, { err: true }); }
 }
 async function runTranscript() {
@@ -2394,7 +2423,7 @@ function wire() {
   $('#btnEnhance').onclick = runEnhance;
   $('#btnTts').onclick = runTts;
   initNarrYo();
-  $('#btnSave').onclick = () => saveProject(false);
+  $('#btnSave').onclick = () => saveVersion();
   $('#verSave').onclick = saveVersion;
   $('#verPreviewExit').onclick = (e) => { e.stopPropagation(); exitVersionPreview(); };
   $('#verPreviewRestore').onclick = (e) => { e.stopPropagation(); restoreVersion(previewingVersion); };

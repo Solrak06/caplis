@@ -451,7 +451,7 @@
       <button id="btnZoomIn" class="ghost icon-only" title="Acercar (+)"><svg class="ic"><use href="#i-zoomin"/></svg></button>
       <button id="btnZoomFit" class="ghost icon-only" title="Ver todo (Z)"><svg class="ic"><use href="#i-fit"/></svg></button>
       <span class="tl-sep"></span>
-      <button id="btnSave" class="ghost" title="Guardar (Ctrl+S)"><svg class="ic"><use href="#i-save"/></svg> Guardar</button>
+      <button id="btnSave" class="ghost" title="Todo se guarda solo. Esto guarda además un punto al que volver en «Versiones» (Ctrl+S)"><svg class="ic"><use href="#i-save"/></svg> Guardar versión</button>
       <button id="btnExport" class="ghost" title="Descargar el vídeo final"><svg class="ic"><use href="#i-down"/></svg> Descargar MP4</button>
       <button id="btnApprove" class="primary only-suite" title="Aprobar: exporta el MP4 en alta + portada y lo manda a Noctplan (listo para subir al canal)">✓ Aprobar → Noctplan</button>
     </div>
@@ -541,6 +541,8 @@
     <div class="modal-card">
       <h2>Descargar vídeo</h2>
       <p class="muted small" id="expSummary">Se unirá todo el montaje en un único MP4.</p>
+      <label class="field">Formato del vídeo</label>
+      <div class="aspect-pick" id="expAspect"></div>
       <label class="field">Calidad</label>
       <div class="seg" id="expQualityPick">
         <button data-v="rapida" title="Archivo más ligero, se crea antes. Bien para revisar o mandar por WhatsApp">Borrador</button><button data-v="normal" class="on" title="Recomendada para subir a redes">Normal</button><button data-v="alta" title="Máxima calidad: tarda más y pesa más">Alta</button>

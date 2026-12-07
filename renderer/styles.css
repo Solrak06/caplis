@@ -619,3 +619,12 @@ kbd { display: inline-block; min-width: 18px; text-align: center; padding: 1px 6
 .done-ic { width: 58px; height: 58px; margin: 4px auto 12px; border-radius: 50%; display: grid; place-items: center; font-size: 28px; color: #fff; background: linear-gradient(135deg, #3ccf7f, #1f9a5a); box-shadow: 0 10px 30px -10px #3ccf7f; }
 .done-actions { display: flex; gap: 8px; justify-content: center; margin-top: 18px; }
 .modal-actions .spacer { flex: 1; }
+
+/* Simulación 1: botón + siempre visible y bordes de recorte visibles */
+.media-item .add { opacity: .85; }
+.clip .h::after { content: ''; position: absolute; top: 30%; bottom: 30%; left: 3px; width: 3px; border-radius: 2px; background: #fff; opacity: 0; transition: opacity .12s; }
+.clip:hover .h::after, .clip.sel .h::after { opacity: .75; }
+.clip .h:hover::after { opacity: 1; background: var(--accent); }
+#exportDialog .modal-card { width: 520px; }
+.clip.ov.subs { background: #3b3a1f; border-color: #6b6630; }
+#subList textarea { field-sizing: content; height: auto !important; min-height: 22px; }

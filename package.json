@@ -10,6 +10,7 @@
     "check": "node scripts/selftest.mjs && node scripts/selftest-fx.mjs && node scripts/selftest-carousel.mjs"
   },
   "devDependencies": {
+    "@electron/packager": "^20.3.1",
     "electron": "^45.2.2"
   }
 }
