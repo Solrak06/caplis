@@ -1,0 +1,3 @@
+Sonidos de inicio de Noctcut, sintetizados con ffmpeg (scripts/make-starter-sounds.mjs).
+Libres de derechos: úsalos como quieras.
+Para añadir los tuyos: pestaña Sonidos → «Añadir carpeta».

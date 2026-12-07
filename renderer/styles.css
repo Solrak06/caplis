@@ -592,3 +592,11 @@ kbd { display: inline-block; min-width: 18px; text-align: center; padding: 1px 6
 .ctx-row span { flex: 1; }
 .ctx-row button { padding: 3px 7px; font-size: 11px; border-radius: 6px; background: var(--bg3); }
 .ctx-row button.on { background: var(--accent); color: #fff; border-color: transparent; }
+
+/* ---- Biblioteca: carpetas ---- */
+.lib-roots { display: grid; gap: 6px; margin: 2px 0 10px; }
+.lr-list { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+.lr-chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 4px 2px 9px; border-radius: 999px; background: var(--bg3); font-size: 11.5px; max-width: 100%; }
+.lr-chip button { border: 0; background: transparent; padding: 0 5px; font-size: 13px; color: var(--muted); }
+.lr-free a { color: #e7a3aa; cursor: pointer; text-decoration: underline dotted; }
+.lib-item[draggable=true] { cursor: grab; }

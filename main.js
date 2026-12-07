@@ -182,7 +182,18 @@ ipcMain.handle('text:save', async (_e, { text, name }) => {
 });
 
 // Biblioteca de audio (Audio para Videos)
-ipcMain.handle('audiolib:list', () => audiolib.library());
+// Ajustes del usuario (userData/ajustes.json): carpetas de sonidos propias, etc.
+const SETTINGS = () => path.join(DATA(), 'ajustes.json');
+const readSettings = () => { try { return JSON.parse(fs.readFileSync(SETTINGS(), 'utf8')) || {}; } catch { return {}; } };
+const writeSettings = (patch) => { const s = { ...readSettings(), ...patch }; fs.mkdirSync(DATA(), { recursive: true }); fs.writeFileSync(SETTINGS(), JSON.stringify(s, null, 1)); return s; };
+ipcMain.handle('audiolib:list', () => audiolib.library(readSettings().audioRoots || []));
+ipcMain.handle('audiolib:addRoot', async () => {
+  const r = await dialog.showOpenDialog(win, { title: 'Carpeta con tus sonidos o música', properties: ['openDirectory'] });
+  if (r.canceled || !r.filePaths[0]) return null;
+  const roots = [...new Set([...(readSettings().audioRoots || []), r.filePaths[0]])];
+  writeSettings({ audioRoots: roots }); return roots;
+});
+ipcMain.handle('audiolib:removeRoot', (_e, dir) => writeSettings({ audioRoots: (readSettings().audioRoots || []).filter((d) => d !== dir) }).audioRoots);
 ipcMain.handle('audiolib:usage', () => audiolib.usage(PROJECTS()));
 ipcMain.handle('audiolib:url', (_e, p) => fileUrl(p));
 

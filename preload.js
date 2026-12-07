@@ -59,6 +59,8 @@ contextBridge.exposeInMainWorld('caplis', {
   transcribe: (opts) => ipcRenderer.invoke('subs:transcribe', opts),
   // Biblioteca de audio
   audioLibrary: () => ipcRenderer.invoke('audiolib:list'),
+  audioAddRoot: () => ipcRenderer.invoke('audiolib:addRoot'),
+  audioRemoveRoot: (d) => ipcRenderer.invoke('audiolib:removeRoot', d),
   audioUsage: () => ipcRenderer.invoke('audiolib:usage'),
   audioUrl: (p) => ipcRenderer.invoke('audiolib:url', p),
   saveText: (text, name) => ipcRenderer.invoke('text:save', { text, name }),

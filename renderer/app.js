@@ -287,13 +287,15 @@ function renderTracks() {
 
 function setupDrop(trackEl, kind, lane) {
   trackEl.addEventListener('dragover', (e) => {
-    if (!e.dataTransfer.types.includes('text/media')) return;
+    if (!e.dataTransfer.types.includes('text/media') && !e.dataTransfer.types.includes('text/libpath')) return;
     e.preventDefault();
     let mk = $('#dropMarker'); if (!mk) { mk = document.createElement('div'); mk.id = 'dropMarker'; mk.className = 'drop-marker'; $('#tlInner').append(mk); }
     mk.style.left = Math.max(0, e.clientX - trackEl.getBoundingClientRect().left) + 'px';
   });
   trackEl.addEventListener('drop', (e) => {
     e.preventDefault(); $('#dropMarker')?.remove();
+    const lib = e.dataTransfer.getData('text/libpath');
+    if (lib) { addLibraryAudio(lib, Math.max(0, (e.clientX - trackEl.getBoundingClientRect().left) / PPS), e.dataTransfer.getData('text/libfolder'), kind === 'audio' ? lane : null); return; }
     const mediaId = e.dataTransfer.getData('text/media'); if (!mediaId) return;
     const m = state.media[mediaId]; if (!m) return;
     const t = Math.max(0, (e.clientX - trackEl.getBoundingClientRect().left) / PPS);
@@ -1408,9 +1410,10 @@ function renderLibrary() {
   const enLib = new Set(libData.groups.flatMap((g) => g.items.map((it) => it.path.toLowerCase())));
   const fuera = Object.values(libUso).filter((u) => !enLib.has(u.path.toLowerCase()));
   const usadas = Object.keys(libUso).length;
-  $('#libStats').textContent = `${libData.total} pistas en la biblioteca · ${usadas} usadas en proyectos${fuera.length ? ` (${fuera.length} fuera de la biblioteca)` : ''}`;
+  $('#libStats').textContent = `${libData.total} sonidos${usadas ? ` · ${usadas} usados en tus proyectos` : ''} · arrástralos a la línea de tiempo`;
   $$('#libFiltro button').forEach((b) => { b.classList.toggle('on', b.dataset.v === libFiltro); b.onclick = () => { libFiltro = b.dataset.v; renderLibrary(); }; });
-  if (!libData.total && !fuera.length) { box.innerHTML = '<p class="muted small">No se encontraron audios en «Audio para Videos».</p>'; return; }
+  renderLibRoots();
+  if (!libData.total && !fuera.length) { box.innerHTML = '<p class="muted small">No hay sonidos todavía. Pulsa «Añadir carpeta» y elige la carpeta donde guardas tu música o tus efectos.</p>'; return; }
   let shown = 0;
   const grupos = [...(fuera.length ? [{ name: 'Usadas en proyectos (fuera de la biblioteca)', items: fuera.map((u) => ({ path: u.path, name: `${u.uses[0].project} · ${u.name}`, folder: '' })) }] : []), ...libData.groups];
   grupos.forEach((g, gi) => {
@@ -1424,9 +1427,10 @@ function renderLibrary() {
       const row = document.createElement('div'); row.className = 'lib-item' + (on ? ' playing' : '');
       const us = usoDe(it);
       const badge = us.length ? `<span class="li-uso" title="${esc('Usada en:\n' + us.map((u) => '· ' + u.project + (u.role ? ' (' + u.role + ')' : '')).join('\n'))}">✓ ${us.length}</span>` : '<span class="li-uso nueva" title="Aún no se ha usado en ningún proyecto">nueva</span>';
+      row.draggable = true; row.addEventListener('dragstart', (e) => { e.dataTransfer.setData('text/libpath', it.path); e.dataTransfer.setData('text/libfolder', g.name || ''); });
       row.innerHTML = `<button class="li-play" title="${on ? 'Parar' : 'Escuchar'}">${icon(on ? 'pause' : 'play')}</button><span class="li-name" title="${esc(it.path)}">${esc(it.name.replace(/\.[^.]+$/, ''))}</span>${badge}<button class="li-add" title="Añadir en el cursor">${icon('plus')}</button>`;
       $('.li-play', row).onclick = () => toggleLibPlay(it.path);
-      $('.li-add', row).onclick = () => addLibraryAudio(it.path);
+      $('.li-add', row).onclick = () => addLibraryAudio(it.path, null, g.name);
       list.append(row);
     }
     det.append(list); box.append(det);
@@ -1437,11 +1441,26 @@ async function toggleLibPlay(p) {
   if (libPlayingPath === p) { libAudio.pause(); libPlayingPath = null; renderLibrary(); return; }
   libAudio.src = await caplis.audioUrl(p); libAudio.volume = previewVol; libAudio.play().catch(() => {}); libPlayingPath = p; renderLibrary();
 }
-async function addLibraryAudio(p) {
-  const info = await caplis.importMedia(p); state.media[info.path] = info;
-  const start = snapTime(playT); const lane = freeLaneAt(start, info.duration);
-  state.audioLanes[lane].push({ id: uid(), mediaId: info.path, in: 0, out: info.duration, start, volume: 1, fadeIn: 0, fadeOut: 0 });
-  renderAll(); snapshot(); toast('Sonido añadido en ' + fmtShort(start) + '.');
+async function addLibraryAudio(p, at = null, folder = '', laneWanted = null) {
+  let info; try { info = await caplis.importMedia(p); } catch (e) { toast('No se pudo añadir: ' + cleanErr(e), { err: true }); return; }
+  state.media[info.path] = info;
+  const music = ES_MUSICA.test(folder || '') || ES_MUSICA.test(info.name) || info.isMusic;
+  const start = at == null ? snapTime(playT) : snapTime(at);
+  const busy = (l) => state.audioLanes[l] && state.audioLanes[l].some((c) => start < c.start + (c.out - c.in) && start + info.duration > c.start);
+  const lane = laneWanted != null && !busy(laneWanted) ? laneWanted : freeLaneAt(start, info.duration);
+  state.audioLanes[lane].push({ id: uid(), mediaId: info.path, in: 0, out: info.duration, start, volume: music ? 0.5 : 1, fadeIn: 0, fadeOut: music ? 1 : 0, ...(music ? { role: 'music', ducking: true } : { role: 'sfx' }) });
+  renderAll(); snapshot(); toast((music ? 'Música' : 'Sonido') + ' añadid' + (music ? 'a' : 'o') + ' en ' + fmtShort(start) + (music ? ' (baja sola cuando hay voz).' : '.'));
+}
+// Carpetas de la biblioteca: el pack incluido y las del usuario
+function renderLibRoots() {
+  let el = $('#libRoots'); if (!el) { el = document.createElement('div'); el.id = 'libRoots'; el.className = 'lib-roots'; $('#libGroups').before(el); }
+  const mine = (libData && libData.userRoots) || [];
+  el.innerHTML = `<div class="lr-list">${mine.map((d) => `<span class="lr-chip" title="${esc(d)}">${esc(d.split(/[\/]/).pop())}<button data-rm="${esc(d)}" title="Quitar de la biblioteca (no borra nada)">×</button></span>`).join('')}
+    <button id="libAddRoot" class="ghost small">＋ Añadir carpeta</button></div>
+    <div class="lr-free muted small">Música gratis y legal: <a data-url="https://www.youtube.com/audiolibrary">Biblioteca de YouTube</a> · <a data-url="https://pixabay.com/music/">Pixabay Music</a> · <a data-url="https://freesound.org/">Freesound</a></div>`;
+  $('#libAddRoot', el).onclick = async () => { const r = await caplis.audioAddRoot(); if (r) { libData = null; loadLibrary(); } };
+  $$('[data-rm]', el).forEach((b) => b.onclick = async () => { await caplis.audioRemoveRoot(b.dataset.rm); libData = null; loadLibrary(); });
+  $$('[data-url]', el).forEach((a) => a.onclick = () => caplis.openExternal(a.dataset.url));
 }
 
 // ---------- Texto en pantalla ----------
