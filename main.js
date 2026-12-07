@@ -115,6 +115,19 @@ ipcMain.handle('media:import', async (_e, file) => {
   return info;
 });
 
+// Copia ligera (H.264 720p) solo para la vista previa, cuando este PC no sabe reproducir el original (HEVC sin
+// decodificador, ProRes, AVI antiguos...). El MP4 final se hace siempre con el archivo original.
+ipcMain.handle('media:proxy', async (_e, file) => {
+  const out = path.join(CACHE(), `proxy-${ff.hashName(file)}.mp4`);
+  if (fs.existsSync(out) && fs.statSync(out).size > 0) return fileUrl(out);
+  const info = await ff.probe(file);
+  const tmp = out + '.part.mp4';
+  await ff.runWithProgress(['-y', '-i', file, '-map', '0:v:0', '-map', '0:a:0?', '-vf', 'scale=-2:min(720\\,ih)', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '26', '-pix_fmt', 'yuv420p', '-g', '15', '-c:a', 'aac', '-b:a', '128k', tmp],
+    info.duration || 1, (p) => send('job:progress', { kind: 'proxy', p, label: 'Preparando la vista previa' }));
+  fs.renameSync(tmp, out);
+  return fileUrl(out);
+});
+
 // Tu equipo: qué componentes hay y cómo instalar los que faltan (ffmpeg, Python, subtítulos, voces)
 const systemLib = require('./lib/system');
 ipcMain.handle('system:check', () => systemLib.check());

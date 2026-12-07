@@ -12,6 +12,7 @@ contextBridge.exposeInMainWorld('caplis', {
   silences: (req) => ipcRenderer.invoke('media:silences', req),
   saveRecording: (data, ext) => ipcRenderer.invoke('rec:save', { data, ext }),
   grabFrame: (file, t) => ipcRenderer.invoke('media:grabFrame', { file, t }),
+  makeProxy: (file) => ipcRenderer.invoke('media:proxy', file),
   exportFrame: (project, t) => ipcRenderer.invoke('export:frame', { project, t }),
   openMedia: () => ipcRenderer.invoke('dialog:openMedia'),
   importMedia: (file) => ipcRenderer.invoke('media:import', file),

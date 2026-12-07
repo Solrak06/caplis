@@ -105,7 +105,7 @@ async function importFiles(paths) {
   if (!paths || !paths.length) return;
   let n = 0;
   for (const p of paths) {
-    try { const info = await caplis.importMedia(p); state.media[info.path] = info; n++; }
+    try { const info = await importMedia(p); state.media[info.path] = info; n++; }
     catch (e) { toast('No se pudo importar ' + p.split(/[\\/]/).pop() + ': ' + e.message, { err: true }); }
   }
   renderMedia(); snapshot();
@@ -865,7 +865,7 @@ async function freezeFrame() {
   const m = state.media[hit.c.mediaId]; if (!m || m.kind !== 'video') { toast('Solo se puede congelar un clip de vídeo.'); return; }
   try {
     const png = await caplis.grabFrame(m.path, hit.local);
-    const info = await caplis.importMedia(png); state.media[info.path] = info;
+    const info = await importMedia(png); state.media[info.path] = info;
     const start = videoStart(hit.c.id); let idx = state.video.indexOf(hit.c);
     if (playT > start + 0.05 && playT < start + clipDur(hit.c) - 0.05) { state.video.splice(idx + 1, 0, { ...hit.c, id: uid(), in: hit.local, transition: null }); hit.c.out = hit.local; }
     else if (playT <= start + 0.05) idx -= 1;
@@ -959,7 +959,7 @@ async function finishRecording() {
   if (blob.size < 2000) { toast('La grabación está vacía.'); return; }
   try {
     const f = await caplis.saveRecording(await blob.arrayBuffer(), 'webm');
-    const info = await caplis.importMedia(f); info.isVoice = true; state.media[info.path] = info;
+    const info = await importMedia(f); info.isVoice = true; state.media[info.path] = info;
     const lane = freeLaneAt(REC.start, info.duration);
     const c = { id: uid(), mediaId: info.path, in: 0, out: info.duration, start: REC.start, volume: 1, fadeIn: 0.02, fadeOut: 0.05, role: 'voice' };
     state.audioLanes[lane].push(c); renderMedia(); renderAll(); snapshot(); select('audio', c.id, lane);
@@ -994,7 +994,7 @@ async function runEnhance() {
   try {
     showJob('Mejorando voz…', false);
     const res = await caplis.enhance({ file: c.originalMediaId || m.path, mode, level, loudness });
-    const info = await caplis.importMedia(res.path); info.isVoice = true; state.media[info.path] = info;
+    const info = await importMedia(res.path); info.isVoice = true; state.media[info.path] = info;
     c.originalMediaId = c.originalMediaId || m.path;
     if (state.sel.kind === 'audio') { c.mediaId = info.path; c.in = 0; c.out = info.duration; c.role = c.role || 'voice'; }
     else c.audioOverride = info.path;
@@ -1044,7 +1044,7 @@ async function runTts() {
       takes: isVs ? +$('#ttsTakes').value : 1 });
     // voz generada por IA -> modo "Voz IA" (quita chasquidos/siseo del generador, aspereza solo en picos)
     if ($('#ttsEnhance').checked) { const r = await caplis.enhance({ file: p, mode: isVs ? 'voz-ia' : 'local', level: 'suave', loudness: -16 }); p = r.path; }
-    const info = await caplis.importMedia(p); info.isVoice = true; state.media[info.path] = info;
+    const info = await importMedia(p); info.isVoice = true; state.media[info.path] = info;
     const start = snapTime(playT); const lane = freeLaneAt(start, info.duration);
     state.audioLanes[lane].push({ id: uid(), mediaId: info.path, in: 0, out: info.duration, start, volume: 1, fadeIn: 0, fadeOut: 0, role: 'voice' });
     hideJob(); renderAll(); snapshot();
@@ -1220,7 +1220,7 @@ async function nyFinish() {
     // quitar la narración anterior de "Narrar yo" y colocar la nueva en su sitio
     state.audioLanes = state.audioLanes.map((lane) => lane.filter((c) => c.selfNarr == null));
     for (const r of res) {
-      const info = await caplis.importMedia(r.file); info.isVoice = true; state.media[info.path] = info;
+      const info = await importMedia(r.file); info.isVoice = true; state.media[info.path] = info;
       const lane = freeLaneAt(r.start, info.duration);
       state.audioLanes[lane].push({ id: uid(), mediaId: info.path, in: 0, out: info.duration, start: r.start, volume: 1, fadeIn: 0.02, fadeOut: 0.04, role: 'voice', selfNarr: r.index });
       Object.assign(plan[r.index], { final: r.file, issues: r.issues, match: r.match, heard: r.heard, tempo: r.tempo });
@@ -1258,7 +1258,7 @@ async function nyClone(k) {
   try {
     showJob(`Rehaciendo el tramo ${k + 1} con tu voz clonada…`, false);
     const r = await caplis.narrClone({ project: state.name, frag: { text: p.text, emo: p.emo } });
-    const info = await caplis.importMedia(r.file); info.isVoice = true; state.media[info.path] = info;
+    const info = await importMedia(r.file); info.isVoice = true; state.media[info.path] = info;
     for (const lane of state.audioLanes) for (const c of lane) if (c.selfNarr === k) Object.assign(c, { mediaId: info.path, in: 0, out: info.duration });
     Object.assign(p, { final: r.file, cloned: true, issues: [], match: null });
     hideJob(); renderAll(); snapshot(); nyShowResults();
@@ -1391,7 +1391,7 @@ async function hydrateMedia() {
   const entries = Object.values(state.media || {});
   await Promise.all(entries.map(async (m) => {
     if (m.url && (m.thumb || m.kind === 'audio')) return;
-    try { const fresh = await caplis.importMedia(m.path); Object.assign(m, fresh, { isVoice: m.isVoice || fresh.isVoice, isMusic: m.isMusic || fresh.isMusic }); } catch {}
+    try { const fresh = await importMedia(m.path); Object.assign(m, fresh, { isVoice: m.isVoice || fresh.isVoice, isMusic: m.isMusic || fresh.isMusic }); } catch {}
   }));
   activeClipId = null; preview.dataset.src = ''; setPlayhead(); renderMedia(); renderTracks();
 }
@@ -1551,7 +1551,7 @@ async function toggleLibPlay(p) {
   libAudio.src = await caplis.audioUrl(p); libAudio.volume = previewVol; libAudio.play().catch(() => {}); libPlayingPath = p; renderLibrary();
 }
 async function addLibraryAudio(p, at = null, folder = '', laneWanted = null) {
-  let info; try { info = await caplis.importMedia(p); } catch (e) { toast('No se pudo añadir: ' + cleanErr(e), { err: true }); return; }
+  let info; try { info = await importMedia(p); } catch (e) { toast('No se pudo añadir: ' + cleanErr(e), { err: true }); return; }
   state.media[info.path] = info;
   const music = ES_MUSICA.test(folder || '') || ES_MUSICA.test(info.name) || info.isMusic;
   const start = at == null ? snapTime(playT) : snapTime(at);
@@ -2113,7 +2113,7 @@ async function quickFromFiles(paths) {
   jobProgress('Preparando tus archivos…', 0.02);
   const infos = [];
   for (let i = 0; i < paths.length; i++) {
-    try { infos.push(await caplis.importMedia(paths[i])); } catch (e) {
+    try { infos.push(await importMedia(paths[i])); } catch (e) {
       if (needsFfmpeg(e)) { toast('Para abrir vídeos falta el motor de vídeo (ffmpeg).', { err: true, action: { label: 'Instalarlo', fn: () => { showHome(); renderSysCheck(true).then(() => { const d = $('#sysCheck details'); if (d) d.open = true; $('#sysCheck').scrollIntoView({ block: 'center' }); }); } } }); break; }
       toast('No se pudo abrir ' + paths[i].split(/[\\/]/).pop() + ': ' + cleanErr(e), { err: true });
     }
@@ -2190,6 +2190,29 @@ function openHelp() { $('#helpDialog').classList.remove('hidden'); }
 
 // ---------- Operaciones compartidas con Claude (lib/ops.js por IPC) ----------
 // Errores técnicos → frases que entiende cualquiera
+// Importar un archivo; si es un vídeo que este PC no sabe reproducir (p. ej. HEVC sin decodificador),
+// se prepara una copia ligera para el visor. El MP4 final usa siempre el original.
+async function importMedia(p) {
+  const info = await caplis.importMedia(p);
+  if (info.kind === 'video' && !(await canPlay(info.url))) {
+    try {
+      showJob('Preparando la vista previa de ' + info.name + '…', false);
+      info.url = await caplis.makeProxy(info.path); info.proxy = true;
+    } catch (e) { toast('Este vídeo no se puede previsualizar en este PC, pero se exportará bien.', { err: true }); }
+    finally { hideJob(); }
+  }
+  return info;
+}
+function canPlay(url) {
+  return new Promise((res) => {
+    const v = document.createElement('video'); v.muted = true; v.preload = 'auto';
+    const done = (ok) => { clearTimeout(t); v.removeAttribute('src'); v.load(); res(ok); };
+    const t = setTimeout(() => done(true), 8000); // archivos enormes: mejor no hacer copia a ciegas
+    v.onloadeddata = () => done(v.videoWidth > 0);
+    v.onerror = () => done(false);
+    v.src = url;
+  });
+}
 const cleanErr = (e) => {
   const m = String(e && e.message || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
   if (/ENOENT/.test(m) && /ff(mpeg|probe)/i.test(m)) return 'falta el motor de vídeo (ffmpeg). Instálalo en «Tu equipo», en la pantalla de Proyectos.';
