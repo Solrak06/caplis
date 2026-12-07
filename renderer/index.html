@@ -214,9 +214,11 @@
         <div id="textEditor" class="text-editor hidden">
           <textarea id="txText" rows="2" placeholder="Escribe el texto…"></textarea>
           <div class="two">
-            <label class="field">Inicio (s) <input id="txStart" type="text" value="0.0"></label>
+            <label class="field"><span class="field-row">Inicio <button class="ghost tiny" id="txAtCursor" title="Que empiece donde está el cursor">↧ cursor</button></span><input id="txStart" type="text" value="0.0"></label>
             <label class="field">Duración (s) <input id="txDur" type="text" value="3.0"></label>
           </div>
+          <label class="field">Posición</label>
+          <div class="seg" id="txPos"><button data-y="0.14">Arriba</button><button data-y="0.5">Centro</button><button data-y="0.8">Abajo</button></div>
           <div class="two">
             <label class="field">Tamaño <input id="txSize" type="range" min="24" max="200" value="72"></label>
             <label class="field">Animación <select id="txAnim"></select></label>

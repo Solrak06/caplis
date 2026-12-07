@@ -174,11 +174,24 @@ function fitStage() {
 
 // ---------- Línea de tiempo ----------
 const hasOverlayTracks = () => ({ text: (state.texts || []).length > 0, fx: (state.fx || []).length > 0 });
+// Textos/efectos que coinciden en el tiempo van en filas distintas de su pista (si no, uno tapa al otro)
+const OV_ROW = 22;
+function ovDur(item, kind) { return kind === 'text' ? item.end - item.start : (item.dur ?? (CAT && CAT._raw.IMPACTS[item.type] ? CAT._raw.IMPACTS[item.type].dur : 0.3)); }
+function ovRows(list, kind) {
+  const rows = [], rowOf = new Map();
+  for (const it of [...(list || [])].sort((a, b) => a.start - b.start)) {
+    const end = it.start + Math.max(ovDur(it, kind), 10 / PPS);
+    let r = rows.findIndex((e) => e <= it.start + 1e-6); if (r < 0) { r = rows.length; rows.push(0); }
+    rows[r] = end; rowOf.set(it.id, r);
+  }
+  return { rowOf, n: Math.max(1, rows.length) };
+}
+const ovHeight = (n) => n * OV_ROW + 4;
 function renderHeads() {
   const h = $('#tlHeads'); h.innerHTML = '';
   const ov = hasOverlayTracks();
-  if (ov.text) { const d = document.createElement('div'); d.className = 'tl-head thin'; d.innerHTML = `${icon('text')}<span>Texto</span>`; h.append(d); }
-  if (ov.fx) { const d = document.createElement('div'); d.className = 'tl-head thin'; d.innerHTML = `${icon('fx')}<span>Efectos</span>`; h.append(d); }
+  if (ov.text) { const d = document.createElement('div'); d.className = 'tl-head thin'; d.style.height = ovHeight(ovRows(state.texts, 'text').n) + 'px'; d.innerHTML = `${icon('text')}<span>Texto</span>`; h.append(d); }
+  if (ov.fx) { const d = document.createElement('div'); d.className = 'tl-head thin'; d.style.height = ovHeight(ovRows(state.fx, 'fx').n) + 'px'; d.innerHTML = `${icon('fx')}<span>Efectos</span>`; h.append(d); }
   const main = document.createElement('div'); main.className = 'tl-head main'; main.innerHTML = `${icon('media')}<span>Vídeo</span>`; h.append(main);
   state.audioLanes.forEach((lane, i) => {
     const d = document.createElement('div'); d.className = 'tl-head';
@@ -238,13 +251,26 @@ function makeClipEl(clip, kind, lane) {
 function makeOverlayEl(item, kind) {
   const el = document.createElement('div');
   const sel = state.sel && state.sel.kind === kind && state.sel.id === item.id;
-  const dur = kind === 'text' ? item.end - item.start : (item.dur ?? (CAT && CAT._raw.IMPACTS[item.type] ? CAT._raw.IMPACTS[item.type].dur : 0.3));
+  const dur = ovDur(item, kind);
   el.className = `clip ov ${kind}` + (sel ? ' sel' : '');
   el.style.left = item.start * PPS + 'px'; el.style.width = Math.max(10, dur * PPS) + 'px';
   const label = kind === 'text' ? item.text : (CAT && CAT.impacts[item.type] ? CAT.impacts[item.type].name : item.type);
   el.title = label + ' · ' + fmt(item.start);
-  el.innerHTML = `<div class="label">${esc(label)}</div>`;
+  el.innerHTML = `<div class="label">${esc(label)}</div>` + (kind === 'text' ? '<div class="h l" title="Arrastra para cambiar cuándo empieza"></div><div class="h r" title="Arrastra para cambiar cuánto dura"></div>' : '');
+  $$('.h', el).forEach((h) => h.addEventListener('mousedown', (e) => {
+    e.preventDefault(); e.stopPropagation();
+    state.sel = { kind, id: item.id }; selectText(item.id);
+    const left = h.classList.contains('l'), x0 = e.clientX, s0 = item.start, e0 = item.end;
+    const move = (ev) => {
+      const d = (ev.clientX - x0) / PPS;
+      if (left) item.start = clamp(snapTime(s0 + d), 0, e0 - 0.2); else item.end = Math.max(s0 + 0.2, snapTime(e0 + d));
+      renderTracks(); renderTextLayer();
+    };
+    const up = () => { document.removeEventListener('mousemove', move); document.removeEventListener('mouseup', up); snapshot(); selectText(item.id); renderHeads(); renderTracks(); };
+    document.addEventListener('mousemove', move); document.addEventListener('mouseup', up);
+  }));
   el.addEventListener('mousedown', (e) => {
+    if (e.target.classList.contains('h')) return;
     e.preventDefault(); e.stopPropagation();
     state.sel = { kind, id: item.id }; if (kind === 'text') selectText(item.id); else { openTab('fx'); renderFxPanel(); }
     const startX = e.clientX, orig = item.start; let moved = false;
@@ -264,8 +290,13 @@ function makeOverlayEl(item, kind) {
 function renderTracks() {
   const tr = $('#tracks'); tr.innerHTML = '';
   const ov = hasOverlayTracks();
-  if (ov.text) { const t = document.createElement('div'); t.className = 'track thin'; t.dataset.kind = 'text'; (state.texts || []).forEach((x) => t.append(makeOverlayEl(x, 'text'))); tr.append(t); }
-  if (ov.fx) { const t = document.createElement('div'); t.className = 'track thin'; t.dataset.kind = 'fx'; (state.fx || []).forEach((x) => t.append(makeOverlayEl(x, 'fx'))); tr.append(t); }
+  for (const [kind, list, on] of [['text', state.texts, ov.text], ['fx', state.fx, ov.fx]]) {
+    if (!on) continue;
+    const { rowOf, n } = ovRows(list, kind);
+    const t = document.createElement('div'); t.className = 'track thin'; t.dataset.kind = kind; t.style.height = ovHeight(n) + 'px';
+    (list || []).forEach((x) => { const el = makeOverlayEl(x, kind); el.style.top = (2 + (rowOf.get(x.id) || 0) * OV_ROW) + 'px'; el.style.height = (OV_ROW - 3) + 'px'; el.style.bottom = 'auto'; t.append(el); });
+    tr.append(t);
+  }
   const vt = document.createElement('div'); vt.className = 'track main' + (state.video.length ? '' : ' empty'); vt.dataset.kind = 'video';
   vt.dataset.empty = 'Arrastra aquí tus vídeos o imágenes';
   state.video.forEach((c) => vt.append(makeClipEl(c, 'video')));
@@ -1530,9 +1561,11 @@ function renderLibRoots() {
 let TEMPLATES = {};
 let selText = null;
 function initTextPanel() {
+  $$('#txPos button').forEach((b) => b.onclick = () => { const t = currentText(); if (!t) return; t.x = 0.5; t.y = +b.dataset.y; selectText(t.id); renderTextLayer(); snapshot(); });
+  $('#txAtCursor').onclick = (e) => { e.preventDefault(); const t = currentText(); if (!t) return; const d = t.end - t.start; t.start = Math.round(playT * 10) / 10; t.end = t.start + d; selectText(t.id); renderTracks(); renderTextLayer(); snapshot(); };
   TEMPLATES = (CAT && CAT._raw.TEXT_TEMPLATES) || {};
   const box = $('#txTemplates');
-  box.innerHTML = Object.entries(TEMPLATES).map(([k, t]) => {
+  box.innerHTML = Object.entries(TEMPLATES).filter(([k]) => !(SOLO && /roblox/i.test(k))).map(([k, t]) => {
     const st = `color:#${t.color};text-shadow:0 1px 2px #${t.outline},0 0 1px #${t.outline};${t.font ? `font-family:'${t.font}';` : ''}${t.italic ? 'font-style:italic;' : ''}${t.box ? `background:#${t.box};padding:0 4px;` : ''}${t.glow ? `text-shadow:0 0 6px #${t.outline},0 0 12px #${t.outline};` : ''}`;
     const sample = t.text.length > 9 ? t.text.slice(0, 8) + '…' : t.text;
     return `<button data-tpl="${k}" title="${esc(t.name)} · ${esc((CAT.textAnims || {})[t.anim] || '')}"><span class="tp-prev" style="${st}">${esc(sample)}</span>${esc(t.name)}</button>`;
@@ -1554,7 +1587,8 @@ function addText(tpl = 'simple') {
   const t = { id: uid(), text: p.text, start, end: start + p.dur, x: p.x, y: p.y, size: p.size, color: p.color, outline: p.outline, anim: p.anim, italic: !!p.italic };
   for (const k of ['font', 'box', 'glow']) if (p[k] != null) t[k] = p[k];
   state.texts.push(t); selectText(t.id); renderHeads(); renderTracks(); snapshot();
-  setTimeout(() => { $('#txText').focus(); $('#txText').select(); }, 30);
+  seek(start + Math.min(0.6, (t.end - t.start) / 2)); // que se vea ya en el visor (la animación de entrada empieza invisible)
+  setTimeout(() => { $('#textEditor').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); $('#txText').focus(); $('#txText').select(); }, 30);
 }
 function selectText(id) {
   selText = id; const t = currentText(); if (!t) return;
@@ -1566,6 +1600,7 @@ function selectText(id) {
   $('#txFont').value = t.font || 'Arial';
   $('#txBoxOn').checked = !!(t.box && t.box !== 'none'); if (t.box && t.box !== 'none') $('#txBox').value = '#' + t.box;
   $('#txGlow').checked = !!t.glow;
+  $$('#txPos button').forEach((b) => b.classList.toggle('on', Math.abs(+b.dataset.y - (t.y ?? 0.5)) < 0.08 && Math.abs((t.x ?? 0.5) - 0.5) < 0.05));
   renderTextList(); renderTextLayer(); renderTracks();
 }
 function captureTextEditor(t) {
