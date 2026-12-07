@@ -2113,7 +2113,10 @@ async function quickFromFiles(paths) {
   jobProgress('Preparando tus archivos…', 0.02);
   const infos = [];
   for (let i = 0; i < paths.length; i++) {
-    try { infos.push(await caplis.importMedia(paths[i])); } catch (e) { toast('No se pudo abrir ' + paths[i].split(/[\\/]/).pop() + ': ' + cleanErr(e), { err: true }); }
+    try { infos.push(await caplis.importMedia(paths[i])); } catch (e) {
+      if (needsFfmpeg(e)) { toast('Para abrir vídeos falta el motor de vídeo (ffmpeg).', { err: true, action: { label: 'Instalarlo', fn: () => { showHome(); renderSysCheck(true).then(() => { const d = $('#sysCheck details'); if (d) d.open = true; $('#sysCheck').scrollIntoView({ block: 'center' }); }); } } }); break; }
+      toast('No se pudo abrir ' + paths[i].split(/[\\/]/).pop() + ': ' + cleanErr(e), { err: true });
+    }
     jobProgress(`Preparando tus archivos… ${i + 1}/${paths.length}`, (i + 1) / paths.length);
   }
   hideJob();
@@ -2186,7 +2189,17 @@ async function installComponent(id) {
 function openHelp() { $('#helpDialog').classList.remove('hidden'); }
 
 // ---------- Operaciones compartidas con Claude (lib/ops.js por IPC) ----------
-const cleanErr = (e) => String(e && e.message || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
+// Errores técnicos → frases que entiende cualquiera
+const cleanErr = (e) => {
+  const m = String(e && e.message || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
+  if (/ENOENT/.test(m) && /ff(mpeg|probe)/i.test(m)) return 'falta el motor de vídeo (ffmpeg). Instálalo en «Tu equipo», en la pantalla de Proyectos.';
+  if (/Invalid data found|moov atom not found|could not find codec|Unknown format/i.test(m)) return 'el archivo está dañado o su formato no es compatible.';
+  if (/EBUSY|EPERM|being used by another process/i.test(m)) return 'el archivo está abierto en otro programa. Ciérralo y prueba otra vez.';
+  if (/ENOSPC|No space left/i.test(m)) return 'no queda espacio en el disco.';
+  if (/ENOENT/.test(m)) return 'no se encuentra el archivo (¿se ha movido o borrado?).';
+  return m;
+};
+const needsFfmpeg = (e) => /ENOENT/.test(String(e && e.message || e)) && /ff(mpeg|probe)/i.test(String(e && e.message || e));
 async function applyOpsUI(ops, okMsg) {
   if (previewingVersion) { toast('Estás viendo una versión antigua: vuelve a la actual para editar.'); return null; }
   try {
