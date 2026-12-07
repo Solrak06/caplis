@@ -232,7 +232,7 @@ function makeClipEl(clip, kind, lane) {
   const badges = [];
   if (clip.speed && clip.speed !== 1) badges.push(clip.speed + '×');
   if (clip.enhanced) badges.push('✦ mejorado');
-  if (role === 'music' && clip.ducking) badges.push('ducking');
+  if (role === 'music' && clip.ducking) badges.push('baja con la voz');
   if (clip.fx && CAT) { if (clip.fx.look && clip.fx.look !== 'none') badges.push(CAT.looks[clip.fx.look] || clip.fx.look); const mt = clip.fx.motion && (clip.fx.motion.type || clip.fx.motion); if (mt && mt !== 'none') badges.push('↗ ' + (CAT.motions[mt] ? CAT.motions[mt].name : mt)); }
   if (clip.afx && CAT) { const pr = clip.afx.preset || clip.afx; if (pr && pr !== 'none' && typeof pr === 'string') badges.push('♪ ' + (CAT.audioFx[pr] || pr)); }
   inner += `<div class="label">${esc(m.name || 'clip')}</div>`;
@@ -448,7 +448,7 @@ function renderInspector() {
     ${!isV ? `<div class="group">
       <div class="lbl">Tipo de audio</div>
       <div class="seg" id="insRole"><button data-v="voice">Voz</button><button data-v="music">Música</button><button data-v="sfx">Efecto</button></div>
-      ${role === 'music' ? `<label class="check" title="La música baja de volumen automáticamente cuando hay voz"><input type="checkbox" id="insDuck" ${c.ducking ? 'checked' : ''}> Bajar cuando hablo (ducking)</label>` : ''}
+      ${role === 'music' ? `<label class="check" title="La música baja de volumen automáticamente cuando hay voz"><input type="checkbox" id="insDuck" ${c.ducking ? 'checked' : ''}> Bajar la música cuando se habla</label>` : ''}
     </div>` : ''}
     <div class="group">
       <div class="row"><span>Volumen</span><input type="range" id="insVol" min="0" max="2" step="0.05" value="${c.volume ?? 1}"><span class="val" id="insVolV">${Math.round((c.volume ?? 1) * 100)}%</span></div>
@@ -2150,10 +2150,19 @@ async function quickFromFiles(paths) {
   quickCreate(aspectFor(visual && visual.width, visual && visual.height), { name: nextProjectName(visual ? visual.name : infos[0].name) });
   for (const m of infos) state.media[m.path] = m;
   // en el orden en que llegaron: vídeos y fotos a la pista principal; audios debajo, desde el principio
-  for (const m of infos) if (m.kind === 'video' || m.kind === 'image') state.video.push({ id: uid(), mediaId: m.path, in: 0, out: m.duration, speed: 1, volume: 1, muted: false });
+  // las fotos entran con un movimiento suave (alternando) y fundido entre fotos seguidas: un álbum ya «vivo»
+  const KB = ['zoomin', 'panright', 'zoomout', 'panleft'];
+  let nImg = 0, prevImg = false;
+  for (const m of infos) if (m.kind === 'video' || m.kind === 'image') {
+    const isImg = m.kind === 'image';
+    const c = { id: uid(), mediaId: m.path, in: 0, out: m.duration, speed: 1, volume: 1, muted: false };
+    if (isImg) { c.out = Math.min(m.duration, 4); c.fx = { motion: { type: KB[nImg++ % KB.length] } }; if (prevImg) c.transition = { type: 'fade', dur: 0.5 }; }
+    prevImg = isImg;
+    state.video.push(c);
+  }
   for (const m of infos) if (m.kind === 'audio') { const mus = m.isMusic || (!m.isVoice && m.duration > 12); const lane = freeLaneAt(0, m.duration); state.audioLanes[lane].push({ id: uid(), mediaId: m.path, in: 0, out: m.duration, start: 0, volume: mus ? 0.5 : 1, fadeIn: 0, fadeOut: mus ? 1.5 : 0, role: m.isVoice ? 'voice' : mus ? 'music' : undefined, ducking: mus || undefined }); }
   // la música no debe alargar el vídeo: se corta donde acaba la imagen, con un fundido
-  const vEnd = state.video.reduce((t, c) => t + (c.out - c.in) / (c.speed || 1), 0);
+  const vEnd = videoDur(); // con los solapes de las transiciones
   if (vEnd > 0) for (const lane of state.audioLanes) for (const a of lane) if (a.role !== 'voice' && a.out - a.in > vEnd) { a.out = a.in + vEnd; a.fadeOut = Math.max(a.fadeOut || 0, 1.5); }
   if (visual) autoFitIfNeeded(visual);
   renderMedia(); renderAll(); snapshot(); requestAnimationFrame(() => zoomFit());
