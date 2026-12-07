@@ -628,3 +628,6 @@ kbd { display: inline-block; min-width: 18px; text-align: center; padding: 1px 6
 #exportDialog .modal-card { width: 520px; }
 .clip.ov.subs { background: #3b3a1f; border-color: #6b6630; }
 #subList textarea { field-sizing: content; height: auto !important; min-height: 22px; }
+.quick-acts { display: flex; flex-wrap: wrap; gap: 6px; }
+.quick-acts button { padding: 6px 10px; font-size: 12px; border-radius: 8px; background: #1a1d26; border: 1px solid #2a2f3d; color: var(--text, #e8e8ee); }
+.quick-acts button:hover { border-color: var(--accent); color: #fff; }

@@ -476,7 +476,22 @@ function renderInspector() {
       <div class="row"><span>Aparición</span><input type="range" id="insFin" min="0" max="5" step="0.1" value="${c.fadeIn || 0}"><span class="val" id="insFinV">${(c.fadeIn || 0).toFixed(1)}s</span></div>
       <div class="row"><span>Desaparición</span><input type="range" id="insFout" min="0" max="5" step="0.1" value="${c.fadeOut || 0}"><span class="val" id="insFoutV">${(c.fadeOut || 0).toFixed(1)}s</span></div>
     </div>`}
-    <div class="group hint">${icon('cut')} <span class="kbd">S</span> dividir · <span class="kbd">Supr</span> eliminar</div>`;
+    <div class="group">
+      <div class="lbl">Herramientas rápidas</div>
+      <div class="quick-acts">
+        ${isV && m.hasAudio ? '<button data-act="sil" title="Detecta las pausas y las corta solo">Quitar silencios</button>' : ''}
+        ${!isV ? '<button data-act="sil" title="Detecta las pausas y las corta solo">Quitar silencios</button>' : ''}
+        ${isV && m.hasAudio && !c.muted ? '<button data-act="detach" title="Pasa el sonido a una pista de audio para moverlo o recortarlo aparte">Separar audio</button>' : ''}
+        ${isV && m.kind === 'video' ? '<button data-act="freeze" title="Deja la imagen quieta 2 segundos en el cursor">Congelar imagen</button>' : ''}
+        <button data-act="dup" title="Ctrl+D">Duplicar</button>
+        ${!isV && role === 'voice' ? '<button data-act="enh" title="Quita ruido y eco de la voz">Mejorar voz</button>' : ''}
+      </div>
+    </div>
+    <div class="group hint">${icon('cut')} <span class="kbd">S</span> dividir · <span class="kbd">Supr</span> eliminar · clic derecho en el clip: más opciones</div>`;
+  $$('.quick-acts [data-act]', box).forEach((b) => b.onclick = () => ({
+    sil: () => removeSilences(isV ? 'video' : 'audio', c, state.sel && state.sel.lane),
+    detach: () => detachAudio(c), freeze: () => freezeFrame(), dup: () => duplicateSelected(), enh: () => openTab('enhance'),
+  })[b.dataset.act]());
   const bind = (id, vid, fn, suf, live) => { const r = $('#' + id); if (!r) return; r.oninput = () => { fn(parseFloat(r.value)); $('#' + vid).textContent = suf(parseFloat(r.value)); renderTracks(); if (live) setPlayhead(); }; r.onchange = () => { renderRuler(); snapshot(); }; };
   bind('insVol', 'insVolV', (v) => c.volume = v, (v) => Math.round(v * 100) + '%', true);
   if ($('#insMute')) $('#insMute').onchange = (e) => { c.muted = e.target.checked; renderTracks(); setPlayhead(); snapshot(); };
@@ -900,8 +915,18 @@ async function removeSilences(kind, c, lane) {
     const parts = keep.map(([a, b], k) => { const p = { ...structuredClone(c), id: k ? uid() : c.id, in: a, out: b, start: t, fadeIn: k ? 0 : c.fadeIn, fadeOut: k === keep.length - 1 ? c.fadeOut : 0 }; t += b - a; return p; });
     L.splice(i, 1, ...parts);
   }
+  if (kind === 'video') fitMusicToVideo();
   renderAll(); snapshot();
   toast(`Quitados ${removed.toFixed(1)} s de silencio en ${keep.length - 1 || 1} cortes. Ctrl+Z para deshacer.`);
+}
+// Si el vídeo se ha acortado, la música de fondo que sobresale termina con él (con un fundido)
+function fitMusicToVideo() {
+  const end = videoDur(); if (!(end > 0)) return;
+  for (const lane of state.audioLanes) for (const c of lane) {
+    if (roleOf(c) !== 'music') continue;
+    const sp = c.speed || 1, len = (c.out - c.in) / sp;
+    if (c.start + len > end + 0.05 && c.start < end - 0.5) { c.out = c.in + (end - c.start) * sp; c.fadeOut = Math.max(c.fadeOut || 0, Math.min(1.5, (end - c.start) / 3)); }
+  }
 }
 function setClipSpeed(c, v) { c.speed = v; renderAll(); snapshot(); }
 function clipContextMenu(e, clip, kind, lane) {
@@ -2012,7 +2037,7 @@ function projectCard(p) {
   const when = new Date(p.modified).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' });
   el.innerHTML = `<div class="pc-thumb" ${p.thumb ? `style="background-image:url('${p.thumb}')"` : ''}>${p.thumb ? '' : '◐'}<span class="pc-dur">${fmtShort(p.duration)}</span></div>
     <div class="pc-body"><div class="pc-name">${esc(p.name)}</div>
-    <div class="pc-meta"><span>${when} · ${p.carousel ? `<b class="pc-car">Carrusel</b> · ${p.clips} diapositivas` : `${p.clips} vídeo · ${p.audioClips} audio`}${p.versions ? ` · <b class="pc-v">v${p.version || p.versions}</b>` : ''}${p.viralis ? ' · <b class="pc-vir">Noctguion</b>' : ''}</span><button class="pc-del" title="Eliminar proyecto">Eliminar</button></div></div>`;
+    <div class="pc-meta"><span>${when} · ${p.carousel ? `<b class="pc-car">Carrusel</b> · ${p.clips} diapositivas` : `${p.clips} ${p.clips === 1 ? 'clip' : 'clips'}${p.audioClips ? ' · ' + p.audioClips + (p.audioClips === 1 ? ' audio' : ' audios') : ''}`}${p.versions ? ` · <b class="pc-v">v${p.version || p.versions}</b>` : ''}${p.viralis ? ' · <b class="pc-vir">Noctguion</b>' : ''}</span><button class="pc-del" title="Eliminar proyecto">Eliminar</button></div></div>`;
   el.onclick = async () => { const r = await caplis.openProjectFile(p.filePath); loadProjectObject(r.project, r.filePath); showEditor(); };
   $('.pc-del', el).onclick = async (e) => { e.stopPropagation(); if (confirm('¿Eliminar «' + p.name + '»? Tus vídeos y audios no se borran, solo el proyecto.')) { await caplis.deleteProject(p.filePath); renderProjects(); } };
   return el;
@@ -2126,7 +2151,7 @@ async function quickFromFiles(paths) {
   for (const m of infos) state.media[m.path] = m;
   // en el orden en que llegaron: vídeos y fotos a la pista principal; audios debajo, desde el principio
   for (const m of infos) if (m.kind === 'video' || m.kind === 'image') state.video.push({ id: uid(), mediaId: m.path, in: 0, out: m.duration, speed: 1, volume: 1, muted: false });
-  for (const m of infos) if (m.kind === 'audio') { const lane = freeLaneAt(0, m.duration); state.audioLanes[lane].push({ id: uid(), mediaId: m.path, in: 0, out: m.duration, start: 0, volume: m.isMusic ? 0.6 : 1, fadeIn: 0, fadeOut: m.isMusic ? 1.5 : 0, role: m.isVoice ? 'voice' : m.isMusic ? 'music' : undefined }); }
+  for (const m of infos) if (m.kind === 'audio') { const mus = m.isMusic || (!m.isVoice && m.duration > 12); const lane = freeLaneAt(0, m.duration); state.audioLanes[lane].push({ id: uid(), mediaId: m.path, in: 0, out: m.duration, start: 0, volume: mus ? 0.5 : 1, fadeIn: 0, fadeOut: mus ? 1.5 : 0, role: m.isVoice ? 'voice' : mus ? 'music' : undefined, ducking: mus || undefined }); }
   // la música no debe alargar el vídeo: se corta donde acaba la imagen, con un fundido
   const vEnd = state.video.reduce((t, c) => t + (c.out - c.in) / (c.speed || 1), 0);
   if (vEnd > 0) for (const lane of state.audioLanes) for (const a of lane) if (a.role !== 'voice' && a.out - a.in > vEnd) { a.out = a.in + vEnd; a.fadeOut = Math.max(a.fadeOut || 0, 1.5); }
@@ -2440,7 +2465,7 @@ function initPublishPanel() {
 }
 
 // ---------- Render global ----------
-function renderAll() { renderMedia(); renderHeads(); renderRuler(); renderTracks(); renderInspector(); setPlayhead(); updateEnhanceTarget(); $('#tbProject').textContent = state.name || ''; }
+function renderAll() { renderMedia(); renderHeads(); renderRuler(); renderTracks(); renderInspector(); setPlayhead(); updateEnhanceTarget(); $('#tbProject').textContent = inEditor ? (state.name || '') : ''; }
 
 // ---------- Eventos UI ----------
 function segPick(sel, hidden) { $$(sel + ' button').forEach((b) => b.onclick = () => { $$(sel + ' button').forEach((x) => x.classList.remove('on')); b.classList.add('on'); $(hidden).value = b.dataset.v; }); }
