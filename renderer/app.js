@@ -1251,9 +1251,15 @@ function initNarrYo() {
 }
 
 // ---------- Trabajos / exportar ----------
-function showJob(label, cancelable) { $('#jobLabel').textContent = label; $('#jobBar').style.width = '0%'; $('#jobCancel').classList.toggle('hidden', !cancelable); $('#job').classList.remove('hidden'); }
+function showJob(label, cancelable) { jobT0 = 0; jobLastP = 0; $('#jobLabel').textContent = label; $('#jobBar').style.width = '0%'; $('#jobCancel').classList.toggle('hidden', !cancelable); $('#job').classList.remove('hidden'); }
 function hideJob() { $('#job').classList.add('hidden'); }
-caplis.onProgress((d) => { $('#jobBar').style.width = Math.round(d.p * 100) + '%'; if (d.label) $('#jobLabel').textContent = d.label + ` · ${Math.round(d.p * 100)}%`; });
+let jobT0 = 0, jobLastP = 0;
+caplis.onProgress((d) => {
+  if (d.p < jobLastP || !jobT0) jobT0 = performance.now(); jobLastP = d.p;
+  $('#jobBar').style.width = Math.round(d.p * 100) + '%';
+  const el = (performance.now() - jobT0) / 1000, eta = d.p > 0.04 && el > 2 ? el * (1 - d.p) / d.p : null;
+  if (d.label) $('#jobLabel').textContent = d.label + ` · ${Math.round(d.p * 100)}%` + (eta != null && d.p < 0.99 ? ` · quedan ~${eta < 60 ? Math.ceil(eta) + ' s' : Math.ceil(eta / 60) + ' min'}` : '');
+});
 
 function openExportDialog() {
   if (!state.video.length) { toast('Añade al menos un clip de vídeo.', { err: true }); return; }
@@ -1261,7 +1267,7 @@ function openExportDialog() {
   if ((state.texts || []).length) parts.push(state.texts.length + ' textos');
   if (state.captions && state.captions.burn && (state.captions.items || []).length) parts.push('con subtítulos');
   $('#expSummary').textContent = parts.join(' · ');
-  const mk = state.settings.master || 'none'; $('#expMaster').value = mk;
+  const mk = state.settings.master || (SOLO ? 'shorts' : 'none'); $('#expMaster').value = mk;
   $$('#expMasterPick button').forEach((b) => b.classList.toggle('on', b.dataset.v === mk));
   $('#exportDialog').classList.remove('hidden');
 }
@@ -1273,10 +1279,11 @@ async function doExport() {
   pause();
   try {
     showJob('Preparando descarga…', true);
+    const t0 = performance.now();
     const r = await caplis.exportVideo(exportProject(), quality);
     hideJob();
     if (r.canceled) return;
-    toast('MP4 listo: ' + r.path.split(/[\\/]/).pop(), { link: r.path });
+    showDone(r.path, (performance.now() - t0) / 1000);
   } catch (e) { hideJob(); toast(/SIGKILL|abort/i.test(e.message) ? 'Exportación cancelada.' : 'Error al exportar: ' + e.message, { err: !/SIGKILL|abort/i.test(e.message) }); }
 }
 // ✓ Aprobar → Noctplan: guarda, exporta el paquete (MP4 alta + portada) y agenda la pieza como «lista» en su canal
@@ -1291,6 +1298,21 @@ async function approveToNoctplan() {
     if (!r || !r.ok) { toast('No se pudo enviar a Noctplan: ' + ((r && r.error) || 'error'), { err: true }); return; }
     toast(`✓ Aprobado · se publicará en público el ${r.fecha} (Noctplan)`, { link: r.mp4 });
   } catch (e) { hideJob(); toast('Error al aprobar: ' + e.message, { err: true }); }
+}
+function showDone(file, secs) {
+  $('#doneInfo').textContent = `${file.split(/[\\/]/).pop()} · ${fmtShort(totalDur())} · ${aspectName()} · creado en ${Math.max(1, Math.round(secs))} s`;
+  $('#donePlay').onclick = () => caplis.openPath(file);
+  $('#doneFolder').onclick = () => caplis.showInFolder(file);
+  $('#doneClose').onclick = () => $('#doneDialog').classList.add('hidden');
+  $('#doneDialog').classList.remove('hidden');
+}
+async function exportFrameAtCursor() {
+  try {
+    showJob('Guardando fotograma…');
+    const r = await caplis.exportFrame(exportProject(), playT);
+    hideJob();
+    if (r && r.path) toast('Fotograma guardado: ' + r.path.split(/[\\/]/).pop(), { link: r.path });
+  } catch (e) { hideJob(); toast('No se pudo guardar el fotograma: ' + cleanErr(e), { err: true }); }
 }
 function exportProject() {
   const audio = [];
@@ -2412,6 +2434,7 @@ function wire() {
   $('#btnApprove').onclick = approveToNoctplan;
   $('#expCancel').onclick = () => $('#exportDialog').classList.add('hidden');
   $('#expGo').onclick = doExport;
+  $('#expFrame').onclick = () => { $('#exportDialog').classList.add('hidden'); exportFrameAtCursor(); };
   segPick('#expQualityPick', '#expQuality'); segPick('#expMasterPick', '#expMaster');
   $$('.modal').forEach((m) => m.addEventListener('mousedown', (e) => { if (e.target === m) m.classList.add('hidden'); }));
 

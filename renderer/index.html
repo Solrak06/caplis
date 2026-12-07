@@ -1,4 +1,4 @@
-<!doctype html>
+﻿<!doctype html>
 <html lang="es">
 <head>
   <meta charset="utf-8">
@@ -541,15 +541,17 @@
       <p class="muted small" id="expSummary">Se unirá todo el montaje en un único MP4.</p>
       <label class="field">Calidad</label>
       <div class="seg" id="expQualityPick">
-        <button data-v="rapida">Rápida</button><button data-v="normal" class="on">Normal</button><button data-v="alta">Alta</button>
+        <button data-v="rapida" title="Archivo más ligero, se crea antes. Bien para revisar o mandar por WhatsApp">Borrador</button><button data-v="normal" class="on" title="Recomendada para subir a redes">Normal</button><button data-v="alta" title="Máxima calidad: tarda más y pesa más">Alta</button>
       </div>
       <input id="expQuality" type="hidden" value="normal">
-      <label class="field">Master de audio <span class="muted small">(volumen final igualado para YouTube)</span></label>
+      <label class="field">Volumen final <span class="muted small">(iguala el volumen al de YouTube, TikTok o Instagram)</span></label>
       <div class="seg" id="expMasterPick">
-        <button data-v="none">Tal cual</button><button data-v="shorts">Shorts −14</button><button data-v="fuerte">Fuerte −12</button><button data-v="suave">Suave −16</button><button data-v="cine">Cine −18</button>
+        <button data-v="none" title="Sin tocar el volumen">Tal cual</button><button data-v="shorts" title="−14 LUFS: el estándar de YouTube, TikTok e Instagram">Redes</button><button data-v="fuerte" title="−12 LUFS: más alto">Fuerte</button><button data-v="suave" title="−16 LUFS: más bajo">Suave</button><button data-v="cine" title="−18 LUFS: con más dinámica, para películas">Cine</button>
       </div>
       <input id="expMaster" type="hidden" value="none">
       <div class="modal-actions">
+        <button id="expFrame" class="ghost" title="Guarda como imagen PNG el fotograma del cursor (para la miniatura)">Guardar fotograma</button>
+        <span class="spacer"></span>
         <button id="expCancel" class="ghost">Cancelar</button>
         <button id="expGo" class="primary"><svg class="ic"><use href="#i-down"/></svg> Descargar MP4</button>
       </div>
@@ -587,6 +589,20 @@
           </table>
           <p class="muted small">Todo se guarda solo. En <i>Versiones</i> puedes volver a cualquier punto guardado.</p>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Vídeo listo -->
+  <div id="doneDialog" class="modal hidden">
+    <div class="modal-card done-card">
+      <div class="done-ic">✓</div>
+      <h2>¡Tu vídeo está listo!</h2>
+      <p class="muted small" id="doneInfo"></p>
+      <div class="done-actions">
+        <button id="donePlay" class="primary">▶ Verlo</button>
+        <button id="doneFolder" class="ghost">Abrir carpeta</button>
+        <button id="doneClose" class="ghost">Seguir editando</button>
       </div>
     </div>
   </div>

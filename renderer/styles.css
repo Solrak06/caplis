@@ -613,3 +613,9 @@ kbd { display: inline-block; min-width: 18px; text-align: center; padding: 1px 6
 @keyframes cdPulse { from { transform: scale(1.25); opacity: 0; } 30% { opacity: 1; } }
 .rec-live { position: absolute; top: 12px; left: 12px; z-index: 20; display: flex; align-items: center; gap: 7px; padding: 5px 11px; border-radius: 999px; background: #000b; font-size: 12px; }
 .rec-dot { width: 9px; height: 9px; border-radius: 50%; background: #ff3b4e; animation: recPulse 1s infinite; box-shadow: 0 0 8px #ff3b4e; }
+
+/* ---- Vídeo listo ---- */
+.done-card { text-align: center; width: 440px; }
+.done-ic { width: 58px; height: 58px; margin: 4px auto 12px; border-radius: 50%; display: grid; place-items: center; font-size: 28px; color: #fff; background: linear-gradient(135deg, #3ccf7f, #1f9a5a); box-shadow: 0 10px 30px -10px #3ccf7f; }
+.done-actions { display: flex; gap: 8px; justify-content: center; margin-top: 18px; }
+.modal-actions .spacer { flex: 1; }
