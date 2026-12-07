@@ -886,6 +886,44 @@ function clipContextMenu(e, clip, kind, lane) {
   ctxMenu(e.clientX, e.clientY, items);
 }
 
+// ---------- Grabar voz (micrófono) ----------
+const REC = { stream: null, rec: null, chunks: [], start: 0, t0: 0, timer: null, counting: false };
+async function toggleRecording() {
+  if (REC.counting) return;
+  if (REC.rec) { REC.rec.stop(); return; }
+  try { REC.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); }
+  catch (e) { toast('No puedo usar el micrófono: revisa que esté conectado y que Windows deje usarlo (Configuración → Privacidad → Micrófono).', { err: true }); return; }
+  pause(); REC.start = playT;
+  REC.counting = true; const cd = $('#recCount'); cd.classList.remove('hidden');
+  for (const n of [3, 2, 1]) { cd.textContent = n; cd.classList.remove('pulse'); void cd.offsetWidth; cd.classList.add('pulse'); await new Promise((r) => setTimeout(r, 800)); }
+  cd.classList.add('hidden'); REC.counting = false;
+  const mime = MediaRecorder.isTypeSupported('audio/webm;codecs=opus') ? 'audio/webm;codecs=opus' : '';
+  REC.chunks = []; REC.rec = new MediaRecorder(REC.stream, mime ? { mimeType: mime, audioBitsPerSecond: 160000 } : {});
+  REC.rec.ondataavailable = (e) => { if (e.data.size) REC.chunks.push(e.data); };
+  REC.rec.onstop = finishRecording;
+  REC.wasMuted = previewMuted; setPreviewMute(true);
+  REC.rec.start(250); REC.t0 = performance.now();
+  if (state.video.length || state.audioLanes.flat().length) play();
+  $('#recBtn').classList.add('recording'); $('#recBtn span').textContent = 'Parar grabación';
+  $('#recLive').classList.remove('hidden');
+  REC.timer = setInterval(() => { $('#recTime').textContent = fmtShort((performance.now() - REC.t0) / 1000); }, 250);
+}
+async function finishRecording() {
+  clearInterval(REC.timer); pause(); setPreviewMute(!!REC.wasMuted);
+  $('#recBtn').classList.remove('recording'); $('#recBtn span').textContent = 'Grabar mi voz desde el cursor'; $('#recLive').classList.add('hidden');
+  REC.stream.getTracks().forEach((t) => t.stop());
+  const blob = new Blob(REC.chunks, { type: REC.rec.mimeType || 'audio/webm' }); REC.rec = null; REC.stream = null;
+  if (blob.size < 2000) { toast('La grabación está vacía.'); return; }
+  try {
+    const f = await caplis.saveRecording(await blob.arrayBuffer(), 'webm');
+    const info = await caplis.importMedia(f); info.isVoice = true; state.media[info.path] = info;
+    const lane = freeLaneAt(REC.start, info.duration);
+    const c = { id: uid(), mediaId: info.path, in: 0, out: info.duration, start: REC.start, volume: 1, fadeIn: 0.02, fadeOut: 0.05, role: 'voice' };
+    state.audioLanes[lane].push(c); renderMedia(); renderAll(); snapshot(); select('audio', c.id, lane);
+    toast(`Voz grabada (${fmtShort(info.duration)}) en «Audio ${lane + 1}». Clic derecho → «Quitar silencios» o pestaña Mejorar para limpiarla.`);
+  } catch (e) { toast('No se pudo guardar la grabación: ' + cleanErr(e), { err: true }); }
+}
+
 // ---------- Mejorar voz ----------
 async function initEnhancePanel() {
   const av = await caplis.enhanceAvailable();
@@ -929,6 +967,7 @@ async function initTtsPanel() {
   const es = $('#ttsEngine'); es.innerHTML = '';
   engines.forEach((e) => { const o = document.createElement('option'); o.value = e.id; o.textContent = e.name; es.append(o); });
   es.onchange = () => { syncTtsOpts(); loadVoices(); };
+  aiGate('tts', 'edgeTts', 'Opcional: voces neuronales mucho más naturales (gratis, necesitan internet al generar). Mientras tanto puedes usar las voces de Windows.');
   syncTtsOpts();
   if (engines.length) await loadVoices();
   $('#ttsText').addEventListener('input', (e) => $('#ttsCount').textContent = e.target.value.length);
@@ -988,6 +1027,7 @@ function nyBuildPlan() {
 function nyUpdateInfo() {
   const plan = state.narrationPlan;
   const n = plan ? plan.length : 0, done = plan ? plan.filter((p) => p.take).length : 0;
+  $$('.narr-yo-box').forEach((el) => el.classList.toggle('hidden', SOLO && !n));
   $$('.narrYoInfo').forEach((el) => el.textContent = n
     ? `${n} tramos con guion y emoción · ${done} grabados. Lees cada uno con la entonación indicada; al terminar se limpia y se coloca solo.`
     : 'Necesita guion o subtítulos con tiempos en el proyecto (genera subtítulos o pega un guion).');
@@ -1603,7 +1643,20 @@ function refreshSubSources() {
   const seen = new Set(); sel.innerHTML = '';
   for (const v of voices) { if (seen.has(v.id)) continue; seen.add(v.id); const o = document.createElement('option'); o.value = v.id; o.textContent = v.name; sel.append(o); }
   $('#btnTranscribe').disabled = !voices.length; $('#btnTranscript').disabled = !voices.length;
-  $('#subNote').textContent = voices.length ? 'La IA trabaja en tu PC; tarda más o menos lo que dura el audio.' : 'Añade una pista con voz para transcribir.';
+  $('#subNote').textContent = voices.length ? 'La IA trabaja en tu PC; tarda más o menos lo que dura el audio.' : 'Añade un vídeo o una pista con voz para transcribir.';
+  aiGate('subs', 'whisper', 'Los subtítulos automáticos usan una IA gratis que funciona en tu PC sin internet. Hay que instalarla una vez.', '#btnTranscribe');
+}
+// Aviso «falta un componente» dentro de un panel de IA, con botón para instalarlo
+async function aiGate(panel, comp, text, btnSel) {
+  if (!SYS) { try { SYS = await caplis.systemCheck(); } catch { return; } }
+  const host = $(`[data-panel=${panel}]`); let box = $('.ai-gate', host);
+  const ok = !!SYS[comp];
+  if (ok) { box?.remove(); return; }
+  if (btnSel) $(btnSel).disabled = true;
+  if (!box) { box = document.createElement('div'); box.className = 'ai-gate'; $('.panel-head', host).after(box); }
+  const need = COMPONENTS.find((c) => c.id === comp), dep = need && need.dep && !SYS[need.dep] ? COMPONENTS.find((c) => c.id === need.dep) : null;
+  box.innerHTML = `<b>${esc(need ? need.name : comp)}</b><p>${esc(text)}</p><button class="primary small">${dep ? 'Instalar ' + esc(dep.name) + ' (paso 1 de 2)' : 'Instalar ahora'}</button>`;
+  $('button', box).onclick = async () => { await installComponent(dep ? dep.id : comp); aiGate(panel, comp, text, btnSel); if (SYS[comp] && btnSel) $(btnSel).disabled = false; if (panel === 'subs') refreshSubSources(); };
 }
 function captureStyle() {
   state.captions = state.captions || { items: [], style: {}, burn: true };
@@ -2343,6 +2396,7 @@ function wire() {
 
   $('#btnNew').onclick = () => openNewDialog();
   $('#btnHelp').onclick = openHelp;
+  $('#recBtn').onclick = toggleRecording;
   $('#helpClose').onclick = () => $('#helpDialog').classList.add('hidden');
   $('#btnOpenFile').onclick = async () => { const r = await caplis.openProject(); if (r && r.project) { loadProjectObject(r.project, r.filePath); showEditor(); } };
   $('#qsPick').onclick = async (e) => { e.stopPropagation(); const files = await caplis.openMedia(); if (files && files.length) quickFromFiles(files); };
@@ -2408,7 +2462,8 @@ function wire() {
     if (inEditor && e.ctrlKey && e.key.toLowerCase() === 'd') { e.preventDefault(); duplicateSelected(); return; }
     if (!inEditor || e.ctrlKey || e.altKey) return;
     const k = e.key.toLowerCase();
-    if (e.code === 'Space' || k === 'k') { e.preventDefault(); togglePlay(); }
+    if ((e.code === 'Space' || k === 'k') && REC.rec) { e.preventDefault(); REC.rec.stop(); }
+    else if (e.code === 'Space' || k === 'k') { e.preventDefault(); togglePlay(); }
     else if (k === 's') splitAtPlayhead();
     else if (k === 'f') caplis.winFullscreen();
     else if (k === 'm') setPreviewMute(!previewMuted);

@@ -174,11 +174,15 @@
 
       <section class="panel hidden" data-panel="tts">
         <div class="panel-head"><h2>Narrar</h2><button id="btnScript" class="ghost small hidden">Usar guion</button></div>
+        <div class="rec-box">
+          <button id="recBtn" class="primary wide"><svg class="ic"><use href="#i-mic"/></svg> <span>Grabar mi voz desde el cursor</span></button>
+          <p class="note" id="recNote">Cuenta atrás de 3 s; el vídeo avanza sin sonido mientras hablas. Pulsa otra vez (o Espacio) para parar.</p>
+        </div>
         <div class="narr-yo-box top">
-          <button class="narrYoOpen primary wide"><svg class="ic"><use href="#i-mic"/></svg> Narrar yo · leer el guion tramo a tramo</button>
+          <button class="narrYoOpen ghost wide"><svg class="ic"><use href="#i-mic"/></svg> Narrar yo · leer el guion tramo a tramo</button>
           <p class="note narrYoInfo"></p>
         </div>
-        <p class="muted small">O genera la voz automáticamente:</p>
+        <div class="section-title">Voz automática (texto a voz)</div>
         <textarea id="ttsText" rows="7" placeholder="Escribe o pega el texto a narrar…"></textarea>
         <div class="count muted"><span id="ttsCount">0</span> caracteres</div>
         <label class="field">Voz <select id="ttsVoice"></select></label>
@@ -383,6 +387,8 @@
           <div id="textLayer" class="text-layer"></div>
           <div id="verPreview" class="ver-banner hidden"><span id="verPreviewTxt"></span><button id="verPreviewRestore" class="primary small">Restaurar esta</button><button id="verPreviewExit" class="ghost small">Volver a la actual</button></div>
           <div id="capOverlay" class="cap-overlay"><span id="capText"></span></div>
+          <div id="recCount" class="rec-count hidden"></div>
+          <div id="recLive" class="rec-live hidden"><span class="rec-dot"></span> Grabando <b id="recTime">0:00</b></div>
           <div id="stageEmpty" class="stage-empty">
             <div><svg class="ic big"><use href="#i-media"/></svg></div>
             Importa clips y arrástralos a la línea de tiempo

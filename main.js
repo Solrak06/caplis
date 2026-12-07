@@ -1,4 +1,4 @@
-// Noctcut - proceso principal de Electron.
+﻿// Noctcut - proceso principal de Electron.
 const { app, BrowserWindow, ipcMain, dialog, shell } = require('electron');
 const path = require('path');
 const fs = require('fs');
@@ -16,8 +16,8 @@ const carouselLib = require('./lib/carousel');
 const publishLib = require('./lib/publish');
 const channelsLib = require('./lib/channels');
 const { applyOps } = require('./lib/ops');
-// Modo independiente («solo»): Noctcut sin la suite (Noctguion/Noctplan), sin canales ni Claude. Es lo normal para
-// cualquiera que lo descargue de GitHub; se activa solo si falta la suite o con NOCTCUT_SOLO=1 (para probarlo aquí).
+// Modo independiente (Â«soloÂ»): Noctcut sin la suite (Noctguion/Noctplan), sin canales ni Claude. Es lo normal para
+// cualquiera que lo descargue de GitHub; se activa solo si falta la suite o con NOCTCUT_SOLO=1 (para probarlo aquÃ­).
 const SOLO = (() => {
   if (process.env.NOCTCUT_SOLO === '1') return true;
   if (process.env.NOCTCUT_SOLO === '0') return false;
@@ -54,7 +54,7 @@ let win;
 let currentJob = null;
 let lastInbox = '';
 
-// Carpeta de proyectos: NOCTCUT_PROJECTS, o «proyectos» junto al programa si ya existe (instalación del autor), o
+// Carpeta de proyectos: NOCTCUT_PROJECTS, o Â«proyectosÂ» junto al programa si ya existe (instalaciÃ³n del autor), o
 // Documentos\Noctcut\Proyectos (lo normal al descargarlo: el programa puede estar en una carpeta de solo lectura).
 let PROJECTS_DIR = null;
 const PROJECTS = () => {
@@ -115,7 +115,7 @@ ipcMain.handle('media:import', async (_e, file) => {
   return info;
 });
 
-// Tu equipo: qué componentes hay y cómo instalar los que faltan (ffmpeg, Python, subtítulos, voces)
+// Tu equipo: quÃ© componentes hay y cÃ³mo instalar los que faltan (ffmpeg, Python, subtÃ­tulos, voces)
 const systemLib = require('./lib/system');
 ipcMain.handle('system:check', () => systemLib.check());
 ipcMain.handle('system:install', async (_e, component) => {
@@ -126,7 +126,7 @@ ipcMain.handle('system:install', async (_e, component) => {
 ipcMain.handle('app:relaunch', () => { app.relaunch(); app.exit(0); });
 ipcMain.handle('shell:external', (_e, url) => { if (/^https:\/\//.test(String(url))) shell.openExternal(url); return true; });
 
-// Silencios de un tramo de audio (para «Quitar silencios»): [{ s, e }] en segundos del archivo.
+// Silencios de un tramo de audio (para Â«Quitar silenciosÂ»): [{ s, e }] en segundos del archivo.
 ipcMain.handle('media:silences', async (_e, { file, from = 0, to, noise = -35, min = 0.45 }) => {
   const dur = Math.max(0.1, (to ?? 1e6) - from);
   const { err } = await ff.run(ff.FFMPEG, ['-hide_banner', '-nostats', '-ss', String(from), '-t', String(dur), '-i', file, '-vn', '-af', `silencedetect=n=${noise}dB:d=${min}`, '-f', 'null', '-']);
@@ -138,14 +138,14 @@ ipcMain.handle('media:silences', async (_e, { file, from = 0, to, noise = -35, m
   if (cur) out.push({ s: cur.s, e: from + dur }); // silencio hasta el final del tramo
   return out;
 });
-// Un fotograma del archivo original (para «Congelar imagen»)
+// Un fotograma del archivo original (para Â«Congelar imagenÂ»)
 ipcMain.handle('media:grabFrame', async (_e, { file, t }) => {
   const dir = path.join(GENERATED(), 'fotogramas'); fs.mkdirSync(dir, { recursive: true });
   const out = path.join(dir, `${path.basename(file).replace(/\.[^.]+$/, '')} - ${t.toFixed(2)}s.png`);
   await ff.run(ff.FFMPEG, ['-y', '-v', 'error', ...(t > 0 ? ['-ss', String(t)] : []), '-i', file, '-frames:v', '1', out]);
   return out;
 });
-// Exportar el fotograma del cursor tal y como sale en el MP4 (textos, looks y subtítulos incluidos)
+// Exportar el fotograma del cursor tal y como sale en el MP4 (textos, looks y subtÃ­tulos incluidos)
 ipcMain.handle('export:frame', async (_e, { project, t }) => {
   const r = await dialog.showSaveDialog(win, {
     title: 'Guardar fotograma',
@@ -157,6 +157,18 @@ ipcMain.handle('export:frame', async (_e, { project, t }) => {
   return { path: r.filePath };
 });
 
+// GrabaciÃ³n de voz desde el micrÃ³fono (pestaÃ±a Narrar)
+ipcMain.handle('rec:save', async (_e, { data, ext }) => {
+  const dir = path.join(GENERATED(), 'grabaciones'); fs.mkdirSync(dir, { recursive: true });
+  const d = new Date(), z = (n) => String(n).padStart(2, '0');
+  const f = path.join(dir, `Voz ${d.getFullYear()}${z(d.getMonth() + 1)}${z(d.getDate())}-${z(d.getHours())}${z(d.getMinutes())}${z(d.getSeconds())}.${ext === 'wav' ? 'wav' : 'webm'}`);
+  fs.writeFileSync(f, Buffer.from(data));
+  if (ext === 'wav') return f;
+  // el WebM de MediaRecorder no lleva duraciÃ³n: se pasa a M4A (AAC) para que todo lo lea bien
+  const m4a = f.replace(/\.webm$/, '.m4a');
+  try { await ff.run(ff.FFMPEG, ['-y', '-v', 'error', '-i', f, '-ac', '1', '-ar', '48000', '-c:a', 'aac', '-b:a', '192k', m4a]); fs.unlinkSync(f); return m4a; }
+  catch { return f; }
+});
 ipcMain.handle('enhance:available', () => enhance.available());
 ipcMain.handle('enhance:run', async (_e, { file, mode, level, loudness }) => {
   const res = await enhance.enhance(file, path.join(GENERATED(), 'voz mejorada'), { mode, level, loudness },
@@ -164,7 +176,7 @@ ipcMain.handle('enhance:run', async (_e, { file, mode, level, loudness }) => {
   return res;
 });
 
-// Subtítulos automáticos (faster-whisper local)
+// SubtÃ­tulos automÃ¡ticos (faster-whisper local)
 ipcMain.handle('subs:available', () => subtitles.available());
 ipcMain.handle('subs:transcribe', async (_e, { file, model, lang }) => {
   return subtitles.transcribe(file, { model, lang, onProgress: (p) => send('job:progress', { kind: 'subs', p, label: 'Transcribiendo' }) });
@@ -172,9 +184,9 @@ ipcMain.handle('subs:transcribe', async (_e, { file, model, lang }) => {
 
 ipcMain.handle('text:save', async (_e, { text, name }) => {
   const r = await dialog.showSaveDialog(win, {
-    title: 'Guardar transcripción',
+    title: 'Guardar transcripciÃ³n',
     defaultPath: path.join(app.getPath('documents'), (name || 'transcripcion') + '.txt'),
-    filters: [{ name: 'Texto', extensions: ['txt'] }, { name: 'Subtítulos SRT', extensions: ['srt'] }],
+    filters: [{ name: 'Texto', extensions: ['txt'] }, { name: 'SubtÃ­tulos SRT', extensions: ['srt'] }],
   });
   if (r.canceled || !r.filePath) return { canceled: true };
   fs.writeFileSync(r.filePath, text, 'utf8');
@@ -188,7 +200,7 @@ const readSettings = () => { try { return JSON.parse(fs.readFileSync(SETTINGS(),
 const writeSettings = (patch) => { const s = { ...readSettings(), ...patch }; fs.mkdirSync(DATA(), { recursive: true }); fs.writeFileSync(SETTINGS(), JSON.stringify(s, null, 1)); return s; };
 ipcMain.handle('audiolib:list', () => audiolib.library(readSettings().audioRoots || []));
 ipcMain.handle('audiolib:addRoot', async () => {
-  const r = await dialog.showOpenDialog(win, { title: 'Carpeta con tus sonidos o música', properties: ['openDirectory'] });
+  const r = await dialog.showOpenDialog(win, { title: 'Carpeta con tus sonidos o mÃºsica', properties: ['openDirectory'] });
   if (r.canceled || !r.filePaths[0]) return null;
   const roots = [...new Set([...(readSettings().audioRoots || []), r.filePaths[0]])];
   writeSettings({ audioRoots: roots }); return roots;
@@ -219,13 +231,13 @@ ipcMain.handle('export:run', async (_e, { project, quality }) => {
   const ctrl = new AbortController();
   currentJob = ctrl;
   try {
-    // mismo render que el conector (textos automáticos del carrusel y ajuste de líneas incluidos)
+    // mismo render que el conector (textos automÃ¡ticos del carrusel y ajuste de lÃ­neas incluidos)
     await renderLib.renderProject(project, r.filePath, { quality }, (p) => send('job:progress', { kind: 'export', p, label: 'Exportando' }), ctrl.signal);
   } finally { currentJob = null; }
   return { path: r.filePath };
 });
 
-// ---------- Aprobar → Noctplan: exporta el paquete (MP4 alta + portada + textos) y agenda/actualiza la pieza en Noctplan
+// ---------- Aprobar â†’ Noctplan: exporta el paquete (MP4 alta + portada + textos) y agenda/actualiza la pieza en Noctplan
 function noctplanScript() {
   const cands = [path.join(__dirname, '..', 'Noctplan', 'planificalis.py'), path.join(app.getPath('desktop'), 'Noctplan', 'planificalis.py'),
     path.join(app.getPath('home'), 'OneDrive', 'Desktop', 'Noctplan', 'planificalis.py')];
@@ -234,8 +246,8 @@ function noctplanScript() {
 ipcMain.handle('noctplan:approve', async (_e, { project, filePath, canal }) => {
   const v = project.viralis || {};
   let cid = String(v.canal || canal || '').toLowerCase().replace(/[^a-z]/g, '');
-  if (cid === 'axoloco') cid = 'solrak'; // AXOLOCO archivado (28/11/2026): sus vídeos de Roblox se publican en Solrak
-  if (!cid || cid === 'otros') return { ok: false, error: 'El proyecto no tiene canal: elígelo en la barra de arriba.' };
+  if (cid === 'axoloco') cid = 'solrak'; // AXOLOCO archivado (28/11/2026): sus vÃ­deos de Roblox se publican en Solrak
+  if (!cid || cid === 'otros') return { ok: false, error: 'El proyecto no tiene canal: elÃ­gelo en la barra de arriba.' };
   const script = noctplanScript();
   if (!script) return { ok: false, error: 'No encuentro Noctplan (Desktop\\Noctplan\\planificalis.py).' };
   const dir = outBase(project, 'publicar');
@@ -245,24 +257,24 @@ ipcMain.handle('noctplan:approve', async (_e, { project, filePath, canal }) => {
   finally { currentJob = null; }
   const pub = project.publicacion || {};
   const entrada = {
-    canal: cid, tipo: project.carousel ? 'carrusel' : 'video', estado: 'listo', origen: 'noctcut', autosubir: !project.carousel, // aprobado = se publica PÚBLICO en su día y hora
+    canal: cid, tipo: project.carousel ? 'carrusel' : 'video', estado: 'listo', origen: 'noctcut', autosubir: !project.carousel, // aprobado = se publica PÃšBLICO en su dÃ­a y hora
     ...(v.run && v.n ? { run: v.run, n: v.n } : {}),
     caplis: filePath || undefined, mp4: made.video, portada: made.portada, carpeta: dir,
     titulo: pub.titulo || project.name, descripcion: pub.descripcion, hashtags: pub.hashtags, titulos_alt: pub.alternativas,
     texto_portada: pub.texto_portada, version_mp4: project.version || undefined,
     ...(() => { const c = pub.cuando_publicar || {}; const f = String(c.fecha || '').slice(0, 10), h = String(c.hora || pub.hora || '').slice(0, 5);
-      return { ...(/^\d{4}-\d{2}-\d{2}$/.test(f) ? { fecha: f } : {}), ...(/^\d{2}:\d{2}$/.test(h) ? { hora: h } : {}) }; })(), ...(pub.para_ninos != null ? { para_ninos: !!pub.para_ninos } : {}), // «hecho para niños» solo si el paquete lo dice
+      return { ...(/^\d{4}-\d{2}-\d{2}$/.test(f) ? { fecha: f } : {}), ...(/^\d{2}:\d{2}$/.test(h) ? { hora: h } : {}) }; })(), ...(pub.para_ninos != null ? { para_ninos: !!pub.para_ninos } : {}), // Â«hecho para niÃ±osÂ» solo si el paquete lo dice
   };
   const f = path.join(dir, 'aprobado_noctplan.json');
   fs.writeFileSync(f, JSON.stringify(entrada, null, 1), 'utf8');
   const r = require('child_process').spawnSync('python', ['-X', 'utf8', script, 'agendar', '--json', f], { encoding: 'utf8', windowsHide: true, cwd: path.dirname(script) });
-  // Noctplan imprime el JSON con sangría (varias líneas): se lee entero, y si hay líneas de log antes, desde la primera «{»
+  // Noctplan imprime el JSON con sangrÃ­a (varias lÃ­neas): se lee entero, y si hay lÃ­neas de log antes, desde la primera Â«{Â»
   const out = String(r.stdout || '').trim();
   let res = {}; try { res = JSON.parse(out); } catch { try { res = JSON.parse(out.slice(out.search(/^\{/m))); } catch {} }
-  return res.ok ? { ...res, mp4: made.video, carpeta: dir } : { ok: false, error: String(res.error || r.stderr || 'Noctplan no respondió').slice(0, 300), carpeta: dir };
+  return res.ok ? { ...res, mp4: made.video, carpeta: dir } : { ok: false, error: String(res.error || r.stderr || 'Noctplan no respondiÃ³').slice(0, 300), carpeta: dir };
 });
 
-// ---------- Carrusel, publicación y operaciones (las mismas que usa Claude con el conector) ----------
+// ---------- Carrusel, publicaciÃ³n y operaciones (las mismas que usa Claude con el conector) ----------
 ipcMain.handle('ops:apply', async (_e, { project, ops }) => applyOps(project, ops));
 ipcMain.handle('carousel:meta', () => ({ layouts: carouselLib.LAYOUTS, channels: Object.fromEntries(Object.entries(channelsLib.CHANNELS).map(([k, v]) => [k, v.name])) }));
 const outBase = (project, sub) => {
@@ -276,7 +288,7 @@ async function pickDir(title, def) {
 }
 ipcMain.handle('carousel:export', async (_e, { project, format, ask }) => {
   let dir = outBase(project, 'carrusel');
-  if (ask) { const d = await pickDir('Carpeta para las imágenes del carrusel', path.dirname(dir)); if (!d) return { canceled: true }; dir = path.join(d, 'carrusel'); }
+  if (ask) { const d = await pickDir('Carpeta para las imÃ¡genes del carrusel', path.dirname(dir)); if (!d) return { canceled: true }; dir = path.join(d, 'carrusel'); }
   const r = await carouselLib.exportSlides(project, dir, { format, onProgress: (p, label) => send('job:progress', { kind: 'carousel', p, label }) });
   return { ...r, dir };
 });
@@ -327,7 +339,7 @@ ipcMain.handle('win:fullscreen', (_e, on) => { if (win) win.setFullScreen(on != 
 ipcMain.handle('win:isMaximized', () => win ? win.isMaximized() : false);
 
 // Proyectos guardados
-// Duración real del montaje (las transiciones solapan clips): mismo cálculo que el editor y la exportación.
+// DuraciÃ³n real del montaje (las transiciones solapan clips): mismo cÃ¡lculo que el editor y la exportaciÃ³n.
 function foldedDuration(video) {
   let acc = 0;
   (video || []).forEach((c, i) => {
@@ -343,7 +355,7 @@ ipcMain.handle('projects:list', async () => {
     const full = path.join(dir, f);
     let project = {}; try { project = JSON.parse(fs.readFileSync(full, 'utf8')); } catch {}
     const st = fs.statSync(full);
-    // Miniatura: fotograma del primer clip de vídeo (en caché)
+    // Miniatura: fotograma del primer clip de vÃ­deo (en cachÃ©)
     let thumb = null;
     const first = (project.video || [])[0]; const m = first && project.media && project.media[first.mediaId];
     if (m && fs.existsSync(m.path)) {
@@ -372,13 +384,13 @@ ipcMain.handle('projects:saveAs', (_e, { project, name, prevPath, rename }) => {
 });
 ipcMain.handle('projects:delete', (_e, filePath) => { try { if (path.dirname(filePath) === PROJECTS()) fs.unlinkSync(filePath); return true; } catch { return false; } });
 
-// Repertorio (looks, transiciones, efectos…) y versiones del proyecto
+// Repertorio (looks, transiciones, efectosâ€¦) y versiones del proyecto
 ipcMain.handle('catalog:get', () => ({ ...catalogLib.catalog(), _raw: { LOOKS: catalogLib.LOOKS, ADJUST: catalogLib.ADJUST, MOTIONS: catalogLib.MOTIONS, IMPACTS: catalogLib.IMPACTS, TRANSITIONS: catalogLib.TRANSITIONS, AUDIO_FX: catalogLib.AUDIO_FX, TEXT_TEMPLATES: catalogLib.TEXT_TEMPLATES, TEXT_ANIMS: catalogLib.TEXT_ANIMS, FONTS: catalogLib.FONTS } }));
 ipcMain.handle('versions:list', (_e, file) => { try { return file ? versions.list(file) : []; } catch { return []; } });
 ipcMain.handle('versions:get', (_e, file, v) => versions.get(file, v));
 ipcMain.handle('versions:commit', (_e, { file, project, message, author }) => {
   if (!file) return null;
-  const e = versions.commit(file, project, { author: author || 'usuario', message: message || 'Versión guardada a mano' });
+  const e = versions.commit(file, project, { author: author || 'usuario', message: message || 'VersiÃ³n guardada a mano' });
   return e;
 });
 ipcMain.handle('versions:revert', (_e, file, v) => {
@@ -406,7 +418,7 @@ function processInbox() {
     try { if (!project && cmd.file) project = JSON.parse(fs.readFileSync(cmd.file, 'utf8')); } catch (e) { return; }
     if (project) send('bridge:load', { project, filePath: cmd.file || null, autoplay: !!cmd.autoplay, seek: cmd.seek, from: 'claude' });
   } else if (cmd.action === 'reload') {
-    // Claude cambió un proyecto: la app lo recarga en vivo (conservando cursor y vista si es el que está abierto).
+    // Claude cambiÃ³ un proyecto: la app lo recarga en vivo (conservando cursor y vista si es el que estÃ¡ abierto).
     let project = cmd.project;
     try { if (!project && cmd.file) project = JSON.parse(fs.readFileSync(cmd.file, 'utf8')); } catch (e) { return; }
     if (project) send('bridge:load', { project, filePath: cmd.file || null, reload: true, version: cmd.version, message: cmd.message || '', author: cmd.author || 'claude', seek: cmd.seek, autoplay: !!cmd.autoplay, from: 'claude' });
@@ -429,5 +441,5 @@ function watchBridge() {
 }
 
 app.whenReady().then(() => { createWindow(); watchBridge(); });
-app.on('will-quit', () => tts.stopServers()); // apaga el motor de voz si lo encendió Noctcut
+app.on('will-quit', () => tts.stopServers()); // apaga el motor de voz si lo encendiÃ³ Noctcut
 app.on('window-all-closed', () => { try { fs.writeFileSync(STATE, JSON.stringify({ running: false, ts: Date.now() })); } catch {}; app.quit(); });

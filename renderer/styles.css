@@ -600,3 +600,16 @@ kbd { display: inline-block; min-width: 18px; text-align: center; padding: 1px 6
 .lr-chip button { border: 0; background: transparent; padding: 0 5px; font-size: 13px; color: var(--muted); }
 .lr-free a { color: #e7a3aa; cursor: pointer; text-decoration: underline dotted; }
 .lib-item[draggable=true] { cursor: grab; }
+.ai-gate { margin: 4px 0 14px; padding: 12px 14px; border-radius: 12px; border: 1px solid #e0464f55; background: linear-gradient(160deg, #e0464f16, transparent 70%); }
+.ai-gate b { font-size: 13px; }
+.ai-gate p { margin: 5px 0 10px; color: #cdbfc1; font-size: 12px; line-height: 1.45; }
+
+/* ---- Grabar voz ---- */
+.rec-box { margin-bottom: 8px; }
+#recBtn.recording { background: #c0182a; animation: recPulse 1.2s ease-in-out infinite; }
+@keyframes recPulse { 50% { box-shadow: 0 0 0 6px #e0464f33; } }
+.rec-count { position: absolute; inset: 0; display: grid; place-items: center; font-size: 120px; font-weight: 800; color: #fff; text-shadow: 0 6px 30px #000; z-index: 20; pointer-events: none; background: #0006; }
+.rec-count.pulse { animation: cdPulse .8s ease-out; }
+@keyframes cdPulse { from { transform: scale(1.25); opacity: 0; } 30% { opacity: 1; } }
+.rec-live { position: absolute; top: 12px; left: 12px; z-index: 20; display: flex; align-items: center; gap: 7px; padding: 5px 11px; border-radius: 999px; background: #000b; font-size: 12px; }
+.rec-dot { width: 9px; height: 9px; border-radius: 50%; background: #ff3b4e; animation: recPulse 1s infinite; box-shadow: 0 0 8px #ff3b4e; }
