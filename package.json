@@ -7,7 +7,8 @@
   "private": true,
   "scripts": {
     "start": "electron .",
-    "check": "node scripts/selftest.mjs && node scripts/selftest-fx.mjs && node scripts/selftest-carousel.mjs"
+    "check": "node scripts/selftest.mjs && node scripts/selftest-fx.mjs && node scripts/selftest-carousel.mjs",
+    "dist": "node scripts/dist.mjs"
   },
   "devDependencies": {
     "@electron/packager": "^20.3.1",

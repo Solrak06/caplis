@@ -19,3 +19,10 @@ engines/*.rnnn
 *.bak-*
 _respaldo*/
 
+
+# empaquetado y binarios locales
+dist/
+Noctcut.exe
+build/*.o
+desktop.ini
+suite-datos.json
