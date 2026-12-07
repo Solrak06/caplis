@@ -1,4 +1,4 @@
-/* Caplis.exe - lanzador nativo. Arranca Electron sobre esta misma carpeta.
+/* Noctcut.exe - lanzador nativo. Arranca Electron sobre esta misma carpeta.
    Busca node_modules\electron\dist\electron.exe junto al .exe y lanza la app. */
 #include <windows.h>
 #include <shlwapi.h>
@@ -14,8 +14,8 @@ int WINAPI WinMain(HINSTANCE hI, HINSTANCE hP, LPSTR lpCmd, int nCmd) {
 
     if (!PathFileExistsA(electron)) {
         MessageBoxA(NULL,
-            "No se encuentra Electron.\n\nAbre una terminal en la carpeta de Caplis y ejecuta:\n   npm install",
-            "Caplis", MB_ICONERROR | MB_OK);
+            "No se encuentra Electron.\n\nAbre una terminal en la carpeta de Noctcut y ejecuta:\n   npm install",
+            "Noctcut", MB_ICONERROR | MB_OK);
         return 1;
     }
 
@@ -29,8 +29,8 @@ int WINAPI WinMain(HINSTANCE hI, HINSTANCE hP, LPSTR lpCmd, int nCmd) {
 
     if (!CreateProcessA(NULL, cmdline, NULL, NULL, FALSE, 0, NULL, exeDir, &si, &pi)) {
         char msg[512];
-        snprintf(msg, sizeof(msg), "No se pudo iniciar Caplis (error %lu).", GetLastError());
-        MessageBoxA(NULL, msg, "Caplis", MB_ICONERROR | MB_OK);
+        snprintf(msg, sizeof(msg), "No se pudo iniciar Noctcut (error %lu).", GetLastError());
+        MessageBoxA(NULL, msg, "Noctcut", MB_ICONERROR | MB_OK);
         return 1;
     }
     CloseHandle(pi.hThread);

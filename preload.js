@@ -9,14 +9,18 @@ contextBridge.exposeInMainWorld('caplis', {
   ttsEngines: () => ipcRenderer.invoke('tts:engines'),
   ttsVoices: (engine) => ipcRenderer.invoke('tts:voices', engine),
   ttsSpeak: (req) => ipcRenderer.invoke('tts:speak', req),
+  narrSaveTake: (req) => ipcRenderer.invoke('narr:saveTake', req),
+  narrProcess: (req) => ipcRenderer.invoke('narr:process', req),
+  narrClone: (req) => ipcRenderer.invoke('narr:clone', req),
   exportVideo: (project, quality) => ipcRenderer.invoke('export:run', { project, quality }),
+  approveToNoctplan: (project, filePath, canal) => ipcRenderer.invoke('noctplan:approve', { project, filePath, canal }),
   cancelJob: () => ipcRenderer.invoke('job:cancel'),
   saveProject: (project, filePath) => ipcRenderer.invoke('project:save', { project, filePath }),
   openProject: () => ipcRenderer.invoke('project:open'),
   showInFolder: (p) => ipcRenderer.invoke('shell:show', p),
   fileUrl: (p) => ipcRenderer.invoke('util:fileUrl', p),
   onProgress: (cb) => ipcRenderer.on('job:progress', (_e, d) => cb(d)),
-  // Puente Claude Code <-> Caplis
+  // Puente Claude Code <-> Noctcut
   publishState: (st) => ipcRenderer.invoke('bridge:state', st),
   onBridgeLoad: (cb) => ipcRenderer.on('bridge:load', (_e, d) => cb(d)),
   onBridgeToast: (cb) => ipcRenderer.on('bridge:toast', (_e, d) => cb(d)),
@@ -44,6 +48,27 @@ contextBridge.exposeInMainWorld('caplis', {
   transcribe: (opts) => ipcRenderer.invoke('subs:transcribe', opts),
   // Biblioteca de audio
   audioLibrary: () => ipcRenderer.invoke('audiolib:list'),
+  audioUsage: () => ipcRenderer.invoke('audiolib:usage'),
   audioUrl: (p) => ipcRenderer.invoke('audiolib:url', p),
   saveText: (text, name) => ipcRenderer.invoke('text:save', { text, name }),
+  // Carrusel y publicación (mismas operaciones que el conector)
+  applyOps: (project, ops) => ipcRenderer.invoke('ops:apply', { project, ops }),
+  carouselMeta: () => ipcRenderer.invoke('carousel:meta'),
+  carouselExport: (project, format, ask) => ipcRenderer.invoke('carousel:export', { project, format, ask }),
+  publishPackage: (project, video, ask) => ipcRenderer.invoke('publish:package', { project, video, ask }),
+  publishLint: (project) => ipcRenderer.invoke('publish:lint', { project }),
+  publishImportJson: () => ipcRenderer.invoke('publish:importJson'),
+  copyText: (text) => ipcRenderer.invoke('clipboard:write', text),
+  openPath: (p) => ipcRenderer.invoke('shell:open', p),
+  // Suite (barra común con Noctguion y Noctplan)
+  suiteAbrir: (app, canal) => ipcRenderer.invoke('suite:abrir', app, canal),
+  suiteCanalInicial: () => ipcRenderer.invoke('suite:canalInicial'),
+  onSuiteCanal: (cb) => ipcRenderer.on('suite:canal', (_e, c) => cb(c)),
+});
+
+// Canales archivados de la suite (clic derecho en la barra de arriba): comunes a los 3 programas
+contextBridge.exposeInMainWorld('suiteHost', {
+  archivados: () => ipcRenderer.invoke('suite:archivados'),
+  archivar: (canal, on) => ipcRenderer.invoke('suite:archivar', canal, on),
+  onArchivados: (cb) => ipcRenderer.on('suite:archivados', (_e, l) => cb(l)),
 });

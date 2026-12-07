@@ -39,7 +39,7 @@ export function overlayLevels(fx) {
 export function motionTransform(fx, local, dur, fps = 30) {
   const mt = fx && fx.motion; const type = mt && (typeof mt === 'string' ? mt : mt.type);
   if (!type || type === 'none' || !RAW || !RAW.MOTIONS[type]) return null;
-  const A = clamp(+((typeof mt === 'object' && mt.amount) ?? RAW.MOTIONS[type].amount ?? 0.15), 0.01, 0.8);
+  const A = clamp(+((typeof mt === 'object' ? mt.amount : null) ?? RAW.MOTIONS[type].amount ?? 0.15), 0.01, 0.8);
   const p = clamp(local / Math.max(0.01, dur), 0, 1), on = local * fps;
   let z = 1 + A, ox = 0.5, oy = 0.5;
   switch (type) {
@@ -52,6 +52,10 @@ export function motionTransform(fx, local, dur, fps = 30) {
     case 'shake': z = 1.03 + A * 0.08; ox = 0.5 + 0.5 * (0.6 * Math.sin(on * 0.37) + 0.4 * Math.sin(on * 0.91)); oy = 0.5 + 0.5 * (0.6 * Math.cos(on * 0.29) + 0.4 * Math.sin(on * 0.73)); break;
     case 'pulse': z = 1 + A * (0.5 + 0.5 * Math.sin(on * 2 * Math.PI * 1.6 / fps)); break;
     case 'punchin': z = 1 + A * Math.pow(Math.max(0, 1 - on / (0.35 * fps)), 2); break;
+    case 'diagonal': ox = p; oy = p; break;
+    case 'zoomrapido': z = 1 + A * (1 - Math.pow(1 - p, 3)); break;
+    case 'rebote': z = 1 + A * Math.exp(-on / (0.22 * fps)) * Math.abs(Math.cos(on * 2 * Math.PI * 2.2 / fps)); break;
+    case 'respira': z = 1 + A * (0.5 - 0.5 * Math.cos(on * 2 * Math.PI * 0.25 / fps)); break;
   }
   return { scale: z, ox, oy };
 }
@@ -79,6 +83,15 @@ export function impactState(list, t) {
       case 'invert': st.filter.push('invert(1)'); break;
       case 'blur': st.filter.push(`blur(${(2 + I * 10).toFixed(1)}px)`); break;
       case 'viñeta': st.vignette = Math.max(st.vignette, 0.5 + I * 0.5); break;
+      case 'flashamarillo': case 'flashrosa': case 'flashcian': case 'flashrojo': {
+        const v = I * (q < 1 / 3 ? 1 : q < 2 / 3 ? 0.55 : 0.22);
+        if (v > st.flash) { st.flash = v; st.flashColor = '#' + def.color; }
+        break;
+      }
+      case 'saturado': st.filter.push(`saturate(${(1 + I * 1.2).toFixed(2)}) contrast(${(1 + I * 0.15).toFixed(2)})`); break;
+      case 'arcoiris': st.filter.push(`hue-rotate(${(360 * (1 + I) * q).toFixed(0)}deg)`); break;
+      case 'oscurecer': st.filter.push(`brightness(${(1 - 0.4 * I).toFixed(2)})`); st.vignette = Math.max(st.vignette, 0.4 + I * 0.4); break;
+      case 'calor': st.filter.push(`sepia(${(0.35 * I).toFixed(2)}) saturate(${(1 + I * 0.5).toFixed(2)})`); break;
       case 'rgb': case 'glitch': {
         const px = (f.type === 'glitch' ? 6 + I * 26 : 4 + I * 18); // píxeles del vídeo final, como rgbashift
         const j = f.type === 'glitch' ? (Math.sin(t * 97) > 0 ? 1 : -1) : 1;
@@ -162,6 +175,20 @@ function chainFor(preset) {
     case 'brillo': bq('highshelf', 5000, 0.7, 6); break;
     case 'megafono': bq('highpass', 700); bq('lowpass', 3000); bq('peaking', 1500, 2, 8); gain(1.3); break;
     case 'robot': bq('peaking', 1000, 6, 10); bq('highpass', 200); break;
+    case 'estadio': bq('lowshelf', 110, 0.7, 3); wet = { secs: 1.6, decay: 2.5, mix: 0.3 }; break;
+    case 'lofi': bq('highpass', 120); bq('lowpass', 3800); break;
+    case 'vintage': bq('highpass', 250); bq('lowpass', 5000); gain(1.15); break;
+    case 'potente': { const k = c.createDynamicsCompressor(); k.threshold.value = -18; k.ratio.value = 5; k.attack.value = 0.005; k.release.value = 0.08; nodes.push(k); gain(1.4); break; }
+    case 'susurro': bq('highpass', 90); bq('highshelf', 6000, 0.7, 3); bq('lowshelf', 150, 0.7, 2); break;
+    case 'limpiar': bq('highpass', 80); bq('peaking', 3200, 1.2, 2); bq('peaking', 7000, 2, -4); break;
+    case 'locutor': { bq('highpass', 70); bq('peaking', 120, 1, 3); bq('peaking', 3500, 1.4, 3); const k = c.createDynamicsCompressor(); k.threshold.value = -20; k.ratio.value = 4; nodes.push(k); gain(1.3); break; }
+    case 'terror': bq('lowpass', 5200); bq('lowshelf', 150, 0.7, 4); wet = { secs: 2.2, decay: 2.2, mix: 0.35 }; break;
+    case 'fantasma': bq('highpass', 300); wet = { secs: 2.8, decay: 1.8, mix: 0.5 }; gain(1.2); break;
+    case 'tension': gain(1); break;
+    case 'ancho': gain(1); break;
+    case 'boom': bq('lowshelf', 55, 0.7, 10); bq('lowpass', 9000); break;
+    case 'chipmunk': bq('highshelf', 3000, 0.7, 4); break;
+    case 'monstruo': bq('lowshelf', 100, 0.7, 8); bq('lowpass', 3000); break;
   }
   return { nodes, wet };
 }

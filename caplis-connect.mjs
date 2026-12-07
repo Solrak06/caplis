@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Conector Caplis <-> Claude Code / Viralis.
+// Conector Noctcut <-> Claude Code / Noctguion.
 // Claude monta y RETOCA proyectos sin renderizar; la app (abierta) los recarga en vivo y guarda cada cambio como versión.
 //
 // Uso:
@@ -8,7 +8,7 @@
 //   node caplis-connect.mjs build <receta.json> [--into <proyecto>] [--msg "..."] [--load] [--play] [--render salida.mp4]
 //   node caplis-connect.mjs get <proyecto> [--full]                   # resumen editable (ids, tiempos, efectos)
 //   node caplis-connect.mjs edit <proyecto> <ops.json | '[{...}]'> --msg "qué cambia" [--author claude] [--dry] [--no-load] [--seek t]
-//   node caplis-connect.mjs lint <proyecto> [--canal nefralis|solrak|mrowl]   # reglas de Viralis sin renderizar (errores/avisos)
+//   node caplis-connect.mjs lint <proyecto> [--canal nefralis|solrak|mrowl]   # reglas de Noctguion sin renderizar (errores/avisos)
 //   node caplis-connect.mjs history <proyecto>                        # versiones
 //   node caplis-connect.mjs revert <proyecto> <versión>               # vuelve a una versión (crea otra nueva)
 //   node caplis-connect.mjs frame <proyecto> <t> <salida.jpg> [--width 540]
@@ -18,7 +18,11 @@
 //   node caplis-connect.mjs load <proyecto> [--play] [--seek t] [--version v]
 //   node caplis-connect.mjs voices [engine] | say "texto" [--voice X] [--engine windows|edge] [--out archivo]
 //   node caplis-connect.mjs enhance <audio> [--mode auto|ia-local|local] [--level medio]
-//   node caplis-connect.mjs toast "mensaje" | control [--seek 12.5] [--play] [--pause] [--tab ...] [--select video:0]
+//   node caplis-connect.mjs toast "mensaje" | control [--seek 12.5] [--play] [--pause] [--tab ...] [--select video:0|slide:2]
+//   ── Carruseles y publicación (Noctguion)
+//   node caplis-connect.mjs carousel <proyecto> [carpeta] [--format jpg|png] [--only 1,3] [--no-sheet]   # diapositivas → imágenes
+//   node caplis-connect.mjs package <proyecto> [--out carpeta] [--video] [--no-video] [--quality alta]  # paquete de subida
+//   node caplis-connect.mjs styles                                    # canales (estilo base), maquetas de diapositiva y plataformas
 // <proyecto> = ruta a un .caplis o su nombre (se busca en proyectos/).
 import { createRequire } from 'module';
 import path from 'path';
@@ -35,6 +39,11 @@ const enhance = require(path.join(ROOT, 'lib', 'enhance.js'));
 const tts = require(path.join(ROOT, 'lib', 'tts.js'));
 const { buildExport } = require(path.join(ROOT, 'lib', 'export.js'));
 const ff = require(path.join(ROOT, 'lib', 'ffmpeg.js'));
+const renderLib = require(path.join(ROOT, 'lib', 'render.js'));
+const carouselLib = require(path.join(ROOT, 'lib', 'carousel.js'));
+const publishLib = require(path.join(ROOT, 'lib', 'publish.js'));
+const channelsLib = require(path.join(ROOT, 'lib', 'channels.js'));
+const shared = require(path.join(ROOT, 'lib', 'shared.js'));
 
 const BRIDGE = path.join(ROOT, 'bridge');
 const INBOX = path.join(BRIDGE, 'inbox.json');
@@ -89,20 +98,19 @@ function commitAndNotify(file, project, { author, message, load = true, seek = n
   return entry;
 }
 
+let lastPct = '';
+const progress = (p, label) => { const s = `${label ? label + ' · ' : ''}${Math.round(p * 100)}%`; if (s !== lastPct) { lastPct = s; process.stderr.write(`\r  ${s}      `); } };
 async function renderProject(project, outPath, opts = {}) {
-  const audio = []; (project.audioLanes || []).forEach((lane) => lane.forEach((c) => audio.push(c)));
-  const flat = { ...project, audio };
-  let subsAss = null, textAss = null;
-  const subs = require(path.join(ROOT, 'lib', 'subtitles.js'));
-  if (project.captions && project.captions.burn && (project.captions.items || []).length) subsAss = subs.writeAssFile(project.captions.items, project.captions.style, project.settings, GEN());
-  if ((project.texts || []).length) textAss = subs.writeTextsAssFile(project.texts, project.settings, GEN());
-  const { args: a, duration } = buildExport(flat, outPath, { ...opts, subsAss, textAss });
-  fs.mkdirSync(path.dirname(outPath), { recursive: true });
-  log((opts.videoOnly ? 'Generando ' : 'Renderizando ') + path.basename(outPath) + ` (${duration.toFixed(1)}s)…`);
-  await ff.runWithProgress(a, duration, (p) => process.stderr.write(`\r  ${Math.round(p * 100)}%   `), {});
+  log((opts.videoOnly ? 'Generando ' : 'Renderizando ') + path.basename(outPath) + '…');
+  const r = await renderLib.renderProject(project, outPath, opts, progress);
   process.stderr.write('\n');
-  for (const f of [subsAss, textAss]) if (f) try { fs.unlinkSync(f); } catch {}
-  return { output: outPath, durationSec: duration };
+  return r;
+}
+// Carpeta de salida por defecto: la de la producción de Noctguion (si la hay) o generado/<proyecto>.
+function defaultOut(file, project, sub) {
+  const v = project.viralis || {};
+  const base = v.carpeta && fs.existsSync(v.carpeta) ? v.carpeta : path.join(GEN(), safeName(project.name || path.basename(file, '.caplis')));
+  return path.join(base, sub);
 }
 
 try {
@@ -111,7 +119,7 @@ try {
     out({ appRunning: appRunning(), state: st, enhanceEngines: enhance.available(), ttsEngines: await tts.listEngines() });
 
   } else if (cmd === 'catalog') {
-    out(catalogLib.catalog());
+    out({ ...catalogLib.catalog(), carousel: { layouts: carouselLib.LAYOUTS, platforms: Object.fromEntries(Object.entries(shared.PLATFORMS).map(([k, v]) => [k, v.name + ' ' + v.width + 'x' + v.height])), channels: Object.keys(channelsLib.CHANNELS) } });
 
   } else if (cmd === 'sfx') {
     out({ query: args[1], results: sfxlib.search(args[1] || '', { limit: +(flag('limit', 10)) }) });
@@ -223,9 +231,32 @@ try {
     if (flag('select')) o.select = flag('select');
     if (has('zoom-fit')) o.zoomFit = true;
     if (has('home')) o.home = true;
+    if (has('narrar')) o.narrar = true; // abre "Narrar yo" (grabación tramo a tramo)
     if (flag('hover-scrub') !== null) o.hoverScrub = +flag('hover-scrub');
     pushInbox(o);
     out({ ok: true, sent: o, appRunning: appRunning() });
+
+  } else if (cmd === 'carousel') {
+    const file = resolveProject(args[1]);
+    const project = readProjectVersion(file);
+    if (!project.carousel) throw new Error('El proyecto no es un carrusel (op set_carousel o receta con "slides").');
+    const outDir = path.resolve(args[2] && !args[2].startsWith('--') ? args[2] : defaultOut(file, project, 'carrusel'));
+    const only = flag('only') && flag('only') !== true ? String(flag('only')).split(',').map((n) => +n - 1) : null;
+    const r = await carouselLib.exportSlides(project, outDir, { format: flag('format', 'jpg'), sheet: !has('no-sheet'), only, onProgress: progress });
+    process.stderr.write('\n');
+    out({ ok: true, project: file, carpeta: outDir, ...r });
+
+  } else if (cmd === 'package') {
+    const file = resolveProject(args[1]);
+    const project = readProjectVersion(file);
+    const outDir = path.resolve(flag('out') && flag('out') !== true ? flag('out') : defaultOut(file, project, 'publicar'));
+    const r = await publishLib.packageProject(project, outDir, { video: has('no-video') ? false : has('video') ? true : 'auto', quality: flag('quality', 'alta'), format: flag('format', 'jpg'), onProgress: progress, log });
+    process.stderr.write('\n');
+    if (appRunning()) pushInbox({ action: 'toast', message: `Paquete de subida listo → ${path.basename(outDir)}`, link: outDir });
+    out({ ok: true, project: file, ...r });
+
+  } else if (cmd === 'styles') {
+    out({ canales: Object.fromEntries(Object.entries(channelsLib.CHANNELS).map(([k, v]) => [k, v])), por_defecto: channelsLib.DEFAULT, maquetas: carouselLib.LAYOUTS, plataformas: shared.PLATFORMS });
 
   } else if (cmd === 'shot') {
     const outPath = path.resolve(args[1] || path.join(GEN(), 'caplis.png'));
@@ -239,7 +270,7 @@ try {
     out({ ok: true, sent: appRunning() });
 
   } else {
-    process.stderr.write(fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n').slice(1, 22).map((l) => l.replace(/^\/\/ ?/, '')).join('\n') + '\n');
+    process.stderr.write(fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n').slice(1, 27).map((l) => l.replace(/^\/\/ ?/, '')).join('\n') + '\n');
     process.exit(cmd ? 1 : 0);
   }
 } catch (e) {

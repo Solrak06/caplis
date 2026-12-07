@@ -86,7 +86,7 @@ const SEC = SPEECH + 2.4; // duración de cada sección
 const seq = [['intro', 4.5], ['original', SEC], ['suave', SEC], ['medio', SEC], ['fuerte', SEC], ['outro', 4.5]];
 const bgs = seq.map(([n, d]) => ({ name: n, dur: d, file: bg(n, d) }));
 
-// 5) Proyecto Caplis
+// 5) Proyecto Noctcut
 const media = {};
 const addMedia = async (file, extra = {}) => { const info = await ff.probe(file); Object.assign(info, extra); media[info.path] = info; return info.path; };
 const video = [];
@@ -136,7 +136,7 @@ for (const [i, v] of versions.entries()) {
   for (const c of baseCaps) captions.push({ start: +(vStart + c.start).toFixed(3), end: +(vStart + c.end).toFixed(3), text: c.text });
 }
 const so = starts[starts.length - 1];
-T({ text: 'Hecho con Caplis', start: so + 0.5, end: total - 0.2, y: 0.45, size: 110, anim: 'pop' });
+T({ text: 'Hecho con Noctcut', start: so + 0.5, end: total - 0.2, y: 0.45, size: 110, anim: 'pop' });
 T({ text: 'Edición · voz · subtítulos — todo en tu PC', start: so + 0.9, end: total - 0.2, y: 0.58, size: 44, color: 'c9d1e0' });
 
 const project = {

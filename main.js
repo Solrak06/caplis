@@ -1,4 +1,4 @@
-// Caplis - proceso principal de Electron.
+// Noctcut - proceso principal de Electron.
 const { app, BrowserWindow, ipcMain, dialog, shell } = require('electron');
 const path = require('path');
 const fs = require('fs');
@@ -11,12 +11,20 @@ const audiolib = require('./lib/audiolib');
 const { buildExport } = require('./lib/export');
 const versions = require('./lib/versions');
 const catalogLib = require('./lib/catalog');
+const renderLib = require('./lib/render');
+const carouselLib = require('./lib/carousel');
+const publishLib = require('./lib/publish');
+const channelsLib = require('./lib/channels');
+const { applyOps } = require('./lib/ops');
+// Suite: una sola ventana y saltar a Noctguion/Noctplan con el mismo canal (Desktop\Iconos\Suite)
+require('./suite-main').instalar({ app: 'caplis', electron: require('electron'), ventana: () => win, unico: process.env.CAPLIS_OFFSCREEN !== '1' });
+process.env.CAPLIS_GEN = process.env.CAPLIS_GEN || path.join(__dirname, 'generado');
 
 const DATA = () => app.getPath('userData');
 const CACHE = () => { const d = path.join(DATA(), 'cache'); fs.mkdirSync(d, { recursive: true }); return d; };
-const GENERATED = () => { const d = path.join(app.getPath('videos'), 'Caplis'); fs.mkdirSync(d, { recursive: true }); return d; };
+const GENERATED = () => { const d = path.join(app.getPath('videos'), 'Noctcut'); fs.mkdirSync(d, { recursive: true }); return d; };
 
-// --- Puente Claude Code <-> Caplis ---
+// --- Puente Claude Code <-> Noctcut ---
 const BRIDGE = path.join(__dirname, 'bridge');
 const INBOX = path.join(BRIDGE, 'inbox.json');
 const STATE = path.join(BRIDGE, 'state.json');
@@ -37,8 +45,9 @@ function createWindow() {
     height: 940,
     minWidth: 1080,
     minHeight: 660,
-    backgroundColor: '#0b0d12',
-    title: 'Caplis',
+    backgroundColor: '#0a0708',
+    title: 'Noctcut',
+    icon: path.join(__dirname, 'renderer', 'icon.png'),
     frame: false,
     titleBarStyle: 'hidden',
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: false },
@@ -103,34 +112,107 @@ ipcMain.handle('text:save', async (_e, { text, name }) => {
 
 // Biblioteca de audio (Audio para Videos)
 ipcMain.handle('audiolib:list', () => audiolib.library());
+ipcMain.handle('audiolib:usage', () => audiolib.usage(PROJECTS()));
 ipcMain.handle('audiolib:url', (_e, p) => fileUrl(p));
 
 ipcMain.handle('tts:engines', () => tts.listEngines());
 ipcMain.handle('tts:voices', (_e, engine) => tts.listVoices(engine));
-ipcMain.handle('tts:speak', (_e, req) => tts.speak(req, path.join(GENERATED(), 'narraciones')));
+// "Narrar yo": tomas del usuario leyendo el guion tramo a tramo
+const selfnarr = require('./lib/selfnarr');
+ipcMain.handle('narr:saveTake', (_e, { project, index, data }) => selfnarr.saveTake(GENERATED(), project, index, data));
+ipcMain.handle('narr:process', (_e, { project, plan }) => selfnarr.processTakes(GENERATED(), project, plan,
+  (p, label) => send('job:progress', { kind: 'narr', p, label })));
+ipcMain.handle('narr:clone', (_e, { project, frag }) => selfnarr.cloneFragment(GENERATED(), project, frag,
+  (p, label) => send('job:progress', { kind: 'narr', p, label })));
+ipcMain.handle('tts:speak', (_e, req) => tts.speak(req, path.join(GENERATED(), 'narraciones'),
+  (p, label) => send('job:progress', { kind: 'tts', p, label })));
 
 ipcMain.handle('export:run', async (_e, { project, quality }) => {
   const r = await dialog.showSaveDialog(win, {
     title: 'Exportar video',
-    defaultPath: path.join(app.getPath('videos'), `${project.name || 'Caplis'}.mp4`),
+    defaultPath: path.join(app.getPath('videos'), `${project.name || 'Noctcut'}.mp4`),
     filters: [{ name: 'Video MP4', extensions: ['mp4'] }],
   });
   if (r.canceled || !r.filePath) return { canceled: true };
-  let subsAss = null, textAss = null;
-  if (project.captions && project.captions.burn && (project.captions.items || []).length) {
-    subsAss = subtitles.writeAssFile(project.captions.items, project.captions.style, project.settings, CACHE());
-  }
-  if ((project.texts || []).length) {
-    textAss = subtitles.writeTextsAssFile(project.texts, project.settings, CACHE());
-  }
-  const { args, duration } = buildExport(project, r.filePath, { quality, subsAss, textAss });
   const ctrl = new AbortController();
   currentJob = ctrl;
   try {
-    await ff.runWithProgress(args, duration, (p) => send('job:progress', { kind: 'export', p, label: 'Exportando' }), { signal: ctrl.signal });
+    // mismo render que el conector (textos automáticos del carrusel y ajuste de líneas incluidos)
+    await renderLib.renderProject(project, r.filePath, { quality }, (p) => send('job:progress', { kind: 'export', p, label: 'Exportando' }), ctrl.signal);
   } finally { currentJob = null; }
   return { path: r.filePath };
 });
+
+// ---------- Aprobar → Noctplan: exporta el paquete (MP4 alta + portada + textos) y agenda/actualiza la pieza en Noctplan
+function noctplanScript() {
+  const cands = [path.join(__dirname, '..', 'Noctplan', 'planificalis.py'), path.join(app.getPath('desktop'), 'Noctplan', 'planificalis.py'),
+    path.join(app.getPath('home'), 'OneDrive', 'Desktop', 'Noctplan', 'planificalis.py')];
+  return cands.find((c) => fs.existsSync(c)) || null;
+}
+ipcMain.handle('noctplan:approve', async (_e, { project, filePath, canal }) => {
+  const v = project.viralis || {};
+  let cid = String(v.canal || canal || '').toLowerCase().replace(/[^a-z]/g, '');
+  if (cid === 'axoloco') cid = 'solrak'; // AXOLOCO archivado (28/11/2026): sus vídeos de Roblox se publican en Solrak
+  if (!cid || cid === 'otros') return { ok: false, error: 'El proyecto no tiene canal: elígelo en la barra de arriba.' };
+  const script = noctplanScript();
+  if (!script) return { ok: false, error: 'No encuentro Noctplan (Desktop\\Noctplan\\planificalis.py).' };
+  const dir = outBase(project, 'publicar');
+  const ctrl = new AbortController(); currentJob = ctrl;
+  let made;
+  try { made = await publishLib.packageProject(project, dir, { video: 'auto', quality: 'alta', onProgress: (p, label) => send('job:progress', { kind: 'package', p, label: label || 'Aprobando' }) }); }
+  finally { currentJob = null; }
+  const pub = project.publicacion || {};
+  const entrada = {
+    canal: cid, tipo: project.carousel ? 'carrusel' : 'video', estado: 'listo', origen: 'noctcut', autosubir: !project.carousel, // aprobado = se publica PÚBLICO en su día y hora
+    ...(v.run && v.n ? { run: v.run, n: v.n } : {}),
+    caplis: filePath || undefined, mp4: made.video, portada: made.portada, carpeta: dir,
+    titulo: pub.titulo || project.name, descripcion: pub.descripcion, hashtags: pub.hashtags, titulos_alt: pub.alternativas,
+    texto_portada: pub.texto_portada, version_mp4: project.version || undefined,
+    ...(() => { const c = pub.cuando_publicar || {}; const f = String(c.fecha || '').slice(0, 10), h = String(c.hora || pub.hora || '').slice(0, 5);
+      return { ...(/^\d{4}-\d{2}-\d{2}$/.test(f) ? { fecha: f } : {}), ...(/^\d{2}:\d{2}$/.test(h) ? { hora: h } : {}) }; })(), ...(pub.para_ninos != null ? { para_ninos: !!pub.para_ninos } : {}), // «hecho para niños» solo si el paquete lo dice
+  };
+  const f = path.join(dir, 'aprobado_noctplan.json');
+  fs.writeFileSync(f, JSON.stringify(entrada, null, 1), 'utf8');
+  const r = require('child_process').spawnSync('python', ['-X', 'utf8', script, 'agendar', '--json', f], { encoding: 'utf8', windowsHide: true, cwd: path.dirname(script) });
+  // Noctplan imprime el JSON con sangría (varias líneas): se lee entero, y si hay líneas de log antes, desde la primera «{»
+  const out = String(r.stdout || '').trim();
+  let res = {}; try { res = JSON.parse(out); } catch { try { res = JSON.parse(out.slice(out.search(/^\{/m))); } catch {} }
+  return res.ok ? { ...res, mp4: made.video, carpeta: dir } : { ok: false, error: String(res.error || r.stderr || 'Noctplan no respondió').slice(0, 300), carpeta: dir };
+});
+
+// ---------- Carrusel, publicación y operaciones (las mismas que usa Claude con el conector) ----------
+ipcMain.handle('ops:apply', async (_e, { project, ops }) => applyOps(project, ops));
+ipcMain.handle('carousel:meta', () => ({ layouts: carouselLib.LAYOUTS, channels: Object.fromEntries(Object.entries(channelsLib.CHANNELS).map(([k, v]) => [k, v.name])) }));
+const outBase = (project, sub) => {
+  const v = project.viralis || {};
+  const base = v.carpeta && fs.existsSync(v.carpeta) ? v.carpeta : path.join(GENERATED(), (project.name || 'Noctcut').replace(/[^\p{L}\p{N} _-]/gu, '').trim() || 'Noctcut');
+  return path.join(base, sub);
+};
+async function pickDir(title, def) {
+  const r = await dialog.showOpenDialog(win, { title, defaultPath: def, properties: ['openDirectory', 'createDirectory'] });
+  return r.canceled || !r.filePaths[0] ? null : r.filePaths[0];
+}
+ipcMain.handle('carousel:export', async (_e, { project, format, ask }) => {
+  let dir = outBase(project, 'carrusel');
+  if (ask) { const d = await pickDir('Carpeta para las imágenes del carrusel', path.dirname(dir)); if (!d) return { canceled: true }; dir = path.join(d, 'carrusel'); }
+  const r = await carouselLib.exportSlides(project, dir, { format, onProgress: (p, label) => send('job:progress', { kind: 'carousel', p, label }) });
+  return { ...r, dir };
+});
+ipcMain.handle('publish:package', async (_e, { project, video, ask }) => {
+  let dir = outBase(project, 'publicar');
+  if (ask) { const d = await pickDir('Carpeta para el paquete de subida', path.dirname(dir)); if (!d) return { canceled: true }; dir = path.join(d, 'publicar'); }
+  const ctrl = new AbortController(); currentJob = ctrl;
+  try { return await publishLib.packageProject(project, dir, { video, onProgress: (p, label) => send('job:progress', { kind: 'package', p, label }) }); }
+  finally { currentJob = null; }
+});
+ipcMain.handle('publish:lint', (_e, { project }) => require('./lib/lint').lint(project, {}));
+ipcMain.handle('publish:importJson', async () => {
+  const r = await dialog.showOpenDialog(win, { title: 'publicacion.json de Noctguion', filters: [{ name: 'JSON', extensions: ['json'] }], properties: ['openFile'] });
+  if (r.canceled || !r.filePaths[0]) return null;
+  return r.filePaths[0];
+});
+ipcMain.handle('clipboard:write', (_e, text) => { require('electron').clipboard.writeText(String(text || '')); return true; });
+ipcMain.handle('shell:open', (_e, p) => shell.openPath(p));
 ipcMain.handle('job:cancel', () => { if (currentJob) currentJob.abort(); return true; });
 
 ipcMain.handle('project:save', async (_e, { project, filePath }) => {
@@ -139,7 +221,7 @@ ipcMain.handle('project:save', async (_e, { project, filePath }) => {
     const r = await dialog.showSaveDialog(win, {
       title: 'Guardar proyecto',
       defaultPath: path.join(app.getPath('documents'), `${project.name || 'Proyecto'}.caplis`),
-      filters: [{ name: 'Proyecto Caplis', extensions: ['caplis'] }],
+      filters: [{ name: 'Proyecto Noctcut', extensions: ['caplis'] }],
     });
     if (r.canceled) return null;
     target = r.filePath;
@@ -148,7 +230,7 @@ ipcMain.handle('project:save', async (_e, { project, filePath }) => {
   return target;
 });
 ipcMain.handle('project:open', async () => {
-  const r = await dialog.showOpenDialog(win, { title: 'Abrir proyecto', filters: [{ name: 'Proyecto Caplis', extensions: ['caplis'] }], properties: ['openFile'] });
+  const r = await dialog.showOpenDialog(win, { title: 'Abrir proyecto', filters: [{ name: 'Proyecto Noctcut', extensions: ['caplis'] }], properties: ['openFile'] });
   if (r.canceled) return null;
   return { filePath: r.filePaths[0], project: JSON.parse(fs.readFileSync(r.filePaths[0], 'utf8')) };
 });
@@ -186,14 +268,14 @@ ipcMain.handle('projects:list', async () => {
       try { thumb = fileUrl(await ff.thumbnail(m.path, m.kind === 'image' ? 0 : Math.min((first.in || 0) + 1, Math.max(0, (m.duration || 1) - 0.1)), CACHE())); } catch {}
     }
     let nVersions = 0; try { nVersions = versions.list(full).length; } catch {}
-    return { filePath: full, name: project.name || f.replace(/\.caplis$/, ''), modified: st.mtimeMs, versions: nVersions, version: project.version || null, viralis: !!project.viralis, clips: (project.video || []).length, audioClips: (project.audioLanes || []).flat().length, duration: foldedDuration(project.video), thumb };
+    return { filePath: full, name: project.name || f.replace(/\.caplis$/, ''), modified: st.mtimeMs, versions: nVersions, version: project.version || null, viralis: !!project.viralis, canal: channelsLib.projectChannel(project, full), carousel: project.carousel ? project.carousel.platform : null, clips: (project.video || []).length, audioClips: (project.audioLanes || []).flat().length, duration: foldedDuration(project.video), thumb };
   }));
   return list.sort((a, b) => b.modified - a.modified);
 });
 ipcMain.handle('projects:open', (_e, filePath) => ({ filePath, project: JSON.parse(fs.readFileSync(filePath, 'utf8')) }));
 ipcMain.handle('projects:saveAs', (_e, { project, name, prevPath, rename }) => {
   const safe = (name || project.name || 'Proyecto').replace(/[^\p{L}\p{N} _-]/gu, '').trim() || 'Proyecto';
-  // Un proyecto abierto desde otra carpeta (p. ej. de Viralis) se sigue guardando en su sitio.
+  // Un proyecto abierto desde otra carpeta (p. ej. de Noctguion) se sigue guardando en su sitio.
   // Un proyecto abierto se guarda SIEMPRE en su archivo; solo al renombrarlo pasa a <carpeta>/<nombre nuevo>.caplis.
   let full = prevPath && fs.existsSync(path.dirname(prevPath)) ? prevPath : path.join(PROJECTS(), safe + '.caplis');
   if (rename && prevPath) {
@@ -265,4 +347,5 @@ function watchBridge() {
 }
 
 app.whenReady().then(() => { createWindow(); watchBridge(); });
+app.on('will-quit', () => tts.stopServers()); // apaga el motor de voz si lo encendió Noctcut
 app.on('window-all-closed', () => { try { fs.writeFileSync(STATE, JSON.stringify({ running: false, ts: Date.now() })); } catch {}; app.quit(); });

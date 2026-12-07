@@ -1,4 +1,4 @@
-// Caplis - lógica del renderer. Sin dependencias externas.
+// Noctcut - lógica del renderer. Sin dependencias externas.
 import * as FX from './fx.js';
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -16,12 +16,17 @@ const state = {
   audioLanes: [[], []], // pistas de audio: listas de clips con start
   texts: [],            // títulos / texto en pantalla
   captions: null,       // subtítulos { items, style, burn }
+  narrationPlan: null,  // "Narrar yo": [{ id, start, end, text, emo, como, take, status }]
   fx: [],               // efectos de impacto en el tiempo { id, type, start, dur, intensity }
   sel: null,            // { kind:'video'|'audio'|'fx'|'text', lane, id }
   filePath: null,
   version: null,        // versión guardada actual (historial)
-  viralis: null,        // origen en Viralis (si el proyecto viene de allí)
+  viralis: null,        // origen en Noctguion (si el proyecto viene de allí)
+  carousel: null,       // carrusel de imágenes { platform, slideDur, handle, counter, swipe, style… } (cada clip = diapositiva)
+  publicacion: null,    // texto de publicación { titulo, descripcion, hashtags, portada_s… }
 };
+const SH = window.CaplisShared; // lib/shared.js: plataformas, textos automáticos del carrusel, textos pegados a su plano
+let lastSpans = {};       // posición de cada clip en el último cambio (para que sus textos le sigan)
 let CAT = null;          // repertorio (looks, transiciones, efectos…) desde lib/catalog.js
 let previewingVersion = null; // viendo una versión antigua (sin guardar nada)
 let PPS = 60;            // píxeles por segundo en la línea de tiempo
@@ -64,12 +69,17 @@ function fmtShort(t) {
 
 // ---------- Historial ----------
 function snapshot(noSave) {
-  const copy = JSON.parse(JSON.stringify({ media: state.media, video: state.video, audioLanes: state.audioLanes, settings: state.settings, name: state.name, captions: state.captions || null, script: state.script || null, texts: state.texts || [], fx: state.fx || [] }));
+  // los textos pegados a un plano (t.clip) lo siguen al reordenar/recortar; si se borra el plano, se van con él
+  if (SH && SH.followClips(state, lastSpans)) { renderTextLayer(); if (typeof renderTextList === 'function') renderTextList(); }
+  lastSpans = SH ? SH.clipSpans(state.video) : {};
+  const copy = JSON.parse(JSON.stringify({ media: state.media, video: state.video, audioLanes: state.audioLanes, settings: state.settings, name: state.name, captions: state.captions || null, script: state.script || null, narrationPlan: state.narrationPlan || null, texts: state.texts || [], fx: state.fx || [], carousel: state.carousel || null, publicacion: state.publicacion || null }));
   history.splice(hIdx + 1); history.push(copy); if (history.length > 100) history.shift(); hIdx = history.length - 1;
   if (!noSave) { setSaved('Sin guardar…'); autosave(); }
 }
 function restore(snap) {
   Object.assign(state, JSON.parse(JSON.stringify(snap)));
+  lastSpans = SH ? SH.clipSpans(state.video) : {};
+  refreshSidePanels();
   renderAll(); renderSubList(); renderTextList(); renderTextLayer(); renderFxPanel(); setSaved('Sin guardar…'); autosave();
 }
 function undo() { if (hIdx > 0) restore(history[--hIdx]); }
@@ -467,7 +477,7 @@ function renderProjectInspector(box) {
       <div class="stat"><span>Subtítulos</span><b>${nCaps ? nCaps + ' líneas' : '—'}</b></div>
       <div class="stat"><span>Efectos de impacto</span><b>${(state.fx || []).length || '—'}</b></div>
       ${state.version ? `<div class="stat"><span>Versión</span><b>v${state.version}</b></div>` : ''}
-      ${state.viralis ? `<div class="stat"><span>Origen</span><b>Viralis</b></div>` : ''}
+      ${state.viralis ? `<div class="stat"><span>Origen</span><b>Noctguion</b></div>` : ''}
     </div>
     <div class="group">
       <div class="lbl">Look para todo el vídeo</div>
@@ -603,7 +613,7 @@ function previewEffects(t, hit) {
   wrap.style.transform = (st.scale !== 1 || st.tx || st.ty) ? `translate(${st.tx.toFixed(2)}%, ${st.ty.toFixed(2)}%) scale(${st.scale.toFixed(4)})` : '';
   const fl = $('#fxFlash'), imp = Math.max(st.flash, st.black);
   if (trOverlay && trOverlay.opacity > imp) { fl.style.background = trOverlay.color; fl.style.opacity = String(trOverlay.opacity); }
-  else { fl.style.background = st.black > st.flash ? '#000' : '#fff'; fl.style.opacity = String(imp); }
+  else { fl.style.background = st.black > st.flash ? '#000' : (st.flashColor || '#fff'); fl.style.opacity = String(imp); }
   if (st.vignette) $('#fxVignette').style.opacity = Math.max(+$('#fxVignette').style.opacity || 0, st.vignette);
 }
 
@@ -763,6 +773,7 @@ async function initEnhancePanel() {
   add('auto', 'Automático');
   add('ia-local', 'IA local · DeepFilterNet', av.iaLocal);
   add('local', 'Filtros locales (rápido)');
+  add('voz-ia', 'Voz IA · narración generada');
   $('#enhNote').textContent = 'Baja: limpieza suave, conserva el ambiente. Media: equilibrio recomendado. Alta: elimina más ruido (puede sonar más procesado).';
   $$('#enhLevel button').forEach((b) => b.onclick = () => { $$('#enhLevel button').forEach((x) => x.classList.remove('on')); b.classList.add('on'); });
 }
@@ -796,10 +807,18 @@ async function initTtsPanel() {
   const engines = await caplis.ttsEngines();
   const es = $('#ttsEngine'); es.innerHTML = '';
   engines.forEach((e) => { const o = document.createElement('option'); o.value = e.id; o.textContent = e.name; es.append(o); });
-  es.onchange = loadVoices;
+  es.onchange = () => { syncTtsOpts(); loadVoices(); };
+  syncTtsOpts();
   if (engines.length) await loadVoices();
   $('#ttsText').addEventListener('input', (e) => $('#ttsCount').textContent = e.target.value.length);
   $('#ttsSpeed').addEventListener('input', (e) => $('#ttsSpeedLbl').textContent = (+e.target.value).toFixed(2) + '×');
+}
+function syncTtsOpts() {
+  const isVs = $('#ttsEngine').value === 'voicestudio';
+  $('#ttsVsOpts').classList.toggle('hidden', !isVs);
+  $('#ttsNote').textContent = isVs
+    ? 'Tu voz clonada, 100 % local. Cada frase se genera varias veces y Whisper elige la toma que mejor dice el texto. Con 3 tomas tarda ~45 s por frase en tu PC (la primera vez, + ~1 min de arranque del motor).'
+    : '';
 }
 async function loadVoices() {
   const vs = $('#ttsVoice'); vs.innerHTML = '<option>Cargando…</option>';
@@ -817,14 +836,257 @@ async function runTts() {
   const engine = $('#ttsEngine').value, voice = $('#ttsVoice').value, speed = +$('#ttsSpeed').value;
   try {
     showJob('Generando narración…', false);
-    let p = await caplis.ttsSpeak({ engine, voice, text, speed });
-    if ($('#ttsEnhance').checked) { const r = await caplis.enhance({ file: p, mode: 'local', level: 'suave', loudness: -16 }); p = r.path; }
+    const isVs = engine === 'voicestudio';
+    let p = await caplis.ttsSpeak({ engine, voice, text, speed,
+      takes: isVs ? +$('#ttsTakes').value : 1 });
+    // voz generada por IA -> modo "Voz IA" (quita chasquidos/siseo del generador, aspereza solo en picos)
+    if ($('#ttsEnhance').checked) { const r = await caplis.enhance({ file: p, mode: isVs ? 'voz-ia' : 'local', level: 'suave', loudness: -16 }); p = r.path; }
     const info = await caplis.importMedia(p); info.isVoice = true; state.media[info.path] = info;
     const start = snapTime(playT); const lane = freeLaneAt(start, info.duration);
     state.audioLanes[lane].push({ id: uid(), mediaId: info.path, in: 0, out: info.duration, start, volume: 1, fadeIn: 0, fadeOut: 0, role: 'voice' });
     hideJob(); renderAll(); snapshot();
     toast('Narración añadida en el cursor.', { link: p });
   } catch (e) { hideJob(); toast('Error al narrar: ' + e.message, { err: true }); }
+}
+
+// ---------- Narrar yo: leer el guion tramo a tramo (como GrabarMiVoz) ----------
+const NY = { i: 0, plan: null, ctx: null, stream: null, node: null, rec: false, chunks: [], t0: 0, level: 0, audio: null, watchEnd: null, results: null };
+const fileUrl = (p) => 'file:///' + encodeURI(String(p).replace(/\\/g, '/')).replace(/#/g, '%23') + '?t=' + Date.now();
+
+function nyBuildPlan() {
+  if (state.narrationPlan && state.narrationPlan.length) return state.narrationPlan;
+  const caps = state.captions && state.captions.items;
+  if (caps && caps.length) return caps.map((c) => ({ id: uid(), start: c.start, end: c.end, text: c.text, emo: 'Narración', como: 'Natural, como si se lo contaras a un amigo.' }));
+  if (state.script) {
+    const parts = state.script.replace(/\s+/g, ' ').match(/[^.!?…]+[.!?…]+|[^.!?…]+$/g) || [];
+    let t = 0; // sin tiempos: se colocan seguidos (~2,6 palabras/s)
+    return parts.map((s) => { const d = Math.max(1.2, s.trim().split(' ').length / 2.6); const o = { id: uid(), start: +t.toFixed(2), end: +(t + d).toFixed(2), text: s.trim(), emo: 'Narración', como: 'Natural, como si se lo contaras a un amigo.' }; t += d + 0.3; return o; });
+  }
+  return null;
+}
+function nyUpdateInfo() {
+  const plan = state.narrationPlan;
+  const n = plan ? plan.length : 0, done = plan ? plan.filter((p) => p.take).length : 0;
+  $$('.narrYoInfo').forEach((el) => el.textContent = n
+    ? `${n} tramos con guion y emoción · ${done} grabados. Lees cada uno con la entonación indicada; al terminar se limpia y se coloca solo.`
+    : 'Necesita guion o subtítulos con tiempos en el proyecto (pídeselo a Claude o genera subtítulos).');
+}
+
+async function openNarrYo() {
+  const plan = nyBuildPlan();
+  if (!plan) { toast('Este proyecto no tiene guion ni subtítulos: no sé qué hay que leer.', { err: true }); return; }
+  if (!state.name) { toast('Guarda el proyecto con un nombre antes de grabar.', { err: true }); return; }
+  state.narrationPlan = plan; NY.plan = plan;
+  NY.i = Math.max(0, plan.findIndex((p) => !p.take)); if (NY.i < 0) NY.i = 0;
+  $('#narrYo').classList.remove('hidden'); $('#nyRec').classList.remove('hidden'); $('#nyResults').classList.add('hidden');
+  nyShow();
+  try { await nyMic(); nyAviso('Micrófono listo. Lee el texto con la emoción indicada: ESPACIO para grabar y parar.'); }
+  catch (e) { nyAviso('No se pudo abrir el micrófono: ' + e.message, 'err'); }
+}
+async function nyMic() {
+  if (NY.ctx) return;
+  NY.stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+  NY.ctx = new AudioContext({ sampleRate: 48000 });
+  const src = NY.ctx.createMediaStreamSource(NY.stream);
+  NY.node = NY.ctx.createScriptProcessor(4096, 1, 1);
+  NY.node.onaudioprocess = (e) => {
+    const d = e.inputBuffer.getChannelData(0);
+    let pk = 0; for (let k = 0; k < d.length; k++) { const a = Math.abs(d[k]); if (a > pk) pk = a; }
+    NY.level = Math.max(pk, NY.level * 0.85);
+    if (NY.rec) NY.chunks.push(new Float32Array(d));
+  };
+  const mute = NY.ctx.createGain(); mute.gain.value = 0;
+  src.connect(NY.node); NY.node.connect(mute); mute.connect(NY.ctx.destination);
+  const tick = () => {
+    if (!NY.ctx) return;
+    const db = 20 * Math.log10(NY.level + 1e-6); // -60..0 dB -> 0..100 %
+    $('#nyMeterBar').style.width = Math.max(0, Math.min(100, (db + 60) / 60 * 100)) + '%';
+    if (NY.rec) $('#nyEstado').textContent = `● GRABANDO  ${((performance.now() - NY.t0) / 1000).toFixed(1)} s`;
+    requestAnimationFrame(tick);
+  };
+  tick();
+}
+function nyCloseMic() {
+  try { NY.node && NY.node.disconnect(); } catch {}
+  try { NY.stream && NY.stream.getTracks().forEach((t) => t.stop()); } catch {}
+  try { NY.ctx && NY.ctx.close(); } catch {}
+  NY.ctx = NY.stream = NY.node = null; NY.rec = false;
+}
+function nyAviso(msg, kind = '') { const a = $('#nyAviso'); a.textContent = msg || ''; a.className = 'ny-aviso ' + kind; }
+
+function nyShow() {
+  const plan = NY.plan, p = plan[NY.i];
+  const done = plan.filter((x) => x.take).length;
+  $('#nyProg').textContent = `Tramo ${NY.i + 1} de ${plan.length}   ·   ${done} grabados`;
+  $('#nyEmo').textContent = p.emo || 'Narración';
+  $('#nyComo').textContent = p.como || '';
+  $('#nyTexto').textContent = p.text;
+  const slot = (p.end ?? 0) - (p.start ?? 0);
+  let tl = `En el vídeo: <b>${fmtShort(p.start || 0)} – ${fmtShort(p.end || 0)}</b> · hueco de <b>${slot.toFixed(1)} s</b>`;
+  if (p.takeDur) tl += ` · tu toma: <b class="${p.takeDur > slot + 0.6 ? 'warn' : ''}">${p.takeDur.toFixed(1)} s</b>${p.takeDur > slot + 0.6 ? ' (larga: intenta leer un poco más rápido)' : ''}`;
+  $('#nyTiempo').innerHTML = tl;
+  const st = $('#nyEstado');
+  st.className = 'ny-estado ' + (p.take ? 'ok' : '');
+  st.textContent = p.take ? '✔ GRABADO (puedes repetirlo)' : 'PENDIENTE';
+  $('#nyPlay').disabled = !p.take;
+  // vista previa: fotograma del inicio del tramo (sin reproducir)
+  const hit = clipAt(p.start || 0), m = hit && state.media[hit.c.mediaId];
+  if (m && m.url && NY.watchEnd == null) {
+    const v = $('#nyVideo');
+    const seek = () => { try { v.currentTime = hit.local + 0.05; } catch {} };
+    if (v.dataset.src !== m.url) { v.src = m.url; v.dataset.src = m.url; v.onloadedmetadata = () => { v.onloadedmetadata = null; seek(); }; } else seek();
+  }
+  // lista lateral
+  const list = $('#nyList'); list.innerHTML = '';
+  plan.forEach((x, k) => {
+    const b = document.createElement('button');
+    b.className = (x.take ? 'done ' : '') + (x.issues && x.issues.length ? 'bad ' : '') + (k === NY.i ? 'cur' : '');
+    b.innerHTML = `<span class="n">${k + 1}</span><span class="t"></span><span class="s">${x.take ? (x.issues && x.issues.length ? '⚠' : '✔') : '·'}</span>`;
+    b.querySelector('.t').textContent = `${x.emo ? x.emo + ' · ' : ''}${x.text}`;
+    b.onclick = () => { if (NY.rec) return; NY.i = k; nyShow(); };
+    list.append(b);
+    if (k === NY.i) setTimeout(() => b.scrollIntoView({ block: 'nearest' }), 0);
+  });
+}
+
+function nyEncodeWav(chunks, sr) {
+  const n = chunks.reduce((a, c) => a + c.length, 0);
+  const buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf);
+  const w = (o, s) => { for (let k = 0; k < s.length; k++) v.setUint8(o + k, s.charCodeAt(k)); };
+  w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVE'); w(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true);
+  v.setUint16(22, 1, true); v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+  w(36, 'data'); v.setUint32(40, n * 2, true);
+  let o = 44; for (const c of chunks) for (let k = 0; k < c.length; k++, o += 2) v.setInt16(o, Math.max(-1, Math.min(1, c[k])) * 0x7fff, true);
+  return buf;
+}
+async function nyToggle() {
+  if (!NY.ctx) { try { await nyMic(); } catch (e) { nyAviso('No se pudo abrir el micrófono: ' + e.message, 'err'); return; } }
+  nyStopAudio();
+  if (!NY.rec) {
+    NY.chunks = []; NY.rec = true; NY.t0 = performance.now();
+    $('#nyRecBtn').textContent = '■  Parar  (espacio)'; $('#nyRecBtn').classList.add('on');
+    $('#nyEstado').className = 'ny-estado rec';
+    nyAviso('Lee el texto con la emoción indicada. Pulsa ESPACIO al terminar.');
+    return;
+  }
+  NY.rec = false;
+  $('#nyRecBtn').textContent = '●  Grabar  (espacio)'; $('#nyRecBtn').classList.remove('on');
+  const secs = NY.chunks.reduce((a, c) => a + c.length, 0) / NY.ctx.sampleRate;
+  if (secs < 0.5) { nyAviso('Toma demasiado corta: no se ha guardado.', 'err'); nyShow(); return; }
+  const p = NY.plan[NY.i];
+  const file = await caplis.narrSaveTake({ project: state.name, index: NY.i, data: nyEncodeWav(NY.chunks, NY.ctx.sampleRate) });
+  let peak = 0; for (const c of NY.chunks) for (let k = 0; k < c.length; k++) { const a = Math.abs(c[k]); if (a > peak) peak = a; }
+  Object.assign(p, { take: file, takeDur: secs, issues: null, final: null });
+  snapshot();
+  const slot = (p.end ?? 0) - (p.start ?? 0);
+  if (peak > 0.985) nyAviso('Guardado, pero ha SATURADO: aléjate un poco del micro y repítelo si suena roto.', 'err');
+  else if (peak < 0.08) nyAviso('Guardado, pero muy flojo: acércate al micro o habla un poco más alto.', 'err');
+  else if (slot > 0 && secs > slot + 1.5) nyAviso(`Guardado (${secs.toFixed(1)} s). Es bastante más largo que el hueco (${slot.toFixed(1)} s): se quitarán los silencios y se acelerará un poco; si no cabe, repítelo más ágil.`, 'err');
+  else nyAviso(`✔ Guardado (${secs.toFixed(1)} s). ENTER para el siguiente, P para escucharlo.`, 'ok');
+  nyShow();
+}
+function nyStopAudio() { if (NY.audio) { NY.audio.pause(); NY.audio = null; } const v = $('#nyVideo'); v.pause(); NY.watchEnd = null; }
+function nyPlay() {
+  const p = NY.plan[NY.i]; if (!p.take || NY.rec) return;
+  nyStopAudio(); NY.audio = new Audio(fileUrl(p.final || p.take)); NY.audio.play().catch(() => {});
+}
+function nyWatch() {
+  if (NY.rec) return;
+  const p = NY.plan[NY.i]; const hit = clipAt(p.start || 0);
+  if (!hit) { nyAviso('No hay vídeo en ese momento.', 'err'); return; }
+  const m = state.media[hit.c.mediaId]; if (!m || !m.url) return;
+  nyStopAudio();
+  const v = $('#nyVideo');
+  if (v.dataset.src !== m.url) { v.src = m.url; v.dataset.src = m.url; }
+  v.muted = false; v.volume = 0.6;
+  const go = () => { v.currentTime = hit.local; NY.watchEnd = hit.local + ((p.end ?? p.start + 3) - (p.start || 0)) + 0.3; v.play().catch(() => {}); };
+  if (v.readyState >= 1) go(); else v.onloadedmetadata = () => { v.onloadedmetadata = null; go(); };
+}
+function nyMove(d) { if (NY.rec) return; nyStopAudio(); NY.i = Math.max(0, Math.min(NY.plan.length - 1, NY.i + d)); nyAviso(''); nyShow(); }
+
+async function nyFinish() {
+  if (NY.rec) return;
+  const plan = NY.plan; const n = plan.filter((p) => p.take).length;
+  if (!n) { nyAviso('Aún no hay ningún tramo grabado.', 'err'); return; }
+  const missing = plan.length - n;
+  nyStopAudio();
+  try {
+    showJob('Procesando tu narración…', false);
+    const res = await caplis.narrProcess({ project: state.name, plan: plan.map((p) => ({ start: p.start, end: p.end, text: p.text, emo: p.emo, take: p.take })) });
+    // quitar la narración anterior de "Narrar yo" y colocar la nueva en su sitio
+    state.audioLanes = state.audioLanes.map((lane) => lane.filter((c) => c.selfNarr == null));
+    for (const r of res) {
+      const info = await caplis.importMedia(r.file); info.isVoice = true; state.media[info.path] = info;
+      const lane = freeLaneAt(r.start, info.duration);
+      state.audioLanes[lane].push({ id: uid(), mediaId: info.path, in: 0, out: info.duration, start: r.start, volume: 1, fadeIn: 0.02, fadeOut: 0.04, role: 'voice', selfNarr: r.index });
+      Object.assign(plan[r.index], { final: r.file, issues: r.issues, match: r.match, heard: r.heard, tempo: r.tempo });
+    }
+    hideJob(); renderAll(); snapshot();
+    NY.results = res;
+    nyShowResults(missing);
+  } catch (e) { hideJob(); nyAviso('Error al procesar: ' + e.message, 'err'); }
+}
+function nyShowResults(missing = 0) {
+  $('#nyRec').classList.add('hidden'); $('#nyResults').classList.remove('hidden');
+  const plan = NY.plan; const bad = plan.filter((p) => p.final && p.issues && p.issues.length);
+  $('#nyProg').textContent = 'Narración montada en la línea de tiempo';
+  $('#nyEstado').className = 'ny-estado ' + (bad.length ? '' : 'ok');
+  $('#nyEstado').textContent = bad.length ? `⚠ ${bad.length} tramo(s) a revisar` : '✔ Todo correcto';
+  $('#nyResSum').textContent = `Ruido quitado, silencios recortados y volumen igualado (-16 LUFS). ${missing ? missing + ' tramo(s) sin grabar. ' : ''}`
+    + (bad.length ? 'Los marcados en amarillo puedes regrabarlos o rehacerlos con tu voz clonada.' : 'Whisper entiende bien todos los tramos.');
+  const box = $('#nyResList'); box.innerHTML = '';
+  plan.forEach((p, k) => {
+    if (!p.final) return;
+    const el = document.createElement('div'); el.className = 'ny-res' + (p.issues && p.issues.length ? ' bad' : '');
+    el.innerHTML = `<div class="n">${k + 1}</div><div class="body"><div class="tx"></div><div class="meta"></div><div class="iss"></div></div>
+      <div class="acts"><button class="ny-btn b-play">▶</button><button class="ny-btn b-rec">Regrabar</button><button class="ny-btn b-clone" title="Rehace este tramo con tu voz clonada (VoiceStudio, local)">Voz clonada</button></div>`;
+    el.querySelector('.tx').textContent = p.text;
+    el.querySelector('.meta').textContent = `${p.emo || ''} · ${p.match != null ? 'se entiende ' + Math.round(p.match * 100) + ' %' : ''}${p.tempo && p.tempo > 1.001 ? ` · acelerada ×${p.tempo.toFixed(2)}` : ''}${p.cloned ? ' · VOZ CLONADA' : ''}`;
+    el.querySelector('.iss').textContent = (p.issues || []).join(' · ');
+    el.querySelector('.b-play').onclick = () => { nyStopAudio(); NY.audio = new Audio(fileUrl(p.final)); NY.audio.play().catch(() => {}); };
+    el.querySelector('.b-rec').onclick = () => { NY.i = k; $('#nyResults').classList.add('hidden'); $('#nyRec').classList.remove('hidden'); nyShow(); nyAviso('Regraba este tramo y vuelve a pulsar «Terminar y montar».'); };
+    el.querySelector('.b-clone').onclick = () => nyClone(k);
+    box.append(el);
+  });
+}
+async function nyClone(k) {
+  const p = NY.plan[k];
+  try {
+    showJob(`Rehaciendo el tramo ${k + 1} con tu voz clonada…`, false);
+    const r = await caplis.narrClone({ project: state.name, frag: { text: p.text, emo: p.emo } });
+    const info = await caplis.importMedia(r.file); info.isVoice = true; state.media[info.path] = info;
+    for (const lane of state.audioLanes) for (const c of lane) if (c.selfNarr === k) Object.assign(c, { mediaId: info.path, in: 0, out: info.duration });
+    Object.assign(p, { final: r.file, cloned: true, issues: [], match: null });
+    hideJob(); renderAll(); snapshot(); nyShowResults();
+  } catch (e) { hideJob(); toast('No se pudo clonar: ' + e.message, { err: true }); }
+}
+function closeNarrYo() {
+  if (NY.rec) return;
+  nyStopAudio(); nyCloseMic();
+  $('#narrYo').classList.add('hidden'); nyUpdateInfo(); renderAll();
+}
+function initNarrYo() {
+  $$('.narrYoOpen').forEach((b) => b.onclick = openNarrYo);
+  $('#nyClose').onclick = closeNarrYo; $('#nyDone').onclick = closeNarrYo;
+  $('#nyRecBtn').onclick = nyToggle; $('#nyPlay').onclick = nyPlay; $('#nyWatch').onclick = nyWatch;
+  $('#nyPrev').onclick = () => nyMove(-1); $('#nyNext').onclick = () => nyMove(1);
+  $('#nyFinish').onclick = nyFinish;
+  $('#nyBackRec').onclick = () => { $('#nyResults').classList.add('hidden'); $('#nyRec').classList.remove('hidden'); nyShow(); };
+  $('#nyVideo').ontimeupdate = (e) => { if (NY.watchEnd != null && e.target.currentTime >= NY.watchEnd) { e.target.pause(); NY.watchEnd = null; } };
+  // atajos (capturados antes que los del editor mientras la pantalla está abierta)
+  window.addEventListener('keydown', (e) => {
+    if ($('#narrYo').classList.contains('hidden') || !$('#nyResults').classList.contains('hidden')) return;
+    const k = e.key.toLowerCase(); let used = true;
+    if (e.code === 'Space') nyToggle();
+    else if (k === 'p') nyPlay();
+    else if (k === 'v') nyWatch();
+    else if (k === 'enter' || k === 'arrowright') nyMove(1);
+    else if (k === 'arrowleft') nyMove(-1);
+    else if (k === 'escape') closeNarrYo();
+    else used = false;
+    if (used) { e.preventDefault(); e.stopImmediatePropagation(); }
+  }, true);
+  nyUpdateInfo();
 }
 
 // ---------- Trabajos / exportar ----------
@@ -838,10 +1100,14 @@ function openExportDialog() {
   if ((state.texts || []).length) parts.push(state.texts.length + ' textos');
   if (state.captions && state.captions.burn && (state.captions.items || []).length) parts.push('con subtítulos');
   $('#expSummary').textContent = parts.join(' · ');
+  const mk = state.settings.master || 'none'; $('#expMaster').value = mk;
+  $$('#expMasterPick button').forEach((b) => b.classList.toggle('on', b.dataset.v === mk));
   $('#exportDialog').classList.remove('hidden');
 }
 async function doExport() {
   const quality = $('#expQuality').value;
+  const mk = $('#expMaster').value || 'none';
+  if (mk !== (state.settings.master || 'none')) { if (mk === 'none') delete state.settings.master; else state.settings.master = mk; snapshot(); }
   $('#exportDialog').classList.add('hidden');
   pause();
   try {
@@ -852,18 +1118,33 @@ async function doExport() {
     toast('MP4 listo: ' + r.path.split(/[\\/]/).pop(), { link: r.path });
   } catch (e) { hideJob(); toast(/SIGKILL|abort/i.test(e.message) ? 'Exportación cancelada.' : 'Error al exportar: ' + e.message, { err: !/SIGKILL|abort/i.test(e.message) }); }
 }
+// ✓ Aprobar → Noctplan: guarda, exporta el paquete (MP4 alta + portada) y agenda la pieza como «lista» en su canal
+async function approveToNoctplan() {
+  if (!state.video.length) { toast('Añade al menos un clip de vídeo.', { err: true }); return; }
+  pause();
+  const fp = await saveProject(true);
+  try {
+    showJob('Aprobando: exportando en alta…', true);
+    const r = await caplis.approveToNoctplan({ ...exportProject(), viralis: state.viralis || null, publicacion: state.publicacion || null, version: state.version || null }, fp || state.filePath, canalActual);
+    hideJob();
+    if (!r || !r.ok) { toast('No se pudo enviar a Noctplan: ' + ((r && r.error) || 'error'), { err: true }); return; }
+    toast(`✓ Aprobado · se publicará en público el ${r.fecha} (Noctplan)`, { link: r.mp4 });
+  } catch (e) { hideJob(); toast('Error al aprobar: ' + e.message, { err: true }); }
+}
 function exportProject() {
   const audio = [];
   state.audioLanes.forEach((lane) => lane.forEach((c) => audio.push({ ...c, role: roleOf(c) })));
-  return { name: state.name, settings: state.settings, media: state.media, video: state.video, audio, captions: state.captions || null, texts: state.texts || [], fx: state.fx || [] };
+  return { name: state.name, settings: state.settings, media: state.media, video: state.video, audio, captions: state.captions || null, texts: state.texts || [], fx: state.fx || [], carousel: state.carousel || null };
 }
 
 // ---------- Guardar ----------
 function projectThumb() { const c = state.video[0]; const m = c && state.media[c.mediaId]; return m && m.thumb || null; }
 function exportProjectState() {
-  const o = { name: state.name, settings: state.settings, media: state.media, video: state.video, audioLanes: state.audioLanes, captions: state.captions || null, script: state.script || null, texts: state.texts || [], fx: state.fx || [], _thumb: projectThumb() };
+  const o = { name: state.name, settings: state.settings, media: state.media, video: state.video, audioLanes: state.audioLanes, captions: state.captions || null, script: state.script || null, narrationPlan: state.narrationPlan || null, texts: state.texts || [], fx: state.fx || [], _thumb: projectThumb() };
   if (state.version) o.version = state.version;
   if (state.viralis) o.viralis = state.viralis;
+  if (state.carousel) o.carousel = state.carousel;
+  if (state.publicacion) o.publicacion = state.publicacion;
   return o;
 }
 async function saveProject(silent, rename = false) {
@@ -887,7 +1168,8 @@ async function hydrateMedia() {
 function loadProjectObject(project, filePath, { keepView = false } = {}) {
   const keepT = playT, keepPPS = PPS, keepScroll = $('#tlScroll').scrollLeft;
   pause();
-  Object.assign(state, { texts: [], captions: null, script: null, fx: [], version: null, viralis: null, ...project, sel: null, filePath: filePath || null });
+  Object.assign(state, { texts: [], captions: null, script: null, narrationPlan: null, fx: [], version: null, viralis: null, carousel: null, publicacion: null, ...project, sel: null, filePath: filePath || null });
+  lastSpans = SH ? SH.clipSpans(state.video || []) : {};
   delete state._thumb; delete state._previewOf;
   if (!state.audioLanes || !state.audioLanes.length) state.audioLanes = [[], []];
   if (!state.video) state.video = [];
@@ -910,7 +1192,8 @@ function loadProjectObject(project, filePath, { keepView = false } = {}) {
   $('#textEditor').classList.add('hidden');
   renderSubList(); refreshSubSources(); renderTextList();
   $('#btnScript').classList.toggle('hidden', !state.script);
-  renderFxPanel(); updateVersionChip();
+  if (typeof nyUpdateInfo === 'function') nyUpdateInfo();
+  renderFxPanel(); updateVersionChip(); refreshSidePanels();
   if (keepView) { playT = Math.min(keepT, totalDur()); PPS = keepPPS; renderAll(); snapshot(true); setSaved('Guardado ✓'); $('#tlScroll').scrollLeft = keepScroll; }
   else { playT = 0; renderAll(); snapshot(true); setSaved('Guardado ✓'); setTimeout(zoomFit, 50); }
   if ($('[data-panel=versions]') && !$('[data-panel=versions]').classList.contains('hidden')) renderVersions();
@@ -956,9 +1239,11 @@ function initBridge() {
   caplis.onBridgeControl((d) => {
     if (d.home) showHome();
     if (d.tab) { const b = $(`.tabs button[data-tab="${d.tab}"]`); if (b) b.click(); }
+    if (d.narrar) openNarrYo();
     if (d.seek != null) seek(+d.seek);
     if (d.zoomFit) zoomFit();
-    if (d.select) { const [kind, idx] = String(d.select).split(':'); if (kind === 'video' && state.video[+idx]) select('video', state.video[+idx].id); else if (kind === 'none') select(null); else { const [lane, i] = (idx || '0.0').split('.').map(Number); const c = state.audioLanes[lane] && state.audioLanes[lane][i]; if (c) select('audio', c.id, lane); } }
+    if (d.select && /^slide:/.test(d.select)) { goSlide(+String(d.select).split(':')[1] - 1); }
+    else if (d.select) { const [kind, idx] = String(d.select).split(':'); if (kind === 'video' && state.video[+idx]) select('video', state.video[+idx].id); else if (kind === 'none') select(null); else { const [lane, i] = (idx || '0.0').split('.').map(Number); const c = state.audioLanes[lane] && state.audioLanes[lane][i]; if (c) select('audio', c.id, lane); } }
     if (d.hoverScrub != null && d.hoverScrub < 0) $('#scrub').classList.remove('dragging');
     else if (d.hoverScrub != null) { const pct = clamp(+d.hoverScrub, 0, 1) * 100; $('#scrub').classList.add('dragging'); $('#scrubHover').style.width = pct + '%'; $('#scrubTip').style.left = pct + '%'; $('#scrubTip').textContent = fmtShort(+d.hoverScrub * totalDur()); }
     if (d.hoverScrub === null || d.clearHover) $('#scrub').classList.remove('dragging');
@@ -980,17 +1265,37 @@ function initLibrary() {
 }
 async function loadLibrary() {
   const box = $('#libGroups'); box.innerHTML = '<p class="muted small">Cargando…</p>';
-  try { libData = await caplis.audioLibrary(); renderLibrary(); }
+  try { libData = await caplis.audioLibrary(); libUso = (await caplis.audioUsage?.()) || {}; renderLibrary(); }
   catch (e) { box.innerHTML = '<p class="muted small">No se pudo leer la biblioteca: ' + esc(e.message) + '</p>'; }
+}
+// Galería de pistas (28/11/2026): filtros Todas / Música / Efectos / Usadas / Sin usar y, en cada pista, en qué
+// proyectos se ha usado. La música usada que no está en la biblioteca sale en su propio grupo.
+let libUso = {}, libFiltro = 'todas';
+const ES_MUSICA = /(m[uú]sica|music|cancion|canci[oó]n|song|beat|track|loop|bgm|ost|tema|edit)/i;
+const esMusica = (it, g) => ES_MUSICA.test(g || '') || ES_MUSICA.test(it.name) || (libUso[it.path.toLowerCase()]?.uses || []).some((u) => u.role === 'music');
+function usoDe(it) { return (libUso[it.path.toLowerCase()] || {}).uses || []; }
+function pasaFiltro(it, g) {
+  const n = usoDe(it).length;
+  if (libFiltro === 'usadas') return n > 0;
+  if (libFiltro === 'nuevas') return n === 0;
+  if (libFiltro === 'musica') return esMusica(it, g);
+  if (libFiltro === 'sfx') return !esMusica(it, g);
+  return true;
 }
 function renderLibrary() {
   if (!libData) return;
   const q = ($('#libSearch').value || '').toLowerCase();
   const box = $('#libGroups'); box.innerHTML = '';
-  if (!libData.total) { box.innerHTML = '<p class="muted small">No se encontraron audios en «Audio para Videos».</p>'; return; }
+  const enLib = new Set(libData.groups.flatMap((g) => g.items.map((it) => it.path.toLowerCase())));
+  const fuera = Object.values(libUso).filter((u) => !enLib.has(u.path.toLowerCase()));
+  const usadas = Object.keys(libUso).length;
+  $('#libStats').textContent = `${libData.total} pistas en la biblioteca · ${usadas} usadas en proyectos${fuera.length ? ` (${fuera.length} fuera de la biblioteca)` : ''}`;
+  $$('#libFiltro button').forEach((b) => { b.classList.toggle('on', b.dataset.v === libFiltro); b.onclick = () => { libFiltro = b.dataset.v; renderLibrary(); }; });
+  if (!libData.total && !fuera.length) { box.innerHTML = '<p class="muted small">No se encontraron audios en «Audio para Videos».</p>'; return; }
   let shown = 0;
-  libData.groups.forEach((g, gi) => {
-    const items = g.items.filter((it) => !q || it.name.toLowerCase().includes(q));
+  const grupos = [...(fuera.length ? [{ name: 'Usadas en proyectos (fuera de la biblioteca)', items: fuera.map((u) => ({ path: u.path, name: `${u.uses[0].project} · ${u.name}`, folder: '' })) }] : []), ...libData.groups];
+  grupos.forEach((g, gi) => {
+    const items = g.items.filter((it) => (!q || it.name.toLowerCase().includes(q)) && pasaFiltro(it, g.name));
     if (!items.length) return; shown += items.length;
     const det = document.createElement('details'); det.className = 'lib-group'; if (q || gi === 0) det.open = true;
     det.innerHTML = `<summary>${esc(g.name)}<span class="lg-count">${items.length}</span></summary>`;
@@ -998,7 +1303,9 @@ function renderLibrary() {
     for (const it of items.slice(0, q ? 200 : 400)) {
       const on = libPlayingPath === it.path;
       const row = document.createElement('div'); row.className = 'lib-item' + (on ? ' playing' : '');
-      row.innerHTML = `<button class="li-play" title="${on ? 'Parar' : 'Escuchar'}">${icon(on ? 'pause' : 'play')}</button><span class="li-name" title="${esc(it.name)}">${esc(it.name.replace(/\.[^.]+$/, ''))}</span><button class="li-add" title="Añadir en el cursor">${icon('plus')}</button>`;
+      const us = usoDe(it);
+      const badge = us.length ? `<span class="li-uso" title="${esc('Usada en:\n' + us.map((u) => '· ' + u.project + (u.role ? ' (' + u.role + ')' : '')).join('\n'))}">✓ ${us.length}</span>` : '<span class="li-uso nueva" title="Aún no se ha usado en ningún proyecto">nueva</span>';
+      row.innerHTML = `<button class="li-play" title="${on ? 'Parar' : 'Escuchar'}">${icon(on ? 'pause' : 'play')}</button><span class="li-name" title="${esc(it.path)}">${esc(it.name.replace(/\.[^.]+$/, ''))}</span>${badge}<button class="li-add" title="Añadir en el cursor">${icon('plus')}</button>`;
       $('.li-play', row).onclick = () => toggleLibPlay(it.path);
       $('.li-add', row).onclick = () => addLibraryAudio(it.path);
       list.append(row);
@@ -1084,13 +1391,20 @@ function renderTextList() {
 function renderTextLayer() {
   const layer = $('#textLayer'); if (!layer) return; layer.innerHTML = '';
   const stageH = $('#stage').clientHeight || 400, H = state.settings.height;
-  (state.texts || []).forEach((t) => {
-    if (t.hidden || playT < t.start || playT > t.end) return;
-    const el = document.createElement('div'); el.className = 'text-item' + (t.id === selText ? ' sel' : '');
+  const still = !!state.carousel && !playing; // carrusel en pausa: los textos se ven como en la imagen exportada
+  (SH ? SH.effectiveTexts(state) : (state.texts || [])).forEach((t0) => {
+    if (t0.hidden || playT < t0.start || playT > t0.end) return;
+    const t = still ? { ...t0, anim: 'none' } : t0;
+    const src = t0.auto ? null : (state.texts || []).find((x) => x.id === t0.id);
+    const el = document.createElement('div'); el.className = 'text-item' + (t.id === selText ? ' sel' : '') + (t0.auto ? ' auto' : '');
     const px = t.size * stageH / H;
     const local = playT - t.start, dur = t.end - t.start, ms = local * 1000;
     let text = t.text;
     el.style.left = (t.x * 100) + '%'; el.style.top = (t.y * 100) + '%';
+    const ax = t.align === 'left' ? '0%' : t.align === 'right' ? '-100%' : '-50%';
+    if (t.align) el.style.textAlign = t.align;
+    if (t.wrap) el.style.maxWidth = 'none';
+    el.style.fontWeight = t.bold === false ? '400' : '700';
     el.style.fontSize = px + 'px';
     el.style.fontStyle = t.italic ? 'italic' : 'normal';
     if (t.font) el.style.fontFamily = `'${t.font}', Arial, sans-serif`;
@@ -1117,10 +1431,10 @@ function renderTextLayer() {
     if (text != null) el.textContent = text;
     const k = stageH / H;
     el.style.opacity = op;
-    el.style.transform = `translate(-50%,-50%) translate(${dx * k}px, ${dy * k}px) scale(${sc})`;
+    el.style.transform = `translate(${ax},-50%) translate(${dx * k}px, ${dy * k}px) scale(${sc})`;
     if (blur) el.style.filter = `blur(${blur * k}px)`;
     if (ls) el.style.letterSpacing = ls * k + 'px';
-    el.onmousedown = (e) => startDragText(e, t, el);
+    if (src) el.onmousedown = (e) => startDragText(e, src, el);
     layer.append(el);
   });
 }
@@ -1320,14 +1634,14 @@ async function renderVersions() {
   $('#verBadge').classList.add('hidden');
   if (!state.filePath) { box.innerHTML = '<p class="muted small">Guarda el proyecto para empezar su historial.</p>'; return; }
   const list = await caplis.versionsList(state.filePath);
-  if (!list.length) { box.innerHTML = '<p class="muted small">Aún no hay versiones. Pulsa «Guardar versión» o pide cambios a Claude desde Viralis.</p>'; return; }
+  if (!list.length) { box.innerHTML = '<p class="muted small">Aún no hay versiones. Pulsa «Guardar versión» o pide cambios a Claude desde Noctguion.</p>'; return; }
   const cur = state.version || (list[0] && list[0].v);
   box.innerHTML = '';
   for (const v of list) {
     const row = document.createElement('div');
     const isCur = v.v === cur && !previewingVersion, isView = v.v === previewingVersion;
     row.className = 'ver-row' + (isCur ? ' cur' : '') + (isView ? ' view' : '');
-    const who = v.author === 'claude' ? '<span class="who claude">Claude</span>' : v.author === 'viralis' ? '<span class="who claude">Viralis</span>' : '<span class="who">Tú</span>';
+    const who = v.author === 'claude' ? '<span class="who claude">Claude</span>' : v.author === 'viralis' ? '<span class="who claude">Noctguion</span>' : '<span class="who">Tú</span>';
     row.innerHTML = `<div class="ver-h"><b>v${v.v}</b>${who}<span class="muted small">${ago(v.ts)}</span>${isCur ? '<span class="chip ok">actual</span>' : ''}</div>
       <div class="ver-msg">${esc(v.message || '(sin descripción)')}</div>
       <div class="ver-a">${isCur ? '' : `<button class="ghost small vb-view">${isView ? 'Viendo…' : 'Ver'}</button><button class="ghost small vb-restore">Restaurar</button>`}</div>`;
@@ -1405,37 +1719,301 @@ function showEditor() {
   updateVersionChip();
   requestAnimationFrame(() => { renderAll(); });
 }
+// Apartados de la pantalla de proyectos: uno por canal de la suite y «Otros» (sin canal). La barra de arriba elige
+// cuál se ve (al abrir, Nefralis).
+const PROJECT_GROUPS = [...Suite.datos.canales.map((c) => [c.id, c.nombre, c.color]), ['', 'Otros', '#7d8597']];
+let canalActual = Suite.CANAL_DEFECTO;
+function projectCard(p) {
+  const el = document.createElement('div'); el.className = 'project-card';
+  const when = new Date(p.modified).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' });
+  el.innerHTML = `<div class="pc-thumb" ${p.thumb ? `style="background-image:url('${p.thumb}')"` : ''}>${p.thumb ? '' : '◐'}<span class="pc-dur">${fmtShort(p.duration)}</span></div>
+    <div class="pc-body"><div class="pc-name">${esc(p.name)}</div>
+    <div class="pc-meta"><span>${when} · ${p.carousel ? `<b class="pc-car">Carrusel</b> · ${p.clips} diapositivas` : `${p.clips} vídeo · ${p.audioClips} audio`}${p.versions ? ` · <b class="pc-v">v${p.version || p.versions}</b>` : ''}${p.viralis ? ' · <b class="pc-vir">Noctguion</b>' : ''}</span><button class="pc-del" title="Eliminar proyecto">Eliminar</button></div></div>`;
+  el.onclick = async () => { const r = await caplis.openProjectFile(p.filePath); loadProjectObject(r.project, r.filePath); showEditor(); };
+  $('.pc-del', el).onclick = async (e) => { e.stopPropagation(); if (confirm('¿Eliminar «' + p.name + '»? Tus vídeos y audios no se borran, solo el proyecto.')) { await caplis.deleteProject(p.filePath); renderProjects(); } };
+  return el;
+}
+// Avisos (28/11/2026): un proyecto nuevo o una versión nueva que aún no has visto → círculo en su canal de la barra.
+const avisoClave = (p) => `${p.filePath}|${p.versions || 0}`;
+const avisoCanal = (p) => (PROJECT_GROUPS.some((g) => g[0] && g[0] === p.canal) ? p.canal : 'otros');
+function pintarAvisosProyectos(list) {
+  const mapa = {};
+  for (const g of PROJECT_GROUPS) {
+    const id = g[0] || 'otros';
+    mapa[id] = Suite.sinVer('caplis', id, list.filter((p) => avisoCanal(p) === id).map(avisoClave)).length;
+  }
+  window.__barraSuite?.ponerAvisos(mapa);
+}
+setInterval(async () => { try { pintarAvisosProyectos(await caplis.listProjects()); } catch {} }, 30000);
 async function renderProjects() {
   const grid = $('#projectsGrid'); const list = await caplis.listProjects();
+  const idCanal = canalActual === 'otros' ? 'otros' : canalActual;
+  const nuevos = new Set(Suite.sinVer('caplis', idCanal, list.filter((p) => avisoCanal(p) === idCanal).map(avisoClave)));
   $('#projectsEmpty').classList.toggle('hidden', list.length > 0);
   $('#projectsGrid').classList.toggle('hidden', list.length === 0);
   grid.innerHTML = '';
-  const neu = document.createElement('div'); neu.className = 'project-card pc-new';
-  neu.innerHTML = '<div class="plus">＋</div><div>Nuevo proyecto</div>';
-  neu.onclick = openNewDialog; grid.append(neu);
-  for (const p of list) {
-    const el = document.createElement('div'); el.className = 'project-card';
-    const when = new Date(p.modified).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' });
-    el.innerHTML = `<div class="pc-thumb" ${p.thumb ? `style="background-image:url('${p.thumb}')"` : ''}>${p.thumb ? '' : '◐'}<span class="pc-dur">${fmtShort(p.duration)}</span></div>
-      <div class="pc-body"><div class="pc-name">${esc(p.name)}</div>
-      <div class="pc-meta"><span>${when} · ${p.clips} vídeo · ${p.audioClips} audio${p.versions ? ` · <b class="pc-v">v${p.version || p.versions}</b>` : ''}${p.viralis ? ' · <b class="pc-vir">Viralis</b>' : ''}</span><button class="pc-del" title="Eliminar proyecto">Eliminar</button></div></div>`;
-    el.onclick = async () => { const r = await caplis.openProjectFile(p.filePath); loadProjectObject(r.project, r.filePath); showEditor(); };
-    $('.pc-del', el).onclick = async (e) => { e.stopPropagation(); if (confirm('¿Eliminar «' + p.name + '»? Tus vídeos y audios no se borran, solo el proyecto.')) { await caplis.deleteProject(p.filePath); renderProjects(); } };
-    grid.append(el);
+  const conocidos = new Set(PROJECT_GROUPS.map((g) => g[0]).filter(Boolean));
+  const grupo = PROJECT_GROUPS.find((g) => g[0] === (canalActual === 'otros' ? '' : canalActual)) || PROJECT_GROUPS[0];
+  $('#homeTitulo').textContent = grupo[0] ? `Proyectos de ${grupo[1]}` : 'Otros proyectos';
+  // la silueta del canal, grande y tenue, de fondo en la cabecera
+  const cab = $('.home-head'); cab.classList.add('marca-fondo');
+  const pos = '--marca-t:150px;--marca-x:250px;--marca-y:-14px;--marca-r:0deg;--marca-o:.34';
+  cab.style.cssText = grupo[0] ? `--marca:var(--sil-canal-${grupo[0]});--marca-color:${grupo[2]};${pos}` : `--marca:var(--sil-proyectos);${pos}`;
+  for (const [key, name, color] of [grupo]) {
+    const items = list.filter((p) => (conocidos.has(p.canal) ? p.canal : '') === key);
+    const sec = document.createElement('section'); sec.className = 'pg-group'; sec.style.setProperty('--gc', color);
+    sec.innerHTML = `<div class="pg-head"><span class="pg-dot"></span><h2>${name}</h2><span class="chip">${items.length}</span><button class="ghost small pg-new">＋ Nuevo${key ? ' en ' + name : ''}</button></div><div class="projects-grid"></div>`;
+    $('.pg-new', sec).onclick = () => openNewDialog(key);
+    const g = $('.projects-grid', sec);
+    if (!items.length) g.innerHTML = `<div class="pg-empty muted small">${Suite.silueta(key ? 'canal-' + key : 'proyectos', 'vacio-ic')}<div>Sin proyectos${key ? ' de ' + name : ''} todavía.</div></div>`;
+    for (const p of items) {
+      const card = projectCard(p);
+      if (nuevos.has(avisoClave(p))) { card.classList.add('es-nuevo'); $('.pc-name', card).insertAdjacentHTML('afterbegin', `<span class="nuevo-tag">${p.versions > 1 ? 'NUEVA v' + (p.version || p.versions) : 'NUEVO'}</span>`); }
+      g.append(card);
+    }
+    grid.append(sec);
   }
+  if (nuevos.size) Suite.marcarVistos('caplis', idCanal, [...nuevos]);
+  pintarAvisosProyectos(list);
 }
-function openNewDialog() { $('#newName').value = 'Mi vídeo'; $('#newDialog').classList.remove('hidden'); setTimeout(() => $('#newName').select(), 50); }
+function openNewDialog(canal) { $('#newCanal').value = typeof canal === 'string' ? canal : (canalActual === 'otros' ? '' : canalActual); $('#newName').value = 'Mi vídeo'; $('#newDialog').classList.remove('hidden'); setTimeout(() => $('#newName').select(), 50); }
 function createNewProject() {
   const name = $('#newName').value.trim() || 'Mi vídeo';
   const [w, h] = $('#newAspect').value.split('x').map(Number);
   pause();
-  Object.assign(state, { name, settings: { width: w, height: h, fps: 30, fit: 'contain' }, media: {}, video: [], audioLanes: [[], []], texts: [], fx: [], captions: null, script: null, sel: null, filePath: null, version: null, viralis: null });
+  Object.assign(state, { name, settings: { width: w, height: h, fps: 30, fit: 'contain' }, media: {}, video: [], audioLanes: [[], []], texts: [], fx: [], captions: null, script: null, sel: null, filePath: null, version: null, viralis: null, carousel: null, publicacion: null });
+  lastSpans = {}; refreshSidePanels();
   previewingVersion = null; $('#verPreview').classList.add('hidden'); updateVersionChip(); renderFxPanel();
   $('#newDialog').classList.add('hidden');
   $('#stage').style.aspectRatio = `${w}/${h}`; applyFit();
   history.length = 0; hIdx = -1; playT = 0; selText = null;
   renderSubList(); renderTextList(); $('#subStyle').classList.add('hidden'); $('#textEditor').classList.add('hidden');
+  const canal = $('#newCanal').value;
+  if (canal) state.viralis = { canal }; // el proyecto queda en el apartado de su canal
   showEditor(); snapshot(true); setSaved('');
+  if ($('#newCarousel').checked) {
+    const plat = { '1080x1920': 'tiktok', '1080x1080': 'cuadrado' }[$('#newAspect').value] || 'instagram';
+    $('#newCarousel').checked = false;
+    applyOpsUI([{ op: 'set_carousel', platform: plat, canal: canal || undefined }], 'Carrusel listo: añade diapositivas de imagen o de texto.').then(() => openTab('carousel'));
+  }
+}
+
+// ---------- Operaciones compartidas con Claude (lib/ops.js por IPC) ----------
+const cleanErr = (e) => String(e && e.message || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
+async function applyOpsUI(ops, okMsg) {
+  if (previewingVersion) { toast('Estás viendo una versión antigua: vuelve a la actual para editar.'); return null; }
+  try {
+    const r = await caplis.applyOps(exportProjectState(), ops);
+    const p = r.project;
+    for (const k of ['settings', 'media', 'video', 'audioLanes', 'texts', 'fx']) if (p[k]) state[k] = p[k];
+    for (const k of ['captions', 'carousel', 'publicacion', 'viralis']) state[k] = p[k] || null;
+    lastSpans = SH.clipSpans(state.video); // las operaciones ya movieron los textos pegados
+    $('#stage').style.aspectRatio = `${state.settings.width}/${state.settings.height}`; applyFit();
+    await hydrateMedia();
+    renderAll(); renderTextList(); renderTextLayer(); refreshSidePanels();
+    snapshot();
+    if (okMsg) toast(okMsg);
+    return r;
+  } catch (e) { toast(cleanErr(e), { err: true }); return null; }
+}
+function refreshSidePanels() {
+  const vis = (n) => { const el = $(`[data-panel=${n}]`); return el && !el.classList.contains('hidden'); };
+  if (vis('carousel')) renderCarouselPanel();
+  if (vis('publish')) renderPublishPanel();
+}
+
+// ---------- Carrusel ----------
+let CARMETA = null, carSelId = null;
+const SLIDE_FIELDS = {
+  portada: [['kicker', 'Antetítulo'], ['title', 'Titular'], ['body', 'Subtítulo']],
+  texto: [['title', 'Titular'], ['body', 'Texto', 4]],
+  lista: [['title', 'Titular'], ['items', 'Puntos (uno por línea)', 5], ['numbered', 'Numerados', 'check']],
+  cita: [['quote', 'Cita', 3], ['author', 'Autor']],
+  dato: [['number', 'Cifra'], ['body', 'Explicación', 2]],
+  cta: [['title', 'Titular'], ['body', 'Llamada a la acción', 2]],
+  imagen: [['caption', 'Pie (opcional)', 2]],
+};
+const slideItems = () => SH.layoutVideo(state.video).items;
+const currentSlide = () => (state.video.length ? SH.clipIndexAt(state.video, playT + 0.001) : -1);
+function goSlide(i) {
+  const L = slideItems(); if (!L.length) return;
+  const it = L[clamp(i, 0, L.length - 1)];
+  pause(); seek(it.start + Math.min(0.5, (it.end - it.start) / 2)); carSelId = it.c.id; renderCarouselPanel();
+}
+async function carMeta() {
+  if (!CARMETA) { try { CARMETA = await caplis.carouselMeta(); } catch { CARMETA = { layouts: {}, channels: {} }; } }
+  return CARMETA;
+}
+function fillCanalSelect(sel, value) {
+  const ch = (CARMETA && CARMETA.channels) || {};
+  sel.innerHTML = '<option value="">Noctcut (neutro)</option>' + Object.entries(ch).map(([k, n]) => `<option value="${k}">${esc(n)}</option>`).join('');
+  sel.value = value || '';
+}
+function segSet(sel, v) { $$(sel + ' button').forEach((b) => b.classList.toggle('on', b.dataset.v === v)); }
+const segGet = (sel) => { const b = $(sel + ' button.on'); return b ? b.dataset.v : null; };
+async function renderCarouselPanel() {
+  await carMeta();
+  const car = state.carousel, on = !!car;
+  $('#carOff').classList.toggle('hidden', on); $('#carOn').classList.toggle('hidden', !on);
+  const canal = (car && car.canal) || (state.viralis && String(state.viralis.canal || '').toLowerCase().replace(/[^a-z]/g, '')) || '';
+  fillCanalSelect($('#carCanalNew'), canal); fillCanalSelect($('#carCanal'), car && car.canal || '');
+  const L = slideItems();
+  $('#carCount').textContent = L.length + ' diapositiva' + (L.length === 1 ? '' : 's'); $('#carCount').classList.toggle('hidden', !on);
+  if (!on) return;
+  segSet('#carPlat', car.platform || 'instagram');
+  if (document.activeElement !== $('#carDur')) $('#carDur').value = car.slideDur ?? 3;
+  if (document.activeElement !== $('#carHandle')) $('#carHandle').value = car.handle || '';
+  $('#carCounter').checked = car.counter !== false; $('#carSwipe').checked = car.swipe !== false;
+  const cur = currentSlide();
+  if (!carSelId || !state.video.some((c) => c.id === carSelId)) carSelId = L[cur] ? L[cur].c.id : null;
+  const box = $('#carSlides'); box.innerHTML = '';
+  L.forEach((it, i) => {
+    const c = it.c, m = state.media[c.mediaId] || {}, sl = c.slide || {};
+    const own = (state.texts || []).filter((t) => t.clip === c.id).sort((a, b) => b.size - a.size)[0];
+    const label = sl.title || sl.quote || sl.number || sl.caption || (own && own.text) || m.name || '';
+    const el = document.createElement('div'); el.className = 'car-slide' + (c.id === carSelId ? ' sel' : '') + (i === cur ? ' now' : '');
+    const thumb = m.thumb || m.url || '';
+    el.innerHTML = `<div class="car-thumb" style="aspect-ratio:${state.settings.width}/${state.settings.height}${thumb ? `;background-image:url('${thumb}')` : ''}"><span>${i + 1}</span></div>
+      <div class="car-info"><b>${esc(String(label).slice(0, 60))}</b><small>${esc(sl.layout || (m.kind === 'image' ? 'imagen' : m.kind || ''))}</small></div>
+      <div class="car-move"><button class="ghost tiny" data-d="-1" title="Subir">▲</button><button class="ghost tiny" data-d="1" title="Bajar">▼</button></div>`;
+    el.onclick = (e) => { const b = e.target.closest('button[data-d]'); if (b) { e.stopPropagation(); const to = i + +b.dataset.d; if (to >= 0 && to < L.length) applyOpsUI([{ op: 'move_slide', id: c.id, index: to }]); return; } carSelId = c.id; goSlide(i); };
+    box.append(el);
+  });
+  renderSlideEditor();
+}
+function renderSlideEditor() {
+  const c = state.video.find((x) => x.id === carSelId);
+  $('#carEdit').classList.toggle('hidden', !c);
+  if (!c) return;
+  const i = state.video.indexOf(c), sl = c.slide || {};
+  $('#carEditTitle').textContent = `Diapositiva ${i + 1}`;
+  const lay = sl.layout || ((state.media[c.mediaId] || {}).generated ? 'texto' : 'imagen');
+  const layouts = (CARMETA && CARMETA.layouts) || {};
+  $('#carLayout').innerHTML = Object.entries(layouts).map(([k, d]) => `<option value="${k}">${esc(d)}</option>`).join('');
+  $('#carLayout').value = lay;
+  renderSlideFields(lay, sl);
+  const bg = sl.bg && (sl.bg.gradient || (sl.bg.color && [sl.bg.color, sl.bg.color]));
+  if (bg) { $('#carBg1').value = '#' + bg[0]; $('#carBg2').value = '#' + (bg[1] || bg[0]); }
+}
+function renderSlideFields(lay, sl) {
+  const box = $('#carFields'); box.innerHTML = '';
+  for (const [k, label, kind] of SLIDE_FIELDS[lay] || []) {
+    const v = sl[k];
+    if (kind === 'check') { box.insertAdjacentHTML('beforeend', `<label class="check"><input type="checkbox" data-k="${k}" ${v ? 'checked' : ''}> ${label}</label>`); continue; }
+    const val = Array.isArray(v) ? v.join('\n') : (v ?? '');
+    box.insertAdjacentHTML('beforeend', kind ? `<label class="field">${label}<textarea data-k="${k}" rows="${kind}">${esc(val)}</textarea></label>` : `<label class="field">${label}<input type="text" data-k="${k}" value="${esc(val)}"></label>`);
+  }
+}
+function slideFieldsOp() {
+  const lay = $('#carLayout').value; const o = { op: 'update_slide', id: carSelId, layout: lay };
+  const keys = ['kicker', 'title', 'subtitle', 'body', 'items', 'numbered', 'quote', 'author', 'number', 'cta', 'caption'];
+  for (const k of keys) o[k] = null; // lo que no tenga la maqueta se borra
+  $$('#carFields [data-k]').forEach((el) => {
+    const k = el.dataset.k;
+    if (el.type === 'checkbox') o[k] = el.checked || null;
+    else if (k === 'items') { const it = el.value.split('\n').map((x) => x.trim()).filter(Boolean); o[k] = it.length ? it : null; }
+    else o[k] = el.value.trim() || null;
+  });
+  return o;
+}
+function initCarouselPanel() {
+  $$('#carPlatNew button, #carFormat button').forEach((b) => b.onclick = () => { $$(`#${b.parentElement.id} button`).forEach((x) => x.classList.toggle('on', x === b)); });
+  $('#carMake').onclick = () => applyOpsUI([{ op: 'set_carousel', platform: segGet('#carPlatNew') || 'instagram', canal: $('#carCanalNew').value || undefined }], 'Ahora es un carrusel: añade diapositivas de imagen o de texto.');
+  $('#carOffBtn').onclick = () => applyOpsUI([{ op: 'set_carousel', off: true }], 'El proyecto vuelve a ser un vídeo normal.');
+  $$('#carPlat button').forEach((b) => b.onclick = () => applyOpsUI([{ op: 'set_carousel', platform: b.dataset.v }]));
+  $('#carCanal').onchange = () => applyOpsUI([{ op: 'apply_style', canal: $('#carCanal').value || undefined }], 'Estilo aplicado.');
+  $('#carDur').onchange = () => { const v = parseFloat(String($('#carDur').value).replace(',', '.')); if (v > 0) applyOpsUI([{ op: 'set_carousel', slideDur: v }]); };
+  $('#carHandle').onchange = () => applyOpsUI([{ op: 'set_carousel', handle: $('#carHandle').value.trim() || null }]);
+  $('#carCounter').onchange = () => applyOpsUI([{ op: 'set_carousel', counter: $('#carCounter').checked }]);
+  $('#carSwipe').onchange = () => applyOpsUI([{ op: 'set_carousel', swipe: $('#carSwipe').checked }]);
+  $('#carLayout').onchange = () => { const c = state.video.find((x) => x.id === carSelId); renderSlideFields($('#carLayout').value, (c && c.slide) || {}); };
+  $('#carSlideApply').onclick = () => applyOpsUI([slideFieldsOp()]);
+  $('#carSlideDel').onclick = () => { if (carSelId) { const id = carSelId; carSelId = null; applyOpsUI([{ op: 'remove_slide', id }]); } };
+  $('#carBgApply').onclick = () => { if (carSelId) applyOpsUI([{ op: 'update_slide', id: carSelId, bg: { gradient: [$('#carBg1').value, $('#carBg2').value] } }]); };
+  $('#carAddImg').onclick = async () => {
+    const files = await caplis.openMedia(); if (!files || !files.length) return;
+    const at = currentSlide() + 1;
+    const r = await applyOpsUI(files.map((f, k) => ({ op: 'add_slide', file: f, layout: 'imagen', index: at + k })), files.length + ' diapositiva(s) añadida(s).');
+    if (r) goSlide(at);
+  };
+  $('#carAddText').onclick = async () => {
+    const at = currentSlide() + 1;
+    const r = await applyOpsUI([{ op: 'add_slide', layout: 'texto', title: 'Titular', body: 'Escribe aquí el texto de la diapositiva.', index: at }]);
+    if (r) goSlide(at);
+  };
+  $('#carExport').onclick = async () => {
+    if (!state.carousel) return;
+    pause(); showJob('Exportando carrusel…', false);
+    try {
+      const r = await caplis.carouselExport(exportProjectState(), segGet('#carFormat') || 'jpg', false);
+      hideJob(); if (r.canceled) return;
+      toast(`${r.count} imágenes ${r.size} listas`, { link: r.sheet || r.files[0], ms: 9000 });
+    } catch (e) { hideJob(); toast('Error al exportar: ' + cleanErr(e), { err: true }); }
+  };
+  // Re Pág / Av Pág: diapositiva anterior / siguiente
+  document.addEventListener('keydown', (e) => {
+    if (!state.carousel || !inEditor || e.target.matches('input, textarea, select')) return;
+    if (e.key === 'PageDown') { e.preventDefault(); goSlide(currentSlide() + 1); }
+    if (e.key === 'PageUp') { e.preventDefault(); goSlide(currentSlide() - 1); }
+  });
+}
+
+// ---------- Publicar (texto de la publicación, revisión y paquete de subida) ----------
+const normTags = (s) => { const seen = new Set(); return String(s || '').split(/[\s,]+/).filter(Boolean).map((x) => (x.startsWith('#') ? x : '#' + x)).filter((x) => { const k = x.toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; }); };
+function captionOf(pub) { const d = String(pub.descripcion || '').trim(); const tags = (pub.hashtags || []).filter((t) => !d.toLowerCase().includes(t.toLowerCase())); return [d, tags.join(' ')].filter(Boolean).join('\n\n'); }
+function renderPublishPanel() {
+  const pub = state.publicacion || {};
+  const act = document.activeElement;
+  if (act !== $('#pubTitle')) $('#pubTitle').value = pub.titulo || '';
+  if (act !== $('#pubDesc')) $('#pubDesc').value = pub.descripcion || '';
+  if (act !== $('#pubTags')) $('#pubTags').value = (pub.hashtags || []).join(' ');
+  if (act !== $('#pubCover')) $('#pubCover').value = pub.portada_s ?? 0.4;
+  $('#pubDescCount').textContent = String(pub.descripcion || '').length;
+  const canal = state.viralis && state.viralis.canal;
+  $('#pubCanal').textContent = canal ? 'Noctguion · ' + canal : ''; $('#pubCanal').classList.toggle('hidden', !canal);
+  const ex = $('#pubExtra'); ex.innerHTML = '';
+  if ((pub.alternativas || []).length) {
+    ex.insertAdjacentHTML('beforeend', '<div class="muted small">Títulos alternativos (clic para usar):</div>');
+    pub.alternativas.forEach((a) => { const b = document.createElement('button'); b.className = 'ghost tiny alt'; b.textContent = a; b.onclick = () => { const old = pub.titulo; setPub({ titulo: a, alternativas: pub.alternativas.filter((x) => x !== a).concat(old ? [old] : []) }); }; ex.append(b); });
+  }
+  if (pub.sonido_en_app && pub.sonido_en_app.nombre) ex.insertAdjacentHTML('beforeend', `<div class="note">♪ Sonido en la app: <b>${esc(pub.sonido_en_app.nombre)}</b>${pub.sonido_en_app.artista ? ' · ' + esc(pub.sonido_en_app.artista) : ''}${pub.sonido_en_app.inicio_s != null ? ` (desde ${pub.sonido_en_app.inicio_s} s)` : ''}</div>`);
+  if (pub.cuando_publicar || pub.hora) ex.insertAdjacentHTML('beforeend', `<div class="note">🕒 ${esc(String(pub.hora || pub.cuando_publicar).slice(0, 220))}</div>`);
+  const isCar = !!state.carousel;
+  $('#pubVideoHint').textContent = isCar ? '(slideshow del carrusel)' : '';
+  if (!$('#pubWithVideo').dataset.touched) $('#pubWithVideo').checked = !isCar;
+}
+function setPub(patch) {
+  const pub = { ...(state.publicacion || {}) };
+  for (const [k, v] of Object.entries(patch)) { if (v === null || v === '' || (Array.isArray(v) && !v.length)) delete pub[k]; else pub[k] = v; }
+  state.publicacion = Object.keys(pub).length ? pub : null;
+  snapshot(); renderPublishPanel();
+}
+function renderLint(r) {
+  const out = $('#pubLintOut');
+  const li = (cls, m) => `<li class="${cls}">${esc(m)}</li>`;
+  out.innerHTML = `<div class="lint-head ${r.ok ? 'ok' : 'bad'}">${r.ok ? '✓ Sin errores' : '✕ ' + r.errores.length + ' error(es)'}${r.avisos.length ? ` · ${r.avisos.length} aviso(s)` : ''}</div><ul>${r.errores.map((m) => li('e', m)).join('')}${r.avisos.map((m) => li('w', m)).join('')}</ul>`;
+}
+function initPublishPanel() {
+  $('#pubTitle').onchange = () => setPub({ titulo: $('#pubTitle').value.trim() });
+  $('#pubDesc').oninput = () => { $('#pubDescCount').textContent = $('#pubDesc').value.length; };
+  $('#pubDesc').onchange = () => setPub({ descripcion: $('#pubDesc').value });
+  $('#pubTags').onchange = () => setPub({ hashtags: normTags($('#pubTags').value) });
+  $('#pubCover').onchange = () => { const v = parseFloat(String($('#pubCover').value).replace(',', '.')); setPub({ portada_s: isFinite(v) ? Math.max(0, v) : null }); };
+  $('#pubCoverHere').onclick = () => setPub({ portada_s: Math.round(playT * 100) / 100 });
+  $('#pubCopyDesc').onclick = async () => { await caplis.copyText(captionOf(state.publicacion || {})); toast('Descripción y hashtags copiados.'); };
+  $('#pubCopyTags').onclick = async () => { await caplis.copyText(((state.publicacion || {}).hashtags || []).join(' ')); toast('Hashtags copiados.'); };
+  $('#pubImport').onclick = async () => { const f = await caplis.publishImportJson(); if (f) applyOpsUI([{ op: 'set_publish', file: f }], 'Publicación importada.'); };
+  $('#pubWithVideo').onchange = () => { $('#pubWithVideo').dataset.touched = '1'; };
+  $('#pubLint').onclick = async () => { try { renderLint(await caplis.publishLint(exportProjectState())); } catch (e) { toast(cleanErr(e), { err: true }); } };
+  $('#pubPackage').onclick = async () => {
+    if (!state.video.length) { toast('No hay nada que publicar todavía.', { err: true }); return; }
+    pause(); showJob('Creando paquete de subida…', true);
+    try {
+      const r = await caplis.publishPackage(exportProjectState(), $('#pubWithVideo').checked, false);
+      hideJob(); if (r.canceled) return;
+      toast('Paquete de subida listo: ' + r.carpeta, { link: r.descripcion || r.carpeta, ms: 10000 });
+    } catch (e) { hideJob(); toast(/SIGKILL|abort/i.test(cleanErr(e)) ? 'Cancelado.' : 'Error: ' + cleanErr(e), { err: !/SIGKILL|abort/i.test(cleanErr(e)) }); }
+  };
 }
 
 // ---------- Render global ----------
@@ -1458,6 +2036,7 @@ function wire() {
   $('#btnAddLane').onclick = () => { state.audioLanes.push([]); renderAll(); snapshot(); };
   $('#btnEnhance').onclick = runEnhance;
   $('#btnTts').onclick = runTts;
+  initNarrYo();
   $('#btnSave').onclick = () => saveProject(false);
   $('#verSave').onclick = saveVersion;
   $('#verPreviewExit').onclick = (e) => { e.stopPropagation(); exitVersionPreview(); };
@@ -1476,17 +2055,40 @@ function wire() {
   $('#navHome').onclick = showHome;
   $('#navEditor').onclick = showEditor;
 
-  $('#btnNew').onclick = openNewDialog;
-  $('#btnNew2').onclick = openNewDialog;
+  // Barra común de la suite (Desktop\Iconos\Suite): canales a la izquierda (+ «Otros»), programas a la derecha.
+  // Las piezas propias de Noctcut (Proyectos/Editor, nombre, versión, guardado) se recolocan dentro.
+  {
+    const tbNav = $('.tb-nav'), tbInfo = [$('#tbProject'), $('#tbVersion'), $('#tbSaved')], tbWin = [$('#winMin'), $('#winMax'), $('#winClose')];
+    const barra = Suite.barra($('.titlebar'), {
+      app: 'caplis', canal: canalActual, extra: [{ id: 'otros', nombre: 'Otros', color: '#7d8597' }],
+      alCambiar: (c) => { canalActual = c; showHome(); },
+      abrirApp: (a, c) => caplis.suiteAbrir(a, c === 'otros' ? null : c),
+      ventana: { min: () => tbWin[0].click(), max: () => tbWin[1].click(), cerrar: () => tbWin[2].click() },
+    });
+    barra.centro.append(tbNav); barra.extra.append(...tbInfo); window.__barraSuite = barra;
+    // iconos de Noctcut → siluetas de la suite (mismo dibujo en los 3 programas)
+    Suite.cambiarSimbolos({ 'i-media': 'medios', 'i-sound': 'sonidos', 'i-spark': 'mejorar', 'i-mic': 'narrar', 'i-text': 'texto', 'i-cc': 'subtitulos',
+      'i-play': 'play', 'i-pause': 'pausa', 'i-trash': 'borrar', 'i-save': 'guardar', 'i-down': 'descargar', 'i-plus': 'anadir', 'i-undo': 'deshacer',
+      'i-redo': 'rehacer', 'i-fx': 'efectos', 'i-slides': 'carrusel', 'i-send': 'publicacion', 'i-history': 'versiones' });
+    Suite.iconosEn({ '#navHome': 'proyectos', '#navEditor': 'editor' });
+    const guardados = document.createElement('div'); guardados.hidden = true; guardados.append(...tbWin); document.body.append(guardados);
+    const irA = (c) => { if (!c) return; canalActual = c; barra.ponerCanal(c); inEditor ? showHome() : renderProjects(); };
+    caplis.suiteCanalInicial().then(irA);
+    caplis.onSuiteCanal(irA);
+  }
+
+  $('#btnNew').onclick = () => openNewDialog();
+  $('#btnNew2').onclick = () => openNewDialog();
   $('#newCancel').onclick = () => $('#newDialog').classList.add('hidden');
   $('#newCreate').onclick = createNewProject;
   $('#newName').addEventListener('keydown', (e) => { if (e.key === 'Enter') createNewProject(); });
   segPick('#newAspectPick', '#newAspect');
 
   $('#btnExport').onclick = openExportDialog;
+  $('#btnApprove').onclick = approveToNoctplan;
   $('#expCancel').onclick = () => $('#exportDialog').classList.add('hidden');
   $('#expGo').onclick = doExport;
-  segPick('#expQualityPick', '#expQuality');
+  segPick('#expQualityPick', '#expQuality'); segPick('#expMasterPick', '#expMaster');
   $$('.modal').forEach((m) => m.addEventListener('mousedown', (e) => { if (e.target === m) m.classList.add('hidden'); }));
 
   $('#btnFull').onclick = () => caplis.winFullscreen(true);
@@ -1507,6 +2109,8 @@ function wire() {
     if (b.dataset.tab === 'text') renderTextList();
     if (b.dataset.tab === 'fx') renderFxPanel();
     if (b.dataset.tab === 'versions') renderVersions();
+    if (b.dataset.tab === 'carousel') renderCarouselPanel();
+    if (b.dataset.tab === 'publish') renderPublishPanel();
   });
 
   // Arrastrar archivos desde Windows
@@ -1560,6 +2164,8 @@ function wire() {
   initLibrary();
   initSubsPanel();
   initTextPanel();
+  initCarouselPanel();
+  initPublishPanel();
   initBridge();
   showHome();
   await initEnhancePanel().catch(() => {});

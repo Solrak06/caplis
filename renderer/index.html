@@ -3,8 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self' file: data: blob:; img-src 'self' file: data: blob:; media-src 'self' file: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'">
-  <title>Caplis</title>
+  <title>Noctcut</title>
   <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="suite/suite.css">
 </head>
 <body>
   <!-- Iconos (sprite SVG) -->
@@ -38,6 +39,8 @@
       <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></symbol>
       <symbol id="i-redo" viewBox="0 0 24 24"><path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></symbol>
       <symbol id="i-fx" viewBox="0 0 24 24"><path d="M4 20L15 9"/><path d="M13.5 7.5l3 3"/><path d="M17 3v3M15.5 4.5h3M20 9v2M19 10h2M10 3v2M9 4h2"/></symbol>
+      <symbol id="i-slides" viewBox="0 0 24 24"><rect x="6" y="4" width="12" height="16" rx="2"/><path d="M3 7v10M21 7v10"/><circle cx="10" cy="22" r=".6" fill="currentColor"/><circle cx="12" cy="22" r=".6" fill="currentColor"/><circle cx="14" cy="22" r=".6" fill="currentColor"/></symbol>
+      <symbol id="i-send" viewBox="0 0 24 24"><path d="M4 12l16-8-6 16-2.5-6.5z"/><path d="M11.5 13.5L20 4"/></symbol>
       <symbol id="i-history" viewBox="0 0 24 24"><path d="M3.5 12a8.5 8.5 0 1 0 2.5-6"/><path d="M3 4v4h4"/><path d="M12 8v4.5l3 2"/></symbol>
     </defs>
   </svg>
@@ -56,7 +59,7 @@
   <!-- Barra de título propia -->
   <div class="titlebar">
     <div class="tb-left">
-      <span class="tb-logo">◐</span><span class="tb-name">Caplis</span>
+      <span class="tb-logo">◐</span><span class="tb-name">Noctcut</span>
       <nav class="tb-nav">
         <button id="navHome" class="tb-tab">Proyectos</button>
         <button id="navEditor" class="tb-tab hidden">Editor</button>
@@ -76,7 +79,7 @@
   <section id="home" class="home">
     <div class="home-head">
       <div>
-        <h1>Tus proyectos</h1>
+        <h1 id="homeTitulo">Tus proyectos</h1>
         <p class="muted">Abre un proyecto o crea uno nuevo.</p>
       </div>
       <button id="btnNew" class="primary big"><svg class="ic"><use href="#i-plus"/></svg> Nuevo proyecto</button>
@@ -101,6 +104,8 @@
         <button data-tab="text" title="Títulos y textos"><svg class="ic"><use href="#i-text"/></svg>Texto</button>
         <button data-tab="subs" title="Subtítulos automáticos"><svg class="ic"><use href="#i-cc"/></svg>Subtítulos</button>
         <button data-tab="fx" title="Looks de color, movimiento y efectos de impacto"><svg class="ic"><use href="#i-fx"/></svg>Efectos</button>
+        <button data-tab="carousel" title="Carrusel de imágenes para Instagram / TikTok"><svg class="ic"><use href="#i-slides"/></svg>Carrusel</button>
+        <button data-tab="publish" title="Título, descripción, hashtags, revisión y paquete de subida"><svg class="ic"><use href="#i-send"/></svg>Publicar</button>
         <button data-tab="versions" title="Historial: cambios de Claude y tuyos; vuelve a cualquier versión"><svg class="ic"><use href="#i-history"/></svg>Versiones<span id="verBadge" class="tab-badge hidden"></span></button>
       </nav>
 
@@ -115,6 +120,8 @@
 
       <section class="panel hidden" data-panel="library">
         <div class="panel-head"><h2>Sonidos</h2><button id="libReload" class="ghost small icon-only" title="Recargar">↻</button></div>
+        <div id="libStats" class="lib-stats muted small"></div>
+        <div class="seg lib-filtro" id="libFiltro"><button data-v="todas" class="on">Todas</button><button data-v="musica">Música</button><button data-v="sfx">Efectos</button><button data-v="usadas">Usadas</button><button data-v="nuevas">Sin usar</button></div>
         <input id="libSearch" type="text" placeholder="Buscar sonido…" class="search">
         <div id="libGroups" class="lib-groups"></div>
       </section>
@@ -143,7 +150,12 @@
       </section>
 
       <section class="panel hidden" data-panel="tts">
-        <div class="panel-head"><h2>Narrar texto</h2><button id="btnScript" class="ghost small hidden">Usar guion</button></div>
+        <div class="panel-head"><h2>Narrar</h2><button id="btnScript" class="ghost small hidden">Usar guion</button></div>
+        <div class="narr-yo-box top">
+          <button class="narrYoOpen primary wide"><svg class="ic"><use href="#i-mic"/></svg> Narrar yo · leer el guion tramo a tramo</button>
+          <p class="note narrYoInfo"></p>
+        </div>
+        <p class="muted small">O genera la voz automáticamente:</p>
         <textarea id="ttsText" rows="7" placeholder="Escribe o pega el texto a narrar…"></textarea>
         <div class="count muted"><span id="ttsCount">0</span> caracteres</div>
         <label class="field">Voz <select id="ttsVoice"></select></label>
@@ -152,7 +164,17 @@
           <label class="field">Velocidad <span id="ttsSpeedLbl" class="inline-val">1.00×</span>
             <input id="ttsSpeed" type="range" min="0.7" max="1.3" step="0.05" value="1"></label>
         </div>
-        <label class="check"><input id="ttsEnhance" type="checkbox" checked> Volumen uniforme</label>
+        <div id="ttsVsOpts" class="hidden">
+          <label class="field">Tomas por frase
+            <select id="ttsTakes">
+              <option value="1">1 · rápido (sin elegir)</option>
+              <option value="2">2 · elige la mejor</option>
+              <option value="3" selected>3 · recomendado</option>
+              <option value="4">4 · máxima fiabilidad</option>
+            </select>
+          </label>
+        </div>
+        <label class="check"><input id="ttsEnhance" type="checkbox" checked> Pulir voz y volumen uniforme</label>
         <button id="btnTts" class="primary wide"><svg class="ic"><use href="#i-mic"/></svg> Generar en el cursor</button>
         <p id="ttsNote" class="note"></p>
       </section>
@@ -208,6 +230,10 @@
           </label>
         </div>
         <button id="btnTranscribe" class="primary wide" disabled><svg class="ic"><use href="#i-cc"/></svg> Generar subtítulos</button>
+        <div class="narr-yo-box">
+          <button class="narrYoOpen ghost wide"><svg class="ic"><use href="#i-mic"/></svg> Narrar yo · usar guion y tiempos</button>
+          <p class="note narrYoInfo"></p>
+        </div>
         <button id="btnTranscript" class="ghost wide" disabled>Exportar texto (.txt)</button>
         <p id="subNote" class="note"></p>
 
@@ -236,6 +262,82 @@
         <div class="section-title">Impactos <span class="muted small">(se añaden en el cursor)</span></div>
         <div id="fxImpacts" class="fx-grid"></div>
         <div id="fxList" class="text-list"></div>
+      </section>
+
+      <section class="panel hidden" data-panel="carousel">
+        <div class="panel-head"><h2>Carrusel</h2><span id="carCount" class="chip hidden"></span></div>
+        <div id="carOff">
+          <p class="muted small">Publicaciones de varias imágenes para Instagram y TikTok. Cada diapositiva es un plano: lo ves aquí al
+            momento, exportas las imágenes (01.jpg, 02.jpg…) y, si quieres, también un vídeo-slideshow con música.</p>
+          <label class="field">Formato</label>
+          <div class="seg" id="carPlatNew">
+            <button data-v="instagram" class="on">IG 4:5</button><button data-v="tiktok">TikTok 9:16</button><button data-v="tiktok34">TikTok 3:4</button><button data-v="cuadrado">1:1</button>
+          </div>
+          <label class="field">Estilo <select id="carCanalNew"></select></label>
+          <button id="carMake" class="primary wide"><svg class="ic"><use href="#i-slides"/></svg> Convertir en carrusel</button>
+          <p class="note">Las imágenes que ya haya en la pista de vídeo pasan a ser diapositivas.</p>
+        </div>
+        <div id="carOn" class="hidden">
+          <div class="seg" id="carPlat">
+            <button data-v="instagram">IG 4:5</button><button data-v="tiktok">TikTok 9:16</button><button data-v="tiktok34">3:4</button><button data-v="cuadrado">1:1</button>
+          </div>
+          <div class="two">
+            <label class="field">Estilo <select id="carCanal"></select></label>
+            <label class="field">Segundos (vídeo) <input id="carDur" type="text" value="3"></label>
+          </div>
+          <label class="field">Firma en cada diapositiva <input id="carHandle" type="text" placeholder="@tucuenta" spellcheck="false"></label>
+          <div class="car-checks">
+            <label class="check"><input id="carCounter" type="checkbox" checked> Contador 1/N</label>
+            <label class="check"><input id="carSwipe" type="checkbox" checked> «Desliza →»</label>
+          </div>
+          <div class="section-title">Diapositivas</div>
+          <div id="carSlides" class="car-slides"></div>
+          <div class="car-add">
+            <button id="carAddImg" class="ghost small"><svg class="ic"><use href="#i-plus"/></svg> Imágenes</button>
+            <button id="carAddText" class="ghost small"><svg class="ic"><use href="#i-plus"/></svg> De texto</button>
+          </div>
+          <div id="carEdit" class="car-edit hidden">
+            <div class="section-title" id="carEditTitle">Diapositiva</div>
+            <label class="field">Maqueta <select id="carLayout"></select></label>
+            <div id="carFields"></div>
+            <div class="two">
+              <label class="field">Fondo <span class="inline-pair"><input id="carBg1" type="color" value="#111318"><input id="carBg2" type="color" value="#23262f"></span></label>
+              <label class="field">&nbsp;<button id="carBgApply" class="ghost small">Poner fondo</button></label>
+            </div>
+            <div class="modal-actions">
+              <button id="carSlideDel" class="ghost small"><svg class="ic"><use href="#i-trash"/></svg> Quitar</button>
+              <button id="carSlideApply" class="primary small">Aplicar texto</button>
+            </div>
+          </div>
+          <div class="section-title">Exportar</div>
+          <div class="seg" id="carFormat"><button data-v="jpg" class="on">JPG</button><button data-v="png">PNG</button></div>
+          <button id="carExport" class="primary wide"><svg class="ic"><use href="#i-down"/></svg> Exportar imágenes</button>
+          <button id="carOffBtn" class="ghost wide">Dejar de ser carrusel</button>
+        </div>
+      </section>
+
+      <section class="panel hidden" data-panel="publish">
+        <div class="panel-head"><h2>Publicar</h2><span id="pubCanal" class="chip hidden"></span></div>
+        <label class="field">Título <input id="pubTitle" type="text" spellcheck="true" placeholder="Título de la publicación"></label>
+        <label class="field"><span class="field-row">Descripción <button class="ghost tiny" id="pubCopyDesc" title="Copiar descripción + hashtags">Copiar</button></span>
+          <textarea id="pubDesc" rows="6" placeholder="Texto que acompaña al vídeo o carrusel…"></textarea></label>
+        <div class="count muted"><span id="pubDescCount">0</span> caracteres</div>
+        <label class="field"><span class="field-row">Hashtags <button class="ghost tiny" id="pubCopyTags">Copiar</button></span>
+          <input id="pubTags" type="text" spellcheck="false" placeholder="#estoicismo #filosofia"></label>
+        <div class="two">
+          <label class="field">Portada (s) <input id="pubCover" type="text" value="0.4"></label>
+          <label class="field">&nbsp;<button id="pubCoverHere" class="ghost small" title="Usa el instante del cursor como portada">Usar cursor</button></label>
+        </div>
+        <div id="pubExtra" class="pub-extra"></div>
+        <button id="pubImport" class="ghost wide" title="Cargar el publicacion.json que deja Noctguion">Importar publicacion.json…</button>
+        <div class="section-title">Revisar antes de subir</div>
+        <button id="pubLint" class="ghost wide">Comprobar reglas (sin renderizar)</button>
+        <div id="pubLintOut" class="lint-out"></div>
+        <div class="section-title">Paquete de subida</div>
+        <label class="check"><input id="pubWithVideo" type="checkbox" checked> Incluir MP4 <span class="muted small" id="pubVideoHint"></span></label>
+        <button id="pubPackage" class="primary wide"><svg class="ic"><use href="#i-send"/></svg> Crear paquete de subida</button>
+        <p class="note">Carpeta con MP4 / imágenes, portada.jpg, descripcion.txt (lista para pegar), titulo.txt y publicacion.json.
+          Si el proyecto viene de Noctguion, va a la carpeta de su producción.</p>
       </section>
 
       <section class="panel hidden" data-panel="versions">
@@ -318,7 +420,8 @@
       <button id="btnZoomFit" class="ghost icon-only" title="Ver todo (Z)"><svg class="ic"><use href="#i-fit"/></svg></button>
       <span class="tl-sep"></span>
       <button id="btnSave" class="ghost" title="Guardar (Ctrl+S)"><svg class="ic"><use href="#i-save"/></svg> Guardar</button>
-      <button id="btnExport" class="primary" title="Descargar el vídeo final"><svg class="ic"><use href="#i-down"/></svg> Descargar MP4</button>
+      <button id="btnExport" class="ghost" title="Descargar el vídeo final"><svg class="ic"><use href="#i-down"/></svg> Descargar MP4</button>
+      <button id="btnApprove" class="primary" title="Aprobar: exporta el MP4 en alta + portada y lo manda a Noctplan (listo para subir al canal)">✓ Aprobar → Noctplan</button>
     </div>
     <div id="timeline" class="timeline">
       <div class="tl-heads" id="tlHeads"></div>
@@ -333,11 +436,58 @@
     </div>
   </footer>
 
+  <!-- Narrar yo: grabación tramo a tramo (estilo GrabarMiVoz) -->
+  <div id="narrYo" class="narr-yo hidden">
+    <div class="ny-top">
+      <span id="nyProg" class="muted"></span>
+      <span id="nyEstado" class="ny-estado"></span>
+      <button id="nyClose" class="ghost small" title="Cerrar (se guarda lo grabado)">✕</button>
+    </div>
+    <div id="nyRec" class="ny-body">
+      <div class="ny-main">
+        <div class="ny-card">
+          <div id="nyEmo" class="ny-emo"></div>
+          <div id="nyComo" class="ny-como"></div>
+          <div id="nyTexto" class="ny-texto"></div>
+          <div id="nyTiempo" class="ny-tiempo"></div>
+        </div>
+        <div class="ny-meter"><div id="nyMeterBar"></div></div>
+        <div class="ny-actions">
+          <button id="nyPrev" class="ny-btn">← Anterior</button>
+          <button id="nyRecBtn" class="ny-btn ny-red">●  Grabar  (espacio)</button>
+          <button id="nyPlay" class="ny-btn">▶ Escuchar (P)</button>
+          <button id="nyWatch" class="ny-btn">🎬 Ver tramo (V)</button>
+          <span class="ny-grow"></span>
+          <button id="nyNext" class="ny-btn">Siguiente →</button>
+          <button id="nyFinish" class="ny-btn ny-green">✔ Terminar y montar</button>
+        </div>
+        <div id="nyAviso" class="ny-aviso"></div>
+      </div>
+      <div class="ny-side">
+        <video id="nyVideo" muted playsinline></video>
+        <div id="nyList" class="ny-list"></div>
+      </div>
+    </div>
+    <div id="nyResults" class="ny-body hidden">
+      <div class="ny-main">
+        <h2 class="ny-h">Resultado de la narración</h2>
+        <p id="nyResSum" class="muted"></p>
+        <div id="nyResList" class="ny-res-list"></div>
+        <div class="ny-actions">
+          <button id="nyBackRec" class="ny-btn">← Volver a grabar</button>
+          <span class="ny-grow"></span>
+          <button id="nyDone" class="ny-btn ny-green">Cerrar y escuchar el vídeo</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Nuevo proyecto -->
   <div id="newDialog" class="modal hidden">
     <div class="modal-card">
       <h2>Nuevo proyecto</h2>
       <label class="field">Nombre <input id="newName" type="text" value="Mi vídeo" spellcheck="false"></label>
+      <label class="field">Canal <select id="newCanal"><option value="">Ninguno (Otros)</option><option value="nefralis">Nefralis · @Nefralis</option><option value="solrak">Solrak · @Solrak</option><option value="mrowl">Mr Owl · @MrOwl</option><option value="axoloco">AXOLOCO · @AXOLOCO (infantil)</option></select></label>
       <label class="field">Formato</label>
       <div class="aspect-pick" id="newAspectPick">
         <button data-v="1920x1080" class="on"><span class="ar" style="aspect-ratio:16/9"></span>16:9<small>YouTube</small></button>
@@ -346,6 +496,7 @@
         <button data-v="1080x1350"><span class="ar" style="aspect-ratio:4/5"></span>4:5<small>Instagram</small></button>
       </div>
       <input id="newAspect" type="hidden" value="1920x1080">
+      <label class="check"><input id="newCarousel" type="checkbox"> Carrusel de imágenes (Instagram / TikTok)</label>
       <div class="modal-actions">
         <button id="newCancel" class="ghost">Cancelar</button>
         <button id="newCreate" class="primary">Crear y editar</button>
@@ -363,6 +514,11 @@
         <button data-v="rapida">Rápida</button><button data-v="normal" class="on">Normal</button><button data-v="alta">Alta</button>
       </div>
       <input id="expQuality" type="hidden" value="normal">
+      <label class="field">Master de audio <span class="muted small">(volumen final igualado para YouTube)</span></label>
+      <div class="seg" id="expMasterPick">
+        <button data-v="none">Tal cual</button><button data-v="shorts">Shorts −14</button><button data-v="fuerte">Fuerte −12</button><button data-v="suave">Suave −16</button><button data-v="cine">Cine −18</button>
+      </div>
+      <input id="expMaster" type="hidden" value="none">
       <div class="modal-actions">
         <button id="expCancel" class="ghost">Cancelar</button>
         <button id="expGo" class="primary"><svg class="ic"><use href="#i-down"/></svg> Descargar MP4</button>
@@ -379,6 +535,8 @@
   </div>
   <div id="toast" class="toast hidden"></div>
 
+  <script src="../lib/shared.js"></script>
+  <script src="suite/suite.js"></script>
   <script type="module" src="app.js"></script>
 </body>
 </html>

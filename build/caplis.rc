@@ -10,12 +10,12 @@ BEGIN
   BEGIN
     BLOCK "040a04b0"
     BEGIN
-      VALUE "CompanyName", "Caplis"
-      VALUE "FileDescription", "Caplis - editor de video"
+      VALUE "CompanyName", "Noctcut"
+      VALUE "FileDescription", "Noctcut - editor de video"
       VALUE "FileVersion", "0.1.0"
-      VALUE "InternalName", "Caplis"
-      VALUE "OriginalFilename", "Caplis.exe"
-      VALUE "ProductName", "Caplis"
+      VALUE "InternalName", "Noctcut"
+      VALUE "OriginalFilename", "Noctcut.exe"
+      VALUE "ProductName", "Noctcut"
       VALUE "ProductVersion", "0.1.0"
     END
   END
