@@ -126,6 +126,37 @@ ipcMain.handle('system:install', async (_e, component) => {
 ipcMain.handle('app:relaunch', () => { app.relaunch(); app.exit(0); });
 ipcMain.handle('shell:external', (_e, url) => { if (/^https:\/\//.test(String(url))) shell.openExternal(url); return true; });
 
+// Silencios de un tramo de audio (para «Quitar silencios»): [{ s, e }] en segundos del archivo.
+ipcMain.handle('media:silences', async (_e, { file, from = 0, to, noise = -35, min = 0.45 }) => {
+  const dur = Math.max(0.1, (to ?? 1e6) - from);
+  const { err } = await ff.run(ff.FFMPEG, ['-hide_banner', '-nostats', '-ss', String(from), '-t', String(dur), '-i', file, '-vn', '-af', `silencedetect=n=${noise}dB:d=${min}`, '-f', 'null', '-']);
+  const out = []; let cur = null;
+  for (const line of err.split(/\r?\n/)) {
+    let m = line.match(/silence_start: (-?[\d.]+)/); if (m) { cur = { s: from + Math.max(0, +m[1]) }; continue; }
+    m = line.match(/silence_end: ([\d.]+)/); if (m && cur) { cur.e = from + +m[1]; out.push(cur); cur = null; }
+  }
+  if (cur) out.push({ s: cur.s, e: from + dur }); // silencio hasta el final del tramo
+  return out;
+});
+// Un fotograma del archivo original (para «Congelar imagen»)
+ipcMain.handle('media:grabFrame', async (_e, { file, t }) => {
+  const dir = path.join(GENERATED(), 'fotogramas'); fs.mkdirSync(dir, { recursive: true });
+  const out = path.join(dir, `${path.basename(file).replace(/\.[^.]+$/, '')} - ${t.toFixed(2)}s.png`);
+  await ff.run(ff.FFMPEG, ['-y', '-v', 'error', ...(t > 0 ? ['-ss', String(t)] : []), '-i', file, '-frames:v', '1', out]);
+  return out;
+});
+// Exportar el fotograma del cursor tal y como sale en el MP4 (textos, looks y subtítulos incluidos)
+ipcMain.handle('export:frame', async (_e, { project, t }) => {
+  const r = await dialog.showSaveDialog(win, {
+    title: 'Guardar fotograma',
+    defaultPath: path.join(app.getPath('pictures'), `${(project.name || 'Noctcut').replace(/[^\p{L}\p{N} _-]/gu, '')} - ${t.toFixed(1)}s.png`),
+    filters: [{ name: 'Imagen PNG', extensions: ['png'] }, { name: 'Imagen JPG', extensions: ['jpg'] }],
+  });
+  if (r.canceled || !r.filePath) return { canceled: true };
+  await renderLib.renderProject(project, r.filePath, { videoOnly: true, frameAt: t, frameWidth: (project.settings && project.settings.width) || 1920 });
+  return { path: r.filePath };
+});
+
 ipcMain.handle('enhance:available', () => enhance.available());
 ipcMain.handle('enhance:run', async (_e, { file, mode, level, loudness }) => {
   const res = await enhance.enhance(file, path.join(GENERATED(), 'voz mejorada'), { mode, level, loudness },

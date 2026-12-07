@@ -578,3 +578,17 @@ kbd { display: inline-block; min-width: 18px; text-align: center; padding: 1px 6
 .tl-resize { position: absolute; left: 0; right: 0; top: -4px; height: 8px; cursor: ns-resize; z-index: 5; }
 .tl-resize::after { content: ''; position: absolute; left: 50%; top: 2px; width: 44px; height: 4px; margin-left: -22px; border-radius: 4px; background: var(--line2); opacity: 0; transition: opacity .15s; }
 .tl-resize:hover::after { opacity: 1; background: var(--accent); }
+
+/* ---- Menú contextual ---- */
+.ctx-menu { position: fixed; z-index: 90; width: max-content; min-width: 230px; max-width: 340px; padding: 5px; border-radius: 12px; background: #17100f; border: 1px solid var(--line2);
+  box-shadow: 0 18px 50px -12px #000, 0 0 0 1px #0008; animation: ctxIn .12s ease-out; }
+@keyframes ctxIn { from { opacity: 0; transform: translateY(-3px) scale(.98); } }
+.ctx-item { width: 100%; justify-content: space-between; border: 0; background: transparent; padding: 7px 10px; border-radius: 8px; font-size: 12.5px; color: #e8dcde; }
+.ctx-item:hover:not(:disabled) { background: #e0464f22; color: #fff; border: 0; }
+.ctx-item.danger { color: #ff8a9c; }
+.ctx-item kbd { font-size: 10px; opacity: .75; }
+.ctx-sep { height: 1px; background: var(--line); margin: 4px 6px; }
+.ctx-row { display: flex; align-items: center; gap: 3px; padding: 4px 6px 4px 10px; font-size: 12.5px; color: #e8dcde; }
+.ctx-row span { flex: 1; }
+.ctx-row button { padding: 3px 7px; font-size: 11px; border-radius: 6px; background: var(--bg3); }
+.ctx-row button.on { background: var(--accent); color: #fff; border-color: transparent; }
