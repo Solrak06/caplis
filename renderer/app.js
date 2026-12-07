@@ -75,7 +75,7 @@ function snapshot(noSave) {
   // los textos pegados a un plano (t.clip) lo siguen al reordenar/recortar; si se borra el plano, se van con él
   if (SH && SH.followClips(state, lastSpans)) { renderTextLayer(); if (typeof renderTextList === 'function') renderTextList(); }
   lastSpans = SH ? SH.clipSpans(state.video) : {};
-  const copy = JSON.parse(JSON.stringify({ media: state.media, video: state.video, audioLanes: state.audioLanes, settings: state.settings, name: state.name, captions: state.captions || null, script: state.script || null, narrationPlan: state.narrationPlan || null, texts: state.texts || [], fx: state.fx || [], carousel: state.carousel || null, publicacion: state.publicacion || null }));
+  const copy = JSON.parse(JSON.stringify({ media: state.media, video: hoverClip ? state.video.map((v) => (v === hoverClip ? { ...v, fx: hoverFx } : v)) : state.video, audioLanes: state.audioLanes, settings: state.settings, name: state.name, captions: state.captions || null, script: state.script || null, narrationPlan: state.narrationPlan || null, texts: state.texts || [], fx: state.fx || [], carousel: state.carousel || null, publicacion: state.publicacion || null }));
   history.splice(hIdx + 1); history.push(copy); if (history.length > 100) history.shift(); hIdx = history.length - 1;
   if (!noSave) { setSaved('Sin guardar…'); autosave(); }
 }
@@ -1369,7 +1369,8 @@ function exportProject() {
 // ---------- Guardar ----------
 function projectThumb() { const c = state.video[0]; const m = c && state.media[c.mediaId]; return m && m.thumb || null; }
 function exportProjectState() {
-  const o = { name: state.name, settings: state.settings, media: state.media, video: state.video, audioLanes: state.audioLanes, captions: state.captions || null, script: state.script || null, narrationPlan: state.narrationPlan || null, texts: state.texts || [], fx: state.fx || [], _thumb: projectThumb() };
+  const video = hoverClip ? state.video.map((v) => (v === hoverClip ? { ...v, fx: hoverFx } : v)) : state.video;
+  const o = { name: state.name, settings: state.settings, media: state.media, video, audioLanes: state.audioLanes, captions: state.captions || null, script: state.script || null, narrationPlan: state.narrationPlan || null, texts: state.texts || [], fx: state.fx || [], _thumb: projectThumb() };
   if (state.version) o.version = state.version;
   if (state.viralis) o.viralis = state.viralis;
   if (state.carousel) o.carousel = state.carousel;
@@ -1826,7 +1827,7 @@ function renderCaptionOverlay() {
 }
 
 // ---------- Efectos (panel) ----------
-let hoverFx = null; // fx original mientras se prueba un look con el ratón
+let hoverFx = null, hoverClip = null; // fx original (y su clip) mientras se prueba un look con el ratón: nunca se guarda
 function renderFxPanel() {
   const box = $('#fxClipBox'); if (!box || !CAT) return;
   const c = state.sel && state.sel.kind === 'video' ? state.video.find((x) => x.id === state.sel.id) : null;
@@ -1852,11 +1853,11 @@ function renderFxPanel() {
       <div class="row-actions"><button id="fxAll" class="ghost small" title="Copia look y ajustes (sin movimiento) a todos los clips">Aplicar a todos</button><button id="fxReset" class="ghost small">Quitar efectos</button></div>`;
     const commit = () => { renderTracks(); setPlayhead(); snapshot(); };
     const setFx = (patch) => { const n = { ...(c.fx || {}), ...patch }; for (const k of Object.keys(n)) if (n[k] == null || (CAT.adjust[k] && n[k] === CAT.adjust[k].def) || (k === 'look' && n[k] === 'none') || (k === 'motion' && (n[k] === 'none' || n[k].type === 'none'))) delete n[k]; c.fx = Object.keys(n).length ? n : undefined; };
-    $$('[data-look]', box).forEach((b) => b.onclick = () => { hoverFx = null; setFx({ look: b.dataset.look }); commit(); renderFxPanel(); });
+    $$('[data-look]', box).forEach((b) => b.onclick = () => { if (hoverClip) { hoverClip.fx = hoverFx; hoverClip = null; hoverFx = null; } setFx({ look: b.dataset.look }); commit(); renderFxPanel(); });
     // pasar el ratón por un look lo prueba en el visor sin aplicarlo
     $$('[data-look]', box).forEach((b) => {
-      b.onmouseenter = () => { if (hoverFx === null) hoverFx = c.fx; c.fx = { ...(hoverFx || {}), look: b.dataset.look }; setPlayhead(); };
-      b.onmouseleave = () => { if (hoverFx !== null) { c.fx = hoverFx; hoverFx = null; setPlayhead(); } };
+      b.onmouseenter = () => { if (!hoverClip) { hoverClip = c; hoverFx = c.fx; } c.fx = { ...(hoverFx || {}), look: b.dataset.look }; setPlayhead(); };
+      b.onmouseleave = () => { if (hoverClip) { hoverClip.fx = hoverFx; hoverClip = null; hoverFx = null; setPlayhead(); } };
     });
     $$('[data-adj]', box).forEach((r) => {
       r.oninput = () => { setFx({ [r.dataset.adj]: +r.value }); $(`[data-adjv="${r.dataset.adj}"]`, box).textContent = fmtAdj(r.dataset.adj, +r.value); setPlayhead(); };
@@ -2041,9 +2042,9 @@ async function renderProjects() {
   grid.innerHTML = '';
   const conocidos = new Set(PROJECT_GROUPS.map((g) => g[0]).filter(Boolean));
   const grupo = PROJECT_GROUPS.find((g) => g[0] === (canalActual === 'otros' ? '' : canalActual)) || PROJECT_GROUPS[0];
-  $('#homeTitulo').textContent = SOLO ? 'Tus proyectos' : grupo[0] ? `Proyectos de ${grupo[1]}` : 'Otros proyectos';
+  $('#homeTitulo').textContent = SOLO ? '¿Qué vídeo hacemos hoy?' : grupo[0] ? `Proyectos de ${grupo[1]}` : 'Otros proyectos';
   // la silueta del canal, grande y tenue, de fondo en la cabecera
-  const cab = $('.home-head'); cab.classList.toggle('marca-fondo', !SOLO);
+  const cab = $('.home-head'); cab.classList.toggle('marca-fondo', !SOLO); if (SOLO) $('.home-head p.muted').textContent = 'Suelta tus vídeos y fotos para empezar, o sigue con un proyecto.';
   const pos = '--marca-t:150px;--marca-x:250px;--marca-y:-14px;--marca-r:0deg;--marca-o:.34';
   cab.style.cssText = grupo[0] ? `--marca:var(--sil-canal-${grupo[0]});--marca-color:${grupo[2]};${pos}` : `--marca:var(--sil-proyectos);${pos}`;
   for (const [key, name, color] of [grupo]) {
