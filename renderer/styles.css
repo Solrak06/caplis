@@ -509,3 +509,72 @@ button.tiny { padding: 2px 7px; font-size: 10.5px; border-radius: 6px; min-heigh
 .imp-ic.imp-oscurecer{background:radial-gradient(#666,#000)}.imp-ic.imp-calor{background:linear-gradient(135deg,#ff8a00,#e01b24)}
 
 .project-card.es-nuevo{box-shadow:0 0 0 2px #e0464f,0 0 18px #e0464f55}
+
+/* ---- Modo independiente (sin la suite): fuera lo que solo sirve con Noctguion/Noctplan ---- */
+.solo .only-suite { display: none !important; }
+
+/* ---- Inicio: empezar rápido ---- */
+.home-actions { display: flex; align-items: center; gap: 8px; position: relative; z-index: 1; }
+.quick-start { display: grid; gap: 14px; margin-bottom: 22px; }
+.qs-drop { display: flex; align-items: center; gap: 18px; padding: 22px 24px; border: 1.5px dashed #4a3035; border-radius: 16px;
+  background: radial-gradient(120% 140% at 0% 0%, #e0464f14, transparent 55%), var(--bg2); cursor: pointer; transition: border-color .15s, background .15s, transform .15s; }
+.qs-drop:hover, body.dragging .qs-drop { border-color: var(--accent); background: radial-gradient(120% 140% at 0% 0%, #e0464f26, transparent 60%), var(--bg2); }
+body.dragging .qs-drop { transform: scale(1.01); }
+.qs-drop > div:nth-child(2) { display: grid; gap: 4px; flex: 1; min-width: 0; }
+.qs-drop b { font-size: 16px; }
+.qs-drop-ic { width: 52px; height: 52px; border-radius: 14px; display: grid; place-items: center; background: #e0464f1f; color: var(--accent); flex: none; }
+.qs-drop-ic .ic { width: 26px; height: 26px; }
+.qs-formats { display: grid; grid-template-columns: auto repeat(5, minmax(0, 1fr)); gap: 10px; align-items: stretch; }
+.qs-label { align-self: center; padding-right: 4px; }
+.qs-formats button { flex-direction: column; gap: 4px; padding: 12px 8px; border-radius: 12px; background: var(--bg2); text-align: center; min-height: 96px; }
+.qs-formats button b { font-size: 12.5px; font-weight: 650; }
+.qs-formats button small { color: var(--muted); font-size: 11px; }
+.qs-formats .ar { display: block; height: 30px; max-width: 50px; border: 1.5px solid currentColor; border-radius: 4px; opacity: .65; margin-bottom: 4px; }
+.qs-formats .ar.car { box-shadow: 5px -4px 0 -1.5px var(--bg2), 5px -4px 0 0 currentColor; }
+.qs-formats button:hover .ar { opacity: 1; color: var(--accent); }
+.quick-start.compact .qs-drop { padding: 14px 18px; }
+.quick-start.compact .qs-drop-ic { width: 40px; height: 40px; }
+.quick-start.compact .qs-drop span.muted { display: none; }
+.quick-start.compact .qs-formats button { min-height: 0; flex-direction: row; justify-content: flex-start; padding: 9px 12px; gap: 9px; text-align: left; }
+.quick-start.compact .qs-formats .ar { height: 20px; margin: 0; }
+.quick-start.compact .qs-formats button small { display: none; }
+.projects-empty { padding: 40px 20px; }
+
+/* ---- Tu equipo ---- */
+.sys-check { margin: 0 0 22px; border: 1px solid var(--line); border-radius: 14px; background: var(--bg2); }
+.sys-check summary { display: flex; align-items: center; gap: 12px; padding: 11px 16px; cursor: pointer; list-style: none; }
+.sys-check summary::-webkit-details-marker { display: none; }
+.sys-check .sc-title { font-weight: 650; }
+.sys-check .sc-title::before { content: ''; display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 8px; background: var(--music); vertical-align: 1px; }
+.sys-check.all-ok .sc-title::before { background: #4fd18b; }
+.sys-check.bad { border-color: var(--accent); }
+.sys-check.bad .sc-title::before { background: var(--accent); box-shadow: 0 0 10px var(--accent); }
+.sys-check .sc-sum { color: #cdbfc1; flex: 1; }
+.sys-check details[open] .sc-more { visibility: hidden; }
+.sc-list { display: grid; gap: 2px; padding: 0 10px 6px; }
+.sc-row { display: flex; align-items: center; gap: 12px; padding: 9px 8px; border-top: 1px solid var(--line); }
+.sc-row .sc-txt { display: grid; gap: 2px; flex: 1; }
+.sc-row .sc-dot { width: 7px; height: 7px; border-radius: 50%; background: #6b5a5d; flex: none; }
+.sc-row.ok .sc-dot { background: #4fd18b; }
+.sc-ok { color: #4fd18b; font-size: 12px; font-weight: 600; padding: 0 10px; }
+.sc-foot { padding: 0 18px 12px; margin: 0; }
+
+/* ---- Ayuda ---- */
+.help-card { width: min(920px, 92vw); }
+.help-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.help-cols { display: grid; grid-template-columns: 1.4fr 1fr; gap: 28px; }
+.help-steps { margin: 0; padding-left: 20px; display: grid; gap: 10px; line-height: 1.5; color: #ddd0d2; }
+.help-steps b { color: var(--text); }
+.help-keys table { border-collapse: collapse; width: 100%; }
+.help-keys td { padding: 5px 4px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.help-keys td:first-child { white-space: nowrap; width: 1%; padding-right: 14px; }
+kbd { display: inline-block; min-width: 18px; text-align: center; padding: 1px 6px; border: 1px solid var(--line2); border-bottom-width: 2px; border-radius: 5px; font: 600 11px "Segoe UI", sans-serif; color: #e8dcde; background: var(--bg3); }
+
+/* Pestañas: se reparten la altura disponible para que siempre se vean las 10 (pantallas de portátil incluidas) */
+.tabs { gap: 2px; padding: 8px 6px; }
+.tabs button { flex: 1 1 0; min-height: 40px; max-height: 64px; padding: 4px 2px; gap: 3px; }
+@media (max-height: 760px) { .tabs button .ic { width: 18px; height: 18px; } .tabs button { font-size: 10px; } }
+.timeline-area { position: relative; grid-template-rows: 44px var(--tl-h, 250px); }
+.tl-resize { position: absolute; left: 0; right: 0; top: -4px; height: 8px; cursor: ns-resize; z-index: 5; }
+.tl-resize::after { content: ''; position: absolute; left: 50%; top: 2px; width: 44px; height: 4px; margin-left: -22px; border-radius: 4px; background: var(--line2); opacity: 0; transition: opacity .15s; }
+.tl-resize:hover::after { opacity: 1; background: var(--accent); }

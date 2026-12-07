@@ -5,6 +5,9 @@ const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const uid = () => Math.random().toString(36).slice(2, 10);
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const icon = (name, cls = '') => `<svg class="ic ${cls}"><use href="#i-${name}"/></svg>`;
+// Modo independiente (sin Noctguion/Noctplan/canales): el de cualquiera que lo descargue.
+const SOLO = !!(window.caplis && caplis.mode && caplis.mode.solo);
+if (SOLO) document.documentElement.classList.add('solo');
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 // ---------- Estado ----------
@@ -869,7 +872,7 @@ function nyUpdateInfo() {
   const n = plan ? plan.length : 0, done = plan ? plan.filter((p) => p.take).length : 0;
   $$('.narrYoInfo').forEach((el) => el.textContent = n
     ? `${n} tramos con guion y emoción · ${done} grabados. Lees cada uno con la entonación indicada; al terminar se limpia y se coloca solo.`
-    : 'Necesita guion o subtítulos con tiempos en el proyecto (pídeselo a Claude o genera subtítulos).');
+    : 'Necesita guion o subtítulos con tiempos en el proyecto (genera subtítulos o pega un guion).');
 }
 
 async function openNarrYo() {
@@ -1634,7 +1637,7 @@ async function renderVersions() {
   $('#verBadge').classList.add('hidden');
   if (!state.filePath) { box.innerHTML = '<p class="muted small">Guarda el proyecto para empezar su historial.</p>'; return; }
   const list = await caplis.versionsList(state.filePath);
-  if (!list.length) { box.innerHTML = '<p class="muted small">Aún no hay versiones. Pulsa «Guardar versión» o pide cambios a Claude desde Noctguion.</p>'; return; }
+  if (!list.length) { box.innerHTML = '<p class="muted small">Aún no hay versiones. Pulsa «Guardar versión» (o Ctrl+S) para guardar un punto al que volver.</p>'; return; }
   const cur = state.version || (list[0] && list[0].v);
   box.innerHTML = '';
   for (const v of list) {
@@ -1721,8 +1724,8 @@ function showEditor() {
 }
 // Apartados de la pantalla de proyectos: uno por canal de la suite y «Otros» (sin canal). La barra de arriba elige
 // cuál se ve (al abrir, Nefralis).
-const PROJECT_GROUPS = [...Suite.datos.canales.map((c) => [c.id, c.nombre, c.color]), ['', 'Otros', '#7d8597']];
-let canalActual = Suite.CANAL_DEFECTO;
+const PROJECT_GROUPS = SOLO ? [['', 'Tus proyectos', '#e0434f']] : [...Suite.datos.canales.map((c) => [c.id, c.nombre, c.color]), ['', 'Otros', '#7d8597']];
+let canalActual = SOLO ? 'otros' : Suite.CANAL_DEFECTO;
 function projectCard(p) {
   const el = document.createElement('div'); el.className = 'project-card';
   const when = new Date(p.modified).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' });
@@ -1737,6 +1740,7 @@ function projectCard(p) {
 const avisoClave = (p) => `${p.filePath}|${p.versions || 0}`;
 const avisoCanal = (p) => (PROJECT_GROUPS.some((g) => g[0] && g[0] === p.canal) ? p.canal : 'otros');
 function pintarAvisosProyectos(list) {
+  if (SOLO) return;
   const mapa = {};
   for (const g of PROJECT_GROUPS) {
     const id = g[0] || 'otros';
@@ -1747,16 +1751,19 @@ function pintarAvisosProyectos(list) {
 setInterval(async () => { try { pintarAvisosProyectos(await caplis.listProjects()); } catch {} }, 30000);
 async function renderProjects() {
   const grid = $('#projectsGrid'); const list = await caplis.listProjects();
+  knownProjectNames = new Set(list.map((p) => String(p.name || '').toLowerCase()));
+  $('#quickStart').classList.toggle('compact', list.length > 0);
+  renderSysCheck();
   const idCanal = canalActual === 'otros' ? 'otros' : canalActual;
-  const nuevos = new Set(Suite.sinVer('caplis', idCanal, list.filter((p) => avisoCanal(p) === idCanal).map(avisoClave)));
+  const nuevos = SOLO ? new Set() : new Set(Suite.sinVer('caplis', idCanal, list.filter((p) => avisoCanal(p) === idCanal).map(avisoClave)));
   $('#projectsEmpty').classList.toggle('hidden', list.length > 0);
   $('#projectsGrid').classList.toggle('hidden', list.length === 0);
   grid.innerHTML = '';
   const conocidos = new Set(PROJECT_GROUPS.map((g) => g[0]).filter(Boolean));
   const grupo = PROJECT_GROUPS.find((g) => g[0] === (canalActual === 'otros' ? '' : canalActual)) || PROJECT_GROUPS[0];
-  $('#homeTitulo').textContent = grupo[0] ? `Proyectos de ${grupo[1]}` : 'Otros proyectos';
+  $('#homeTitulo').textContent = SOLO ? 'Tus proyectos' : grupo[0] ? `Proyectos de ${grupo[1]}` : 'Otros proyectos';
   // la silueta del canal, grande y tenue, de fondo en la cabecera
-  const cab = $('.home-head'); cab.classList.add('marca-fondo');
+  const cab = $('.home-head'); cab.classList.toggle('marca-fondo', !SOLO);
   const pos = '--marca-t:150px;--marca-x:250px;--marca-y:-14px;--marca-r:0deg;--marca-o:.34';
   cab.style.cssText = grupo[0] ? `--marca:var(--sil-canal-${grupo[0]});--marca-color:${grupo[2]};${pos}` : `--marca:var(--sil-proyectos);${pos}`;
   for (const [key, name, color] of [grupo]) {
@@ -1797,6 +1804,105 @@ function createNewProject() {
     applyOpsUI([{ op: 'set_carousel', platform: plat, canal: canal || undefined }], 'Carrusel listo: añade diapositivas de imagen o de texto.').then(() => openTab('carousel'));
   }
 }
+
+// ---------- Inicio: empezar rápido (soltar archivos o elegir formato) ----------
+let knownProjectNames = new Set();
+function nextProjectName(base = 'Mi vídeo') {
+  base = String(base || 'Mi vídeo').replace(/\.[a-z0-9]{2,4}$/i, '').replace(/[_]+/g, ' ').trim().slice(0, 60) || 'Mi vídeo';
+  if (!knownProjectNames.has(base.toLowerCase())) return base;
+  for (let i = 2; i < 999; i++) if (!knownProjectNames.has(`${base} ${i}`.toLowerCase())) return `${base} ${i}`;
+  return base + ' ' + Date.now().toString(36);
+}
+function quickCreate(aspect, { carousel = false, name } = {}) {
+  $('#newAspect').value = aspect;
+  $$('#newAspectPick button').forEach((b) => b.classList.toggle('on', b.dataset.v === aspect));
+  $('#newName').value = name || nextProjectName();
+  $('#newCarousel').checked = !!carousel;
+  if (!SOLO) $('#newCanal').value = canalActual === 'otros' ? '' : canalActual;
+  createNewProject();
+}
+// Formato más cercano al de un vídeo o foto
+function aspectFor(w, h) {
+  if (!w || !h) return '1920x1080';
+  const r = w / h;
+  return r >= 1.2 ? '1920x1080' : r <= 0.68 ? '1080x1920' : r <= 0.9 ? '1080x1350' : '1080x1080';
+}
+async function quickFromFiles(paths) {
+  paths = (paths || []).filter(Boolean); if (!paths.length) return;
+  jobProgress('Preparando tus archivos…', 0.02);
+  const infos = [];
+  for (let i = 0; i < paths.length; i++) {
+    try { infos.push(await caplis.importMedia(paths[i])); } catch (e) { toast('No se pudo abrir ' + paths[i].split(/[\\/]/).pop() + ': ' + cleanErr(e), { err: true }); }
+    jobProgress(`Preparando tus archivos… ${i + 1}/${paths.length}`, (i + 1) / paths.length);
+  }
+  hideJob();
+  if (!infos.length) return;
+  const visual = infos.find((m) => m.kind === 'video') || infos.find((m) => m.kind === 'image');
+  quickCreate(aspectFor(visual && visual.width, visual && visual.height), { name: nextProjectName(visual ? visual.name : infos[0].name) });
+  for (const m of infos) state.media[m.path] = m;
+  // en el orden en que llegaron: vídeos y fotos a la pista principal; audios debajo, desde el principio
+  for (const m of infos) if (m.kind === 'video' || m.kind === 'image') state.video.push({ id: uid(), mediaId: m.path, in: 0, out: m.duration, speed: 1, volume: 1, muted: false });
+  for (const m of infos) if (m.kind === 'audio') { const lane = freeLaneAt(0, m.duration); state.audioLanes[lane].push({ id: uid(), mediaId: m.path, in: 0, out: m.duration, start: 0, volume: m.isMusic ? 0.6 : 1, fadeIn: 0, fadeOut: m.isMusic ? 1.5 : 0, role: m.isVoice ? 'voice' : m.isMusic ? 'music' : undefined }); }
+  // la música no debe alargar el vídeo: se corta donde acaba la imagen, con un fundido
+  const vEnd = state.video.reduce((t, c) => t + (c.out - c.in) / (c.speed || 1), 0);
+  if (vEnd > 0) for (const lane of state.audioLanes) for (const a of lane) if (a.role !== 'voice' && a.out - a.in > vEnd) { a.out = a.in + vEnd; a.fadeOut = Math.max(a.fadeOut || 0, 1.5); }
+  if (visual) autoFitIfNeeded(visual);
+  renderMedia(); renderAll(); snapshot(); requestAnimationFrame(() => zoomFit());
+  const nv = state.video.length, na = state.audioLanes.flat().length;
+  toast(`Listo: ${nv ? nv + (nv === 1 ? ' plano' : ' planos') : ''}${nv && na ? ' y ' : ''}${na ? na + ' audio' + (na > 1 ? 's' : '') : ''} en la línea de tiempo. Pulsa Espacio para verlo.`);
+}
+function jobProgress(label, p) { $('#job').classList.remove('hidden'); $('#jobLabel').textContent = label; $('#jobBar').style.width = Math.round((p || 0) * 100) + '%'; }
+
+// ---------- Tu equipo: componentes y su instalación ----------
+const COMPONENTS = [
+  { id: 'ffmpeg', name: 'Motor de vídeo (ffmpeg)', need: 'Imprescindible: importar, previsualizar formas de onda y descargar el MP4.', must: true },
+  { id: 'python', name: 'Python', need: 'Necesario para los subtítulos automáticos y las voces neuronales.' },
+  { id: 'whisper', name: 'Subtítulos automáticos (IA local)', need: 'Escribe los subtítulos escuchando el audio. Sin internet. Descarga el modelo la primera vez (~500 MB).', dep: 'python' },
+  { id: 'edgeTts', name: 'Voces neuronales', need: 'Voces naturales gratis para narrar (necesita internet al generar). Sin ellas se usan las voces de Windows.', dep: 'python' },
+];
+let SYS = null;
+async function renderSysCheck(force) {
+  const box = $('#sysCheck');
+  if (!SYS || force) { try { SYS = await caplis.systemCheck(); } catch { return; } }
+  const missing = COMPONENTS.filter((c) => !SYS[c.id]);
+  const mustMissing = missing.some((c) => c.must);
+  box.classList.toggle('hidden', false);
+  box.classList.toggle('bad', mustMissing);
+  box.classList.toggle('all-ok', !missing.length);
+  const row = (c) => {
+    const ok = !!SYS[c.id];
+    const blocked = c.dep && !SYS[c.dep];
+    const action = ok ? '<span class="sc-ok">✓ Listo</span>'
+      : !SYS.winget && (c.id === 'ffmpeg' || c.id === 'python') ? `<button class="ghost small" data-web="${c.id}">Cómo instalar</button>`
+      : `<button class="${c.must ? 'primary' : 'ghost'} small" data-install="${c.id}" ${blocked ? 'disabled title="Instala antes Python"' : ''}>Instalar</button>`;
+    return `<div class="sc-row ${ok ? 'ok' : 'no'}"><span class="sc-dot"></span><div class="sc-txt"><b>${c.name}</b><span class="muted small">${c.need}</span></div>${action}</div>`;
+  };
+  const summary = mustMissing ? '<b>Falta el motor de vídeo.</b> Instálalo para poder trabajar (1 minuto).'
+    : missing.length ? `Todo lo básico funciona. ${missing.length === 1 ? 'Hay 1 extra opcional' : 'Hay ' + missing.length + ' extras opcionales'} de IA sin instalar.`
+    : 'Todo instalado: vídeo, subtítulos automáticos y voces.';
+  box.innerHTML = `<details ${mustMissing ? 'open' : ''}><summary><span class="sc-title">Tu equipo</span><span class="sc-sum">${summary}</span><span class="sc-more muted small">ver</span></summary>
+    <div class="sc-list">${COMPONENTS.map(row).join('')}</div>
+    <p class="muted small sc-foot">Las instalaciones usan winget y pip (gratis). Todo funciona sin conexión salvo las voces neuronales.</p></details>`;
+  $$('[data-install]', box).forEach((b) => b.onclick = () => installComponent(b.dataset.install));
+  $$('[data-web]', box).forEach((b) => b.onclick = () => caplis.openExternal(b.dataset.web === 'ffmpeg' ? 'https://www.gyan.dev/ffmpeg/builds/' : 'https://www.python.org/downloads/'));
+}
+async function installComponent(id) {
+  const c = COMPONENTS.find((x) => x.id === id); if (!c) return;
+  if (!confirm(`Instalar «${c.name}»?\n\n${c.need}\n\nPuede tardar unos minutos y quizá Windows te pida permiso.`)) return;
+  showJob('Instalando ' + c.name + '…', true);
+  try {
+    const r = await caplis.systemInstall(id);
+    hideJob();
+    if (r && r.restart) { if (confirm('Instalado. Noctcut tiene que reiniciarse para usarlo. ¿Reiniciar ahora?')) { caplis.relaunch(); return; } }
+    else toast('✓ ' + c.name + ' instalado.');
+  } catch (e) { hideJob(); toast(cleanErr(e), { err: true }); }
+  finally { $('#jobCancel').classList.add('hidden'); }
+  await renderSysCheck(true);
+  initTtsPanel().catch(() => {});
+}
+
+// ---------- Ayuda: guía rápida y atajos ----------
+function openHelp() { $('#helpDialog').classList.remove('hidden'); }
 
 // ---------- Operaciones compartidas con Claude (lib/ops.js por IPC) ----------
 const cleanErr = (e) => String(e && e.message || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
@@ -2048,6 +2154,18 @@ function wire() {
   $('#btnZoomOut').onclick = () => setZoom(PPS / 1.5);
   $('#btnZoomFit').onclick = zoomFit;
   $('#snap').onchange = (e) => snap = e.target.checked;
+  // Altura de la línea de tiempo: arrastrando su borde superior (se recuerda)
+  {
+    const area = $('#timelineArea'), setH = (h) => { h = clamp(Math.round(h), 150, Math.max(180, window.innerHeight - 330)); area.style.setProperty('--tl-h', h + 'px'); return h; };
+    const saved = +localStorage.getItem('noct.tlH'); if (saved) setH(saved);
+    $('#tlResize').addEventListener('pointerdown', (e) => {
+      e.preventDefault(); const y0 = e.clientY, h0 = $('#timeline').getBoundingClientRect().height;
+      const mv = (ev) => { setH(h0 + (y0 - ev.clientY)); fitStage(); };
+      const up = () => { window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up); localStorage.setItem('noct.tlH', Math.round($('#timeline').getBoundingClientRect().height)); renderRuler(); renderTracks(); setPlayhead(); };
+      window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up);
+    });
+    $('#tlResize').ondblclick = () => { area.style.removeProperty('--tl-h'); localStorage.removeItem('noct.tlH'); fitStage(); };
+  }
 
   $('#winMin').onclick = () => caplis.winMinimize();
   $('#winMax').onclick = () => caplis.winMaximize();
@@ -2057,7 +2175,7 @@ function wire() {
 
   // Barra común de la suite (Desktop\Iconos\Suite): canales a la izquierda (+ «Otros»), programas a la derecha.
   // Las piezas propias de Noctcut (Proyectos/Editor, nombre, versión, guardado) se recolocan dentro.
-  {
+  if (!SOLO) {
     const tbNav = $('.tb-nav'), tbInfo = [$('#tbProject'), $('#tbVersion'), $('#tbSaved')], tbWin = [$('#winMin'), $('#winMax'), $('#winClose')];
     const barra = Suite.barra($('.titlebar'), {
       app: 'caplis', canal: canalActual, extra: [{ id: 'otros', nombre: 'Otros', color: '#7d8597' }],
@@ -2075,9 +2193,20 @@ function wire() {
     const irA = (c) => { if (!c) return; canalActual = c; barra.ponerCanal(c); inEditor ? showHome() : renderProjects(); };
     caplis.suiteCanalInicial().then(irA);
     caplis.onSuiteCanal(irA);
+  } else {
+    Suite.cambiarSimbolos({ 'i-media': 'medios', 'i-sound': 'sonidos', 'i-spark': 'mejorar', 'i-mic': 'narrar', 'i-text': 'texto', 'i-cc': 'subtitulos',
+      'i-play': 'play', 'i-pause': 'pausa', 'i-trash': 'borrar', 'i-save': 'guardar', 'i-down': 'descargar', 'i-plus': 'anadir', 'i-undo': 'deshacer',
+      'i-redo': 'rehacer', 'i-fx': 'efectos', 'i-slides': 'carrusel', 'i-send': 'publicacion', 'i-history': 'versiones' });
+    Suite.iconosEn({ '#navHome': 'proyectos', '#navEditor': 'editor' });
   }
 
   $('#btnNew').onclick = () => openNewDialog();
+  $('#btnHelp').onclick = openHelp;
+  $('#helpClose').onclick = () => $('#helpDialog').classList.add('hidden');
+  $('#btnOpenFile').onclick = async () => { const r = await caplis.openProject(); if (r && r.project) { loadProjectObject(r.project, r.filePath); showEditor(); } };
+  $('#qsPick').onclick = async (e) => { e.stopPropagation(); const files = await caplis.openMedia(); if (files && files.length) quickFromFiles(files); };
+  $('#qsDrop').onclick = () => $('#qsPick').click();
+  $$('#qsFormats button').forEach((b) => b.onclick = () => b.dataset.v === 'carousel' ? quickCreate('1080x1350', { carousel: true, name: nextProjectName('Mi carrusel') }) : quickCreate(b.dataset.v));
   $('#btnNew2').onclick = () => openNewDialog();
   $('#newCancel').onclick = () => $('#newDialog').classList.add('hidden');
   $('#newCreate').onclick = createNewProject;
@@ -2119,11 +2248,12 @@ function wire() {
   document.addEventListener('drop', (e) => {
     if (!e.dataTransfer.files.length) return; e.preventDefault();
     const paths = [...e.dataTransfer.files].map((f) => caplis.pathForFile(f)).filter(Boolean);
-    if (!inEditor) { toast('Abre o crea un proyecto para importar archivos.'); return; }
+    if (!inEditor) { quickFromFiles(paths); return; }
     importFiles(paths);
   });
 
   document.addEventListener('keydown', (e) => {
+    if (e.key === 'F1') { e.preventDefault(); openHelp(); return; }
     if (e.key === 'Escape') { if (document.body.classList.contains('fullscreen')) { caplis.winFullscreen(false); return; } $$('.modal').forEach((m) => m.classList.add('hidden')); return; }
     const typing = /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) && document.activeElement.type !== 'range' && document.activeElement.type !== 'checkbox';
     if (typing) return;
@@ -2168,6 +2298,8 @@ function wire() {
   initPublishPanel();
   initBridge();
   showHome();
+  // Gancho para pruebas automáticas (scripts/ y el conector): no lo usa la interfaz.
+  window.__noct = { state, quickFromFiles, quickCreate, importFiles, appendMedia, seek, splitAtPlayhead, showHome, showEditor, openTab, renderAll };
   await initEnhancePanel().catch(() => {});
   await initTtsPanel().catch((e) => toast('Narración: ' + e.message, { err: true }));
 })();

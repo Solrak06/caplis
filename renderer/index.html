@@ -82,14 +82,37 @@
         <h1 id="homeTitulo">Tus proyectos</h1>
         <p class="muted">Abre un proyecto o crea uno nuevo.</p>
       </div>
-      <button id="btnNew" class="primary big"><svg class="ic"><use href="#i-plus"/></svg> Nuevo proyecto</button>
+      <div class="home-actions">
+        <button id="btnHelp" class="ghost" title="Guía rápida y atajos de teclado (F1)">? Ayuda</button>
+        <button id="btnOpenFile" class="ghost" title="Abrir un proyecto .caplis de otra carpeta">Abrir archivo…</button>
+        <button id="btnNew" class="primary big"><svg class="ic"><use href="#i-plus"/></svg> Nuevo proyecto</button>
+      </div>
     </div>
+    <!-- Empezar rápido: soltar vídeos o elegir formato -->
+    <div id="quickStart" class="quick-start">
+      <div id="qsDrop" class="qs-drop" title="Suelta aquí vídeos, fotos o música: se crea el proyecto y se montan en orden">
+        <div class="qs-drop-ic"><svg class="ic"><use href="#i-down"/></svg></div>
+        <div>
+          <b>Suelta aquí tus vídeos y fotos</b>
+          <span class="muted">Se crea un proyecto con el formato del primer vídeo y se colocan en orden en la línea de tiempo.</span>
+        </div>
+        <button id="qsPick" class="primary">Elegir archivos…</button>
+      </div>
+      <div class="qs-formats" id="qsFormats">
+        <span class="qs-label muted small">O empieza vacío:</span>
+        <button data-v="1920x1080"><span class="ar" style="aspect-ratio:16/9"></span><b>YouTube</b><small>16:9 horizontal</small></button>
+        <button data-v="1080x1920"><span class="ar" style="aspect-ratio:9/16"></span><b>Shorts · TikTok · Reels</b><small>9:16 vertical</small></button>
+        <button data-v="1080x1350"><span class="ar" style="aspect-ratio:4/5"></span><b>Instagram</b><small>4:5</small></button>
+        <button data-v="1080x1080"><span class="ar" style="aspect-ratio:1/1"></span><b>Cuadrado</b><small>1:1</small></button>
+        <button data-v="carousel"><span class="ar car" style="aspect-ratio:4/5"></span><b>Carrusel de fotos</b><small>Instagram / TikTok</small></button>
+      </div>
+    </div>
+    <div id="sysCheck" class="sys-check hidden"></div>
     <div id="projectsGrid" class="projects-grid"></div>
     <div id="projectsEmpty" class="projects-empty hidden">
-      <div class="pe-art">◐</div>
       <h2>Aún no tienes proyectos</h2>
-      <p class="muted">Crea uno para empezar.</p>
-      <button id="btnNew2" class="primary big"><svg class="ic"><use href="#i-plus"/></svg> Crear mi primer proyecto</button>
+      <p class="muted">Suelta un vídeo arriba o elige un formato. Todo se guarda solo mientras editas.</p>
+      <button id="btnNew2" class="ghost hidden">Crear proyecto</button>
     </div>
   </section>
 
@@ -106,7 +129,7 @@
         <button data-tab="fx" title="Looks de color, movimiento y efectos de impacto"><svg class="ic"><use href="#i-fx"/></svg>Efectos</button>
         <button data-tab="carousel" title="Carrusel de imágenes para Instagram / TikTok"><svg class="ic"><use href="#i-slides"/></svg>Carrusel</button>
         <button data-tab="publish" title="Título, descripción, hashtags, revisión y paquete de subida"><svg class="ic"><use href="#i-send"/></svg>Publicar</button>
-        <button data-tab="versions" title="Historial: cambios de Claude y tuyos; vuelve a cualquier versión"><svg class="ic"><use href="#i-history"/></svg>Versiones<span id="verBadge" class="tab-badge hidden"></span></button>
+        <button data-tab="versions" title="Historial: vuelve a cualquier versión guardada"><svg class="ic"><use href="#i-history"/></svg>Versiones<span id="verBadge" class="tab-badge hidden"></span></button>
       </nav>
 
       <section class="panel" data-panel="media">
@@ -329,7 +352,7 @@
           <label class="field">&nbsp;<button id="pubCoverHere" class="ghost small" title="Usa el instante del cursor como portada">Usar cursor</button></label>
         </div>
         <div id="pubExtra" class="pub-extra"></div>
-        <button id="pubImport" class="ghost wide" title="Cargar el publicacion.json que deja Noctguion">Importar publicacion.json…</button>
+        <button id="pubImport" class="ghost wide only-suite" title="Cargar el publicacion.json que deja Noctguion">Importar publicacion.json…</button>
         <div class="section-title">Revisar antes de subir</div>
         <button id="pubLint" class="ghost wide">Comprobar reglas (sin renderizar)</button>
         <div id="pubLintOut" class="lint-out"></div>
@@ -337,12 +360,12 @@
         <label class="check"><input id="pubWithVideo" type="checkbox" checked> Incluir MP4 <span class="muted small" id="pubVideoHint"></span></label>
         <button id="pubPackage" class="primary wide"><svg class="ic"><use href="#i-send"/></svg> Crear paquete de subida</button>
         <p class="note">Carpeta con MP4 / imágenes, portada.jpg, descripcion.txt (lista para pegar), titulo.txt y publicacion.json.
-          Si el proyecto viene de Noctguion, va a la carpeta de su producción.</p>
+          <span class="only-suite">Si el proyecto viene de Noctguion, va a la carpeta de su producción.</span></p>
       </section>
 
       <section class="panel hidden" data-panel="versions">
         <div class="panel-head"><h2>Versiones</h2><button id="verSave" class="primary small" title="Guarda el estado actual como versión">Guardar versión</button></div>
-        <p class="muted small">Cada cambio de Claude crea una versión. «Ver» la muestra sin tocar nada; «Restaurar» vuelve a ella (como versión nueva: nunca se pierde nada).</p>
+        <p class="muted small">Cada vez que guardas (Ctrl+S) se crea una versión. «Ver» la muestra sin tocar nada; «Restaurar» vuelve a ella (como versión nueva: nunca se pierde nada).</p>
         <div id="verList" class="ver-list"></div>
       </section>
     </aside>
@@ -405,6 +428,7 @@
 
   <!-- Línea de tiempo -->
   <footer id="timelineArea" class="timeline-area hidden">
+    <div id="tlResize" class="tl-resize" title="Arrastra para dar más o menos altura a la línea de tiempo (doble clic: restablecer)"></div>
     <div class="tl-toolbar">
       <button id="btnUndo" class="ghost icon-only" title="Deshacer (Ctrl+Z)"><svg class="ic"><use href="#i-undo"/></svg></button>
       <button id="btnRedo" class="ghost icon-only" title="Rehacer (Ctrl+Y)"><svg class="ic"><use href="#i-redo"/></svg></button>
@@ -421,7 +445,7 @@
       <span class="tl-sep"></span>
       <button id="btnSave" class="ghost" title="Guardar (Ctrl+S)"><svg class="ic"><use href="#i-save"/></svg> Guardar</button>
       <button id="btnExport" class="ghost" title="Descargar el vídeo final"><svg class="ic"><use href="#i-down"/></svg> Descargar MP4</button>
-      <button id="btnApprove" class="primary" title="Aprobar: exporta el MP4 en alta + portada y lo manda a Noctplan (listo para subir al canal)">✓ Aprobar → Noctplan</button>
+      <button id="btnApprove" class="primary only-suite" title="Aprobar: exporta el MP4 en alta + portada y lo manda a Noctplan (listo para subir al canal)">✓ Aprobar → Noctplan</button>
     </div>
     <div id="timeline" class="timeline">
       <div class="tl-heads" id="tlHeads"></div>
@@ -487,7 +511,7 @@
     <div class="modal-card">
       <h2>Nuevo proyecto</h2>
       <label class="field">Nombre <input id="newName" type="text" value="Mi vídeo" spellcheck="false"></label>
-      <label class="field">Canal <select id="newCanal"><option value="">Ninguno (Otros)</option><option value="nefralis">Nefralis · @Nefralis</option><option value="solrak">Solrak · @Solrak</option><option value="mrowl">Mr Owl · @MrOwl</option><option value="axoloco">AXOLOCO · @AXOLOCO (infantil)</option></select></label>
+      <label class="field only-suite">Canal <select id="newCanal"><option value="">Ninguno (Otros)</option><option value="nefralis">Nefralis · @Nefralis</option><option value="solrak">Solrak · @Solrak</option><option value="mrowl">Mr Owl · @MrOwl</option><option value="axoloco">AXOLOCO · @AXOLOCO (infantil)</option></select></label>
       <label class="field">Formato</label>
       <div class="aspect-pick" id="newAspectPick">
         <button data-v="1920x1080" class="on"><span class="ar" style="aspect-ratio:16/9"></span>16:9<small>YouTube</small></button>
@@ -522,6 +546,41 @@
       <div class="modal-actions">
         <button id="expCancel" class="ghost">Cancelar</button>
         <button id="expGo" class="primary"><svg class="ic"><use href="#i-down"/></svg> Descargar MP4</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Ayuda -->
+  <div id="helpDialog" class="modal hidden">
+    <div class="modal-card help-card">
+      <div class="help-head"><h2>Guía rápida</h2><button id="helpClose" class="ghost small" title="Cerrar (Esc)">✕</button></div>
+      <div class="help-cols">
+        <ol class="help-steps">
+          <li><b>Trae tus archivos.</b> Arrastra vídeos, fotos o música a la ventana (o <i>Medios → Importar</i>). Doble clic o <kbd>+</kbd> en un archivo lo pone al final del montaje.</li>
+          <li><b>Corta.</b> Haz clic en la regla de tiempo para mover el cursor y pulsa <kbd>S</kbd> para dividir. Selecciona el trozo sobrante y pulsa <kbd>Supr</kbd>.</li>
+          <li><b>Recorta y ordena.</b> Arrastra el borde de un clip para acortarlo; arrástralo entero para cambiarlo de sitio.</li>
+          <li><b>Ajusta.</b> Clic en un clip → panel de la derecha: volumen, velocidad, color, movimiento y transición con el siguiente.</li>
+          <li><b>Decora.</b> Pestañas <i>Texto</i> (títulos), <i>Efectos</i> (looks e impactos), <i>Sonidos</i> (música y efectos de sonido).</li>
+          <li><b>IA.</b> <i>Subtítulos</i> los escribe solos escuchando el audio; <i>Narrar</i> convierte texto en voz; <i>Mejorar</i> limpia el ruido de una voz.</li>
+          <li><b>Descarga.</b> Botón <i>Descargar MP4</i> (abajo a la derecha). Lo que ves en la vista previa es lo que sale.</li>
+        </ol>
+        <div class="help-keys">
+          <div class="section-title">Atajos</div>
+          <table>
+            <tr><td><kbd>Espacio</kbd></td><td>Reproducir / pausar</td></tr>
+            <tr><td><kbd>S</kbd></td><td>Dividir en el cursor</td></tr>
+            <tr><td><kbd>Supr</kbd></td><td>Eliminar lo seleccionado</td></tr>
+            <tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>Fotograma a fotograma (<kbd>Mayús</kbd>: 1 s)</td></tr>
+            <tr><td><kbd>J</kbd> <kbd>L</kbd></td><td>Atrás / adelante 5 s</td></tr>
+            <tr><td><kbd>Inicio</kbd> <kbd>Fin</kbd></td><td>Principio / final</td></tr>
+            <tr><td><kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Y</kbd></td><td>Deshacer / rehacer</td></tr>
+            <tr><td><kbd>Ctrl</kbd>+<kbd>S</kbd></td><td>Guardar versión</td></tr>
+            <tr><td><kbd>Z</kbd> · <kbd>+</kbd> <kbd>−</kbd></td><td>Ver todo · zoom</td></tr>
+            <tr><td><kbd>M</kbd> · <kbd>F</kbd></td><td>Silenciar · pantalla completa</td></tr>
+            <tr><td><kbd>F1</kbd></td><td>Esta ayuda</td></tr>
+          </table>
+          <p class="muted small">Todo se guarda solo. En <i>Versiones</i> puedes volver a cualquier punto guardado.</p>
+        </div>
       </div>
     </div>
   </div>

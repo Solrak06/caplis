@@ -1,6 +1,14 @@
 const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
+let MODE = { solo: true, version: '' };
+try { MODE = ipcRenderer.sendSync('app:mode') || MODE; } catch {}
+
 contextBridge.exposeInMainWorld('caplis', {
+  mode: MODE, // { solo: sin Noctguion/Noctplan ni canales, version }
+  systemCheck: () => ipcRenderer.invoke('system:check'),
+  systemInstall: (component) => ipcRenderer.invoke('system:install', component),
+  relaunch: () => ipcRenderer.invoke('app:relaunch'),
+  openExternal: (url) => ipcRenderer.invoke('shell:external', url),
   openMedia: () => ipcRenderer.invoke('dialog:openMedia'),
   importMedia: (file) => ipcRenderer.invoke('media:import', file),
   pathForFile: (f) => webUtils.getPathForFile(f),

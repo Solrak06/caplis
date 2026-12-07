@@ -16,8 +16,28 @@ const carouselLib = require('./lib/carousel');
 const publishLib = require('./lib/publish');
 const channelsLib = require('./lib/channels');
 const { applyOps } = require('./lib/ops');
+// Modo independiente («solo»): Noctcut sin la suite (Noctguion/Noctplan), sin canales ni Claude. Es lo normal para
+// cualquiera que lo descargue de GitHub; se activa solo si falta la suite o con NOCTCUT_SOLO=1 (para probarlo aquí).
+const SOLO = (() => {
+  if (process.env.NOCTCUT_SOLO === '1') return true;
+  if (process.env.NOCTCUT_SOLO === '0') return false;
+  try {
+    const d = JSON.parse(fs.readFileSync(path.join(__dirname, 'suite-datos.json'), 'utf8'));
+    return !(d.apps || []).some((a) => a.id !== 'caplis' && a.exe && fs.existsSync(a.exe));
+  } catch { return true; }
+})();
+ipcMain.on('app:mode', (e) => { e.returnValue = { solo: SOLO, version: app.getVersion() }; });
 // Suite: una sola ventana y saltar a Noctguion/Noctplan con el mismo canal (Desktop\Iconos\Suite)
-require('./suite-main').instalar({ app: 'caplis', electron: require('electron'), ventana: () => win, unico: process.env.CAPLIS_OFFSCREEN !== '1' });
+if (!SOLO) require('./suite-main').instalar({ app: 'caplis', electron: require('electron'), ventana: () => win, unico: process.env.CAPLIS_OFFSCREEN !== '1' });
+else {
+  app.setAppUserModelId('Noctcut');
+  if (process.env.CAPLIS_OFFSCREEN !== '1' && !app.requestSingleInstanceLock()) app.quit();
+  app.on('second-instance', () => { if (win && !win.isDestroyed()) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); } });
+  ipcMain.handle('suite:canalInicial', () => null);
+  ipcMain.handle('suite:abrir', () => 'no disponible');
+  ipcMain.handle('suite:archivados', () => []);
+  ipcMain.handle('suite:archivar', () => []);
+}
 process.env.CAPLIS_GEN = process.env.CAPLIS_GEN || path.join(__dirname, 'generado');
 
 const DATA = () => app.getPath('userData');
@@ -34,7 +54,16 @@ let win;
 let currentJob = null;
 let lastInbox = '';
 
-const PROJECTS = () => { const d = path.join(__dirname, 'proyectos'); fs.mkdirSync(d, { recursive: true }); return d; };
+// Carpeta de proyectos: NOCTCUT_PROJECTS, o «proyectos» junto al programa si ya existe (instalación del autor), o
+// Documentos\Noctcut\Proyectos (lo normal al descargarlo: el programa puede estar en una carpeta de solo lectura).
+let PROJECTS_DIR = null;
+const PROJECTS = () => {
+  if (!PROJECTS_DIR) {
+    const local = path.join(__dirname, 'proyectos');
+    PROJECTS_DIR = process.env.NOCTCUT_PROJECTS || (!SOLO || fs.existsSync(local) ? local : path.join(app.getPath('documents'), 'Noctcut', 'Proyectos'));
+  }
+  fs.mkdirSync(PROJECTS_DIR, { recursive: true }); return PROJECTS_DIR;
+};
 
 function createWindow() {
   // Modo prueba (CAPLIS_OFFSCREEN=1): ventana fuera de la pantalla y sin robar el foco, para que Claude pruebe sin molestar.
@@ -85,6 +114,17 @@ ipcMain.handle('media:import', async (_e, file) => {
   try { if (info.hasAudio) info.wave = fileUrl(await ff.waveform(file, CACHE())); } catch {}
   return info;
 });
+
+// Tu equipo: qué componentes hay y cómo instalar los que faltan (ffmpeg, Python, subtítulos, voces)
+const systemLib = require('./lib/system');
+ipcMain.handle('system:check', () => systemLib.check());
+ipcMain.handle('system:install', async (_e, component) => {
+  const ctrl = new AbortController(); currentJob = ctrl;
+  try { return await systemLib.install(component, (p, label) => send('job:progress', { kind: 'install', p, label }), ctrl.signal); }
+  finally { currentJob = null; }
+});
+ipcMain.handle('app:relaunch', () => { app.relaunch(); app.exit(0); });
+ipcMain.handle('shell:external', (_e, url) => { if (/^https:\/\//.test(String(url))) shell.openExternal(url); return true; });
 
 ipcMain.handle('enhance:available', () => enhance.available());
 ipcMain.handle('enhance:run', async (_e, { file, mode, level, loudness }) => {
