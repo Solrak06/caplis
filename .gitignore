@@ -14,3 +14,8 @@ engines/*.rnnn
 *.mp4
 *.wav
 *.mp3
+
+# copias de seguridad locales
+*.bak-*
+_respaldo*/
+
