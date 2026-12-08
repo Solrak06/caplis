@@ -120,6 +120,7 @@ ipcMain.handle('media:missing', (_e, paths) => (paths || []).filter((p) => { try
 
 // Ritmo de una música (BPM y golpes) para montar al ritmo
 ipcMain.handle('media:scenes', (_e, { file, from, dur }) => require('./lib/scenes').scenes(file, from || 0, dur || 0, { onProgress: (p) => send('job:progress', { kind: 'scenes', p, label: 'Buscando cambios de plano' }) }));
+ipcMain.handle('media:highlights', (_e, { file, from, dur, target }) => require('./lib/highlights').highlights(file, from || 0, dur || 0, { target: target || 30, seg: 3, onProgress: (p) => send('job:progress', { kind: 'highlights', p, label: 'Escuchando los mejores momentos' }) }));
 ipcMain.handle('media:beats', (_e, { file, from, dur }) => require('./lib/beats').beats(file, from || 0, dur || 0));
 
 // Copia ligera (H.264 720p) solo para la vista previa, cuando este PC no sabe reproducir el original (HEVC sin

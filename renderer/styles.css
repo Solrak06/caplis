@@ -677,3 +677,4 @@ kbd { display: inline-block; min-width: 18px; text-align: center; padding: 1px 6
 .emoji-row button { background: transparent; border: 0; padding: 2px 3px; font-size: 16px; line-height: 1; border-radius: 6px; cursor: pointer; transition: transform .12s ease, background .12s ease; }
 .emoji-row button:hover { background: #ffffff14; transform: scale(1.18); }
 .pip-layer .pip-key { pointer-events: auto; height: auto; }
+.clip .trans .trans-ic { position: absolute; left: 3px; bottom: 4px; width: 18px; height: 18px; border-radius: 50%; background: var(--accent); color: #fff; font-size: 11px; line-height: 18px; text-align: center; box-shadow: 0 1px 4px #0009; z-index: 3; }

@@ -15,6 +15,7 @@ contextBridge.exposeInMainWorld('caplis', {
   missingMedia: (paths) => ipcRenderer.invoke('media:missing', paths),
   beats: (file, from, dur) => ipcRenderer.invoke('media:beats', { file, from, dur }),
   scenes: (file, from, dur) => ipcRenderer.invoke('media:scenes', { file, from, dur }),
+  highlights: (file, from, dur, target) => ipcRenderer.invoke('media:highlights', { file, from, dur, target }),
   makeProxy: (file) => ipcRenderer.invoke('media:proxy', file),
   exportFrame: (project, t) => ipcRenderer.invoke('export:frame', { project, t }),
   openMedia: () => ipcRenderer.invoke('dialog:openMedia'),
