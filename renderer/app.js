@@ -3415,11 +3415,11 @@ function initPublishPanel() {
   $('#pubLint').onclick = async () => { try { renderLint(await caplis.publishLint(exportProjectState())); } catch (e) { toast(cleanErr(e), { err: true }); } };
   $('#pubPackage').onclick = async () => {
     if (!state.video.length) { toast('No hay nada que publicar todavía.', { err: true }); return; }
-    pause(); showJob('Creando paquete de subida…', true);
+    pause(); showJob('Preparando la carpeta para subir…', true);
     try {
       const r = await caplis.publishPackage(bakeEmojiTexts(exportProjectState()), $('#pubWithVideo').checked, false);
       hideJob(); if (r.canceled) return;
-      toast('Paquete de subida listo: ' + r.carpeta, { link: r.descripcion || r.carpeta, ms: 10000 });
+      toast('Carpeta para subir lista (vídeo, portada y texto para copiar): ' + r.carpeta, { link: r.descripcion || r.carpeta, ms: 10000 });
     } catch (e) { hideJob(); toast(/SIGKILL|abort/i.test(cleanErr(e)) ? 'Cancelado.' : 'Error: ' + cleanErr(e), { err: !/SIGKILL|abort/i.test(cleanErr(e)) }); }
   };
 }
