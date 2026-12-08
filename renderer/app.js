@@ -107,7 +107,7 @@ async function importFiles(paths) {
   let n = 0;
   for (const p of paths) {
     try { const info = await importMedia(p); state.media[info.path] = info; n++; }
-    catch (e) { toast('No se pudo importar ' + p.split(/[\\/]/).pop() + ': ' + e.message, { err: true }); }
+    catch (e) { toast('No se pudo importar ' + p.split(/[\\/]/).pop() + ': ' + cleanErr(e), { err: true }); }
   }
   renderMedia(); snapshot();
   if (n) toast(n === 1 ? 'Archivo importado. Pulsa + o arrástralo a la línea de tiempo.' : n + ' archivos importados.');
@@ -249,7 +249,7 @@ function makeClipEl(clip, kind, lane) {
   }
   if (kind === 'video' && clip.transition && clip.transition.type) inner += `<div class="trans" style="width:${Math.max(6, clip.transition.dur * PPS)}px"></div>`;
   const badges = [];
-  if (clip.speed && clip.speed !== 1) badges.push(clip.speed + '×');
+  if (clip.speed && clip.speed !== 1) badges.push(String(clip.speed).replace('.', ',') + '×');
   if (clip.enhanced) badges.push('✦ mejorado');
   if (role === 'music' && clip.ducking) badges.push('baja con la voz');
   if (missingMedia.includes(clip.mediaId)) badges.push('⚠ falta el archivo');
@@ -362,7 +362,7 @@ function renderTracks() {
   const vt = document.createElement('div'); vt.className = 'track main' + (state.video.length ? '' : ' empty'); vt.dataset.kind = 'video';
   vt.dataset.empty = 'Arrastra aquí tus vídeos o imágenes';
   state.video.forEach((c) => vt.append(makeClipEl(c, 'video')));
-  state.video.forEach((c, i) => { if (i) vt.append(makeJoinEl(state.video[i - 1], c)); });
+  if (!state.carousel) state.video.forEach((c, i) => { if (i) vt.append(makeJoinEl(state.video[i - 1], c)); }); // en un carrusel no hay transiciones
   tr.append(vt);
   state.audioLanes.forEach((lane, i) => {
     const at = document.createElement('div'); at.className = 'track' + (lane.length ? '' : ' empty'); at.dataset.kind = 'audio'; at.dataset.lane = i;
@@ -1422,7 +1422,7 @@ function clipContextMenu(e, clip, kind, lane) {
   if (kind === 'video') {
     items.push('-'); // grupos: tiempo · sonido · imagen y automático
     if (state.video.indexOf(clip) > 0) items.push({ label: 'Transición', title: 'Cómo entra este clip después del anterior', row: [['', 'Corte'], ['fade', 'Fundido'], ['smoothleft', 'Empuje'], ['fadeblack', 'A negro']].map(([v, l]) => ({ label: l, on: ((clip.transition && clip.transition.type !== 'none' && clip.transition.type) || '') === v || (v === 'fade' && clip.transition && clip.transition.type === 'crossfade'), action: () => setTransition(clip, v) })) });
-    items.push({ label: 'Velocidad', row: [0.5, 1, 1.5, 2, 3].map((v) => ({ label: v + '×', on: (clip.speed || 1) === v, action: () => setClipSpeed(clip, v) })) });
+    items.push({ label: 'Velocidad', row: [0.5, 1, 1.5, 2, 3].map((v) => ({ label: String(v).replace('.', ',') + '×', on: (clip.speed || 1) === v, action: () => setClipSpeed(clip, v) })) });
     if (m.kind === 'video') items.push({ label: 'Cámara lenta aquí (1 s)', action: () => slowHere(clip, tAt), title: 'Ralentiza a la mitad el segundo que empieza en el cursor' });
     if (m.kind === 'video') items.push({ label: 'Congelar imagen aquí (2 s)', action: () => { seek(tAt); freezeFrame(); } });
     items.push('-'); // grupos: tiempo · sonido · imagen y automático
@@ -1524,7 +1524,7 @@ async function runEnhance() {
     c.enhanced = level;
     hideJob(); renderAll(); snapshot();
     toast('Voz mejorada (' + ({ suave: 'baja', medio: 'media', fuerte: 'alta' }[level]) + '). Pulsa ▶ para escucharla.', { link: res.path });
-  } catch (e) { hideJob(); toast('Error al mejorar: ' + e.message, { err: true }); }
+  } catch (e) { hideJob(); toast('No se pudo limpiar el audio: ' + cleanErr(e), { err: true }); }
 }
 
 // ---------- Narración (TTS) ----------
@@ -1555,7 +1555,7 @@ async function loadVoices() {
     const rest = voices.filter((v) => !pref.includes(v));
     [...pref, ...rest].forEach((v) => { const o = document.createElement('option'); o.value = v.id; o.textContent = `${v.name}${v.lang ? ' · ' + v.lang : ''}`; vs.append(o); });
     if (!voices.length) vs.innerHTML = '<option value="">(sin voces)</option>';
-  } catch (e) { vs.innerHTML = '<option value="">error</option>'; toast('No se pudieron cargar las voces: ' + e.message, { err: true }); }
+  } catch (e) { vs.innerHTML = '<option value="">error</option>'; toast('No se pudieron cargar las voces: ' + cleanErr(e), { err: true }); }
 }
 async function runTts() {
   const text = $('#ttsText').value.trim(); if (!text) { toast('Escribe el texto a narrar.', { err: true }); return; }
@@ -1574,7 +1574,7 @@ async function runTts() {
     const over = start + info.duration - videoDur();
     if (over > 0.3 && state.video.length) toast(`Narración añadida. Dura más que el vídeo: sobran ${over.toFixed(1).replace('.', ',')} s de voz al final.`, { action: { label: 'Alargar el vídeo hasta que acabe la voz', fn: () => holdLastFrame(over + 0.3) }, ms: 14000 });
     else toast('Narración añadida en el cursor.', { link: p });
-  } catch (e) { hideJob(); toast('Error al narrar: ' + e.message, { err: true }); }
+  } catch (e) { hideJob(); toast('No se pudo crear la voz: ' + cleanErr(e), { err: true }); }
 }
 
 // ---------- Narrar yo: leer el guion tramo a tramo (como GrabarMiVoz) ----------
@@ -1761,7 +1761,7 @@ function nyShowResults(missing = 0) {
   $('#nyProg').textContent = 'Narración montada en la línea de tiempo';
   $('#nyEstado').className = 'ny-estado ' + (bad.length ? '' : 'ok');
   $('#nyEstado').textContent = bad.length ? `⚠ ${bad.length} tramo(s) a revisar` : '✔ Todo correcto';
-  $('#nyResSum').textContent = `Ruido quitado, silencios recortados y volumen igualado (-16 LUFS). ${missing ? missing + ' tramo(s) sin grabar. ' : ''}`
+  $('#nyResSum').textContent = `Ruido quitado, silencios recortados y volumen igualado al que usan las redes. ${missing ? missing + ' tramo(s) sin grabar. ' : ''}`
     + (bad.length ? 'Los marcados en amarillo puedes regrabarlos o rehacerlos con tu voz clonada.' : 'Whisper entiende bien todos los tramos.');
   const box = $('#nyResList'); box.innerHTML = '';
   plan.forEach((p, k) => {
@@ -1787,7 +1787,7 @@ async function nyClone(k) {
     for (const lane of state.audioLanes) for (const c of lane) if (c.selfNarr === k) Object.assign(c, { mediaId: info.path, in: 0, out: info.duration });
     Object.assign(p, { final: r.file, cloned: true, issues: [], match: null });
     hideJob(); renderAll(); snapshot(); nyShowResults();
-  } catch (e) { hideJob(); toast('No se pudo clonar: ' + e.message, { err: true }); }
+  } catch (e) { hideJob(); toast('No se pudo clonar: ' + cleanErr(e), { err: true }); }
 }
 function closeNarrYo() {
   if (NY.rec) return;
@@ -1862,7 +1862,7 @@ async function doExport() {
     hideJob();
     if (r.canceled) return;
     showDone(r.path, (performance.now() - t0) / 1000);
-  } catch (e) { hideJob(); toast(/SIGKILL|abort/i.test(e.message) ? 'Exportación cancelada.' : 'Error al exportar: ' + e.message, { err: !/SIGKILL|abort/i.test(e.message) }); }
+  } catch (e) { hideJob(); toast(/SIGKILL|abort/i.test(e.message) ? 'Descarga cancelada.' : 'No se pudo crear el MP4: ' + cleanErr(e), { err: !/SIGKILL|abort/i.test(e.message) }); }
 }
 // ✓ Aprobar → Noctplan: guarda, exporta el paquete (MP4 alta + portada) y agenda la pieza como «lista» en su canal
 async function approveToNoctplan() {
@@ -1875,7 +1875,7 @@ async function approveToNoctplan() {
     hideJob();
     if (!r || !r.ok) { toast('No se pudo enviar a Noctplan: ' + ((r && r.error) || 'error'), { err: true }); return; }
     toast(`✓ Aprobado · se publicará en público el ${r.fecha} (Noctplan)`, { link: r.mp4 });
-  } catch (e) { hideJob(); toast('Error al aprobar: ' + e.message, { err: true }); }
+  } catch (e) { hideJob(); toast('Error al aprobar: ' + cleanErr(e), { err: true }); }
 }
 function showDone(file, secs) {
   $('#doneInfo').textContent = `${file.split(/[\\/]/).pop()} · ${fmtShort(totalDur())} · ${aspectName()} · creado en ${Math.max(1, Math.round(secs))} s`;
@@ -2633,7 +2633,7 @@ async function runTranscribe() {
     $('#subStyle').classList.remove('hidden');
     renderSubList(); renderAll(); snapshot();
     toast(state.captions.items.length ? `${state.captions.items.length} subtítulos listos: ya se ven en el vídeo. Corrige el texto en la lista de abajo; saldrán en el MP4.` : 'No he oído ninguna frase. ¿Hay alguien hablando en el vídeo? Abajo tienes ideas para volver a probar.', state.captions.items.length ? {} : { err: true });
-  } catch (e) { hideJob(); if (/Cancelado/.test(e.message)) toast('Subtítulos cancelados.'); else toast('Error al transcribir: ' + e.message, { err: true }); }
+  } catch (e) { hideJob(); if (/Cancelado/.test(e.message)) toast('Subtítulos cancelados.'); else toast('No se pudieron hacer los subtítulos: ' + cleanErr(e), { err: true }); }
 }
 // Muletillas: sonidos de duda sin significado. «e» sola o «este» no entran (son palabras de verdad).
 const FILLER = /^(e+h+m*|e+m+|e{2,}|m{2,}h*|h+m+|u+h+m*|u+m+|a+h{2,})$/;
@@ -2647,7 +2647,7 @@ async function removeFillers() {
     const res = await caplis.transcribe({ project: exportProject(), model: $('#subModel').value, lang: $('#subLang').value, maxchars: 42, prompt: 'Eh... em, mmm, bueno, eh, o sea, em... vale.' });
     hideJob();
     for (const sg of res.segments || []) for (const w of sg.words || []) words.push(w);
-  } catch (e) { hideJob(); toast(/Cancelado/.test(e.message) ? 'Cancelado.' : 'No se ha podido escuchar el audio: ' + e.message, /Cancelado/.test(e.message) ? {} : { err: true }); return; }
+  } catch (e) { hideJob(); toast(/Cancelado/.test(e.message) ? 'Cancelado.' : 'No se ha podido escuchar el audio: ' + cleanErr(e), /Cancelado/.test(e.message) ? {} : { err: true }); return; }
   const ranges = [];
   words.forEach((w, i) => {
     if (!fillerWord(w.w)) return;
@@ -2687,7 +2687,7 @@ async function runTranscript() {
     const r = await caplis.saveText(text, (state.name || 'transcripcion').slice(0, 40), items.map((s) => ({ start: s.start, end: s.end, text: s.text.trim() })));
     if (r && r.path) toast('Texto guardado y copiado al portapapeles.', { link: r.path });
     else toast('Texto copiado al portapapeles (' + text.length + ' caracteres).');
-  } catch (e) { hideJob(); if (/Cancelado/.test(e.message)) toast('Subtítulos cancelados.'); else toast('Error al transcribir: ' + e.message, { err: true }); }
+  } catch (e) { hideJob(); if (/Cancelado/.test(e.message)) toast('Subtítulos cancelados.'); else toast('No se pudieron hacer los subtítulos: ' + cleanErr(e), { err: true }); }
 }
 var subsEmptyNote = false, subsEmptyWhy = ''; // var: showHome() puede llamarse antes de llegar aquí
 function renderSubList() {
@@ -3233,7 +3233,8 @@ const cleanErr = (e) => {
   if (/EBUSY|EPERM|being used by another process/i.test(m)) return 'el archivo está abierto en otro programa. Ciérralo y prueba otra vez.';
   if (/ENOSPC|No space left/i.test(m)) return 'no queda espacio en el disco.';
   if (/ENOENT/.test(m)) return 'no se encuentra el archivo (¿se ha movido o borrado?).';
-  return m;
+  const first = m.split(/\r?\n/).map((x) => x.trim()).filter(Boolean)[0] || m; // la salida larga de ffmpeg no cabe en un aviso
+  return first.length > 200 ? first.slice(0, 200) + '…' : first;
 };
 const needsFfmpeg = (e) => /ENOENT/.test(String(e && e.message || e)) && /ff(mpeg|probe)/i.test(String(e && e.message || e));
 async function applyOpsUI(ops, okMsg) {
@@ -3654,5 +3655,5 @@ function wire() {
   // Gancho para pruebas automáticas (scripts/ y el conector): no lo usa la interfaz.
   window.__noct = { addImageOverlay, slowHere, addLibraryAudio, holdLastFrame, autoLightClips, autoCropClips, highlightClip, clipToOverlay, bakeEmojiTexts, followReorder, setClipSpeed, rippleAfterTrim, rippleCut, cutCaptionLine, splitScenes, copySelected, pasteClip, state, relinkMissing, quickFromFiles, quickCreate, importFiles, appendMedia, seek, splitAtPlayhead, showHome, showEditor, openTab, renderAll, select, removeSilences, detachAudio, freezeFrame, duplicateSelected, clipDur, totalDur, exportProject: () => exportProject(), get playT() { return playT; } };
   await initEnhancePanel().catch(() => {});
-  await initTtsPanel().catch((e) => toast('Narración: ' + e.message, { err: true }));
+  await initTtsPanel().catch((e) => toast('Narración: ' + cleanErr(e), { err: true }));
 })();
