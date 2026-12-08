@@ -2895,7 +2895,7 @@ let inEditor = false;
 function showHome() { subsEmptyNote = false;
   if (inEditor && autosaveT) { clearTimeout(autosaveT); if (state.video.length + state.audioLanes.flat().length) saveProject(true); }
   if (previewingVersion) exitVersionPreview();
-  inEditor = false; pause(); updateVersionChip();
+  inEditor = false; pause(); updateVersionChip(); $('#tbHelp').classList.add('hidden'); // en el inicio ya está «? Ayuda»
   $('#home').classList.remove('hidden');
   $('#editor').classList.add('hidden'); $('#timelineArea').classList.add('hidden');
   $('#navHome').classList.add('active'); $('#navEditor').classList.add('hidden');
@@ -2929,7 +2929,7 @@ function startTour(i = 0) {
   $('[data-t=skip]', L).onclick = () => { L.remove(); localStorage.setItem('noct.tour', '1'); };
 }
 function showEditor() {
-  inEditor = true;
+  inEditor = true; $('#tbHelp').classList.remove('hidden');
   if (!localStorage.getItem('noct.tour') && !navigator.webdriver) setTimeout(() => { if (inEditor && !$('#tourLayer')) startTour(0); }, 700);
   $('#home').classList.add('hidden');
   $('#editor').classList.remove('hidden'); $('#timelineArea').classList.remove('hidden');
