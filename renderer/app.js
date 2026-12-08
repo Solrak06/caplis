@@ -1547,10 +1547,13 @@ async function runEnhance() {
     const info = await importMedia(res.path); info.isVoice = true; state.media[info.path] = info;
     c.originalMediaId = c.originalMediaId || m.path;
     if (state.sel.kind === 'audio') { c.mediaId = info.path; c.in = 0; c.out = info.duration; c.role = c.role || 'voice'; }
-    else c.audioOverride = info.path;
+    // vídeo: el audio limpio es el archivo entero, con los mismos tiempos → vale para todos los trozos de ese vídeo
+    // (tras «Quitar silencios» o Dividir, antes solo se limpiaba el trozo elegido)
+    const pieces = state.sel.kind === 'audio' ? [c] : state.video.filter((x) => (x.originalMediaId || x.mediaId) === c.originalMediaId || x === c);
+    if (state.sel.kind !== 'audio') pieces.forEach((x) => { x.originalMediaId = x.originalMediaId || x.mediaId; x.audioOverride = info.path; x.enhanced = level; });
     c.enhanced = level;
     hideJob(); renderAll(); snapshot();
-    toast('Voz mejorada (' + ({ suave: 'baja', medio: 'media', fuerte: 'alta' }[level]) + '). Pulsa ▶ para escucharla.', { link: res.path });
+    toast('Voz mejorada (' + ({ suave: 'baja', medio: 'media', fuerte: 'alta' }[level]) + ')' + (pieces.length > 1 ? ` en los ${pieces.length} trozos de este vídeo` : '') + '. Pulsa ▶ para escucharla.', { link: res.path });
   } catch (e) { hideJob(); toast('No se pudo limpiar el audio: ' + cleanErr(e), { err: true }); }
 }
 
