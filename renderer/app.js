@@ -1069,7 +1069,7 @@ async function autoLightClips(list, quiet) {
   renderFxPanel(); renderTracks(); setPlayhead(); snapshot();
   const others = state.video.filter((x) => !list.includes(x) && state.media[x.mediaId] && state.media[x.mediaId].kind !== 'audio');
   const act = others.length ? { action: { label: 'Hacerlo también en los demás clips', fn: () => autoLightClips(state.video.slice()) }, ms: 14000 } : {};
-  toast(changed ? `Luz y color arreglados (${[...what].join(', ')}${list.length > 1 ? ` en ${changed} trozo${changed > 1 ? 's' : ''}` : ''}). Lo ves en Efectos → Ajustes; Ctrl+Z para deshacer.` : (list.length > 1 ? 'Todos los clips ya tenían buena luz: no he tocado nada.' : 'Este clip ya tiene buena luz y color: no he tocado nada.'), act);
+  toast(changed ? `Luz y color arreglados (${[...what].join(', ')}${list.length > 1 ? ` en ${changed} trozo${changed > 1 ? 's' : ''}` : ''}). Lo ves en los deslizadores de Efectos; Ctrl+Z para deshacer.${list.some((c) => c.fx && c.fx.brightness >= 0.2) ? ' Estaba muy oscuro: he subido la luz lo máximo sin lavar los negros; si lo quieres más claro, sube «Brillo» a mano.' : ''}` : (list.length > 1 ? 'Todos los clips ya tenían buena luz: no he tocado nada.' : 'Este clip ya tiene buena luz y color: no he tocado nada.'), act);
 }
 // Encuadre automático: en «Llenar», cada clip se recorta por donde hay más movimiento (lib/autocrop.js, local).
 const cropMatters = (m) => m && m.width && m.height && Math.abs(m.width / m.height - state.settings.width / state.settings.height) > 0.05;
