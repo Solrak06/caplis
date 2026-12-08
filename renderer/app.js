@@ -511,6 +511,7 @@ function renderInspector() {
         ${isV && m.kind === 'video' ? '<button data-act="freeze" title="Deja la imagen quieta 2 segundos en el cursor">Congelar imagen</button>' : ''}
         ${isV && m.kind === 'video' && c.out - c.in > 10 ? `<button data-act="scenes" title="Corta el clip en cada cambio de plano">Dividir por escenas</button>` : ''}
         ${isV ? `<button data-act="rot" title="Gira el clip 90° (para vídeos grabados de lado)">Girar ↻${c.rotate ? ' (' + c.rotate + '°)' : ''}</button>` : ''}
+        ${isV && m.kind === 'video' && state.video.length > 1 ? '<button data-act="pip" title="Lo saca de la pista y lo pone en un recuadro sobre el resto (tu cámara, una reacción)">Poner encima</button>' : ''}
         <button data-act="dup" title="Ctrl+D">Duplicar</button>
         ${!isV && role === 'voice' ? '<button data-act="enh" title="Quita ruido y eco de la voz">Mejorar voz</button>' : ''}
         ${!isV && role === 'music' && Math.max(...state.audioLanes.flat().filter((x) => x.mediaId === c.mediaId).map((x) => x.start + (x.out - x.in) / (x.speed || 1))) < videoDur() - 0.5 ? '<button data-act="loop" title="Repite la música seguida hasta que acabe el vídeo">Repetir hasta el final</button>' : ''}
@@ -553,7 +554,7 @@ function renderInspector() {
     </div>`}
     <div class="group hint">${icon('cut')} <span class="kbd">S</span> dividir · <span class="kbd">Supr</span> eliminar · clic derecho en el clip: más opciones</div>`;
   $$('.quick-acts [data-act]', box).forEach((b) => b.onclick = () => ({
-    sil: () => removeSilences(isV ? 'video' : 'audio', c, state.sel && state.sel.lane),
+    sil: () => removeSilences(isV ? 'video' : 'audio', c, state.sel && state.sel.lane), pip: () => clipToOverlay(c),
     detach: () => detachAudio(c), freeze: () => freezeFrame(), dup: () => duplicateSelected(), enh: () => openTab('enhance'), beat: () => cutsToBeat(c), scenes: () => splitScenes(c), rot: () => { c.rotate = ((c.rotate || 0) + 90) % 360 || undefined; renderAll(); setPlayhead(); snapshot(); }, loop: () => loopMusic(c, state.sel && state.sel.lane),
   })[b.dataset.act]());
   const bind = (id, vid, fn, suf, live) => { const r = $('#' + id); if (!r) return; r.oninput = () => { fn(parseFloat(r.value)); $('#' + vid).textContent = suf(parseFloat(r.value)); renderTracks(); if (live) setPlayhead(); }; r.onchange = () => { renderRuler(); snapshot(); }; };
