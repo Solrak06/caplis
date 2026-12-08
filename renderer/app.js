@@ -156,7 +156,7 @@ function autoFitIfNeeded(m) {
   const projV = state.settings.height > state.settings.width, mediaV = m.height > m.width;
   if (projV !== mediaV && state.settings.fit !== 'cover') {
     state.settings.fit = 'cover'; applyFit();
-    toast('Reencuadre automático: el vídeo se recorta para llenar el formato ' + aspectName() + '. Ajusta el centro en Propiedades.');
+    toast('El vídeo se recorta para llenar el formato ' + aspectName() + '. Para verlo entero con fondo desenfocado, elige «Desenfoque».', { action: { label: 'Desenfoque', fn: () => { state.settings.fit = 'blur'; applyFit(); renderInspector(); setPlayhead(); snapshot(); } } });
   }
 }
 function aspectName() { const { width: w, height: h } = state.settings; return w === h ? '1:1' : h > w ? (Math.abs(w / h - 0.8) < 0.01 ? '4:5' : '9:16') : '16:9'; }
@@ -543,7 +543,7 @@ function renderProjectInspector(box) {
       <div class="lbl">Formato</div>
       <div class="aspect-pick" id="prjAspect">${ASPECTS.map(([v, a, s]) => { const [w, h] = v.split('x'); return `<button data-v="${v}"><span class="ar" style="aspect-ratio:${w}/${h}"></span>${a}<small>${s}</small></button>`; }).join('')}</div>
       <div class="lbl">Encuadre del vídeo</div>
-      <div class="seg" id="prjFit"><button data-v="contain" title="Se ve entero, con barras negras si no encaja">Entero</button><button data-v="cover" title="Llena la pantalla recortando los bordes">Llenar</button></div>
+      <div class="seg" id="prjFit"><button data-v="contain" title="Se ve entero, con barras negras si no encaja">Entero</button><button data-v="cover" title="Llena la pantalla recortando los bordes">Llenar</button><button data-v="blur" title="Se ve entero y el hueco se rellena con el mismo vÃ­deo desenfocado (tÃ­pico en Reels)">Desenfoque</button></div>
     </div>
     <div class="group">
       <div class="stat"><span>Duración</span><b>${fmtShort(totalDur())}</b></div>
@@ -590,6 +590,19 @@ function setAspect(v) {
 // ---------- Reproducción ----------
 const preview = $('#preview');
 let activeClipId = null;
+// Fondo desenfocado (encuadre Â«DesenfoqueÂ»): se pinta el fotograma actual en un lienzo pequeÃ±o, el CSS lo difumina.
+const bgImgs = {};
+function drawBgBlur(hit) {
+  const cv = $('#bgBlur'); if (!cv) return;
+  const on = state.settings.fit === 'blur' && !!hit; cv.style.display = on ? '' : 'none'; if (!on) return;
+  const m = state.media[hit.c.mediaId] || {}; let src = null, sw = 0, sh = 0;
+  if (m.kind === 'image') { const im = bgImgs[m.thumb] || (bgImgs[m.thumb] = Object.assign(new Image(), { src: m.thumb || '' })); if (im.complete && im.naturalWidth) { src = im; sw = im.naturalWidth; sh = im.naturalHeight; } }
+  else if (preview.readyState >= 2 && preview.videoWidth) { src = preview; sw = preview.videoWidth; sh = preview.videoHeight; }
+  if (!src) return;
+  const W = state.settings.width, H = state.settings.height; cv.width = 96; cv.height = Math.max(1, Math.round(96 * H / W));
+  const k = Math.max(cv.width / sw, cv.height / sh), dw = sw * k, dh = sh * k;
+  try { cv.getContext('2d').drawImage(src, (cv.width - dw) / 2, (cv.height - dh) / 2, dw, dh); } catch { /* fotograma aÃºn no listo */ }
+}
 function setPlayhead() {
   const t = playT, total = totalDur();
   $('#playhead').style.left = t * PPS + 'px';
@@ -601,6 +614,7 @@ function setPlayhead() {
   const hit = clipAt(t);
   $('#stageEmpty').classList.toggle('hidden', state.video.length > 0);
   previewEffects(t, hit);
+  drawBgBlur(hit);
   if (hit) {
     const m = state.media[hit.c.mediaId] || {};
     if (activeClipId !== hit.c.id) {
