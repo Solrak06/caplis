@@ -460,6 +460,7 @@ function renderInspector() {
         ${!isV ? '<button data-act="sil" title="Detecta las pausas y las corta solo">Quitar silencios</button>' : ''}
         ${isV && m.hasAudio && !c.muted ? '<button data-act="detach" title="Pasa el sonido a una pista de audio para moverlo o recortarlo aparte">Separar audio</button>' : ''}
         ${isV && m.kind === 'video' ? '<button data-act="freeze" title="Deja la imagen quieta 2 segundos en el cursor">Congelar imagen</button>' : ''}
+        ${isV ? `<button data-act="rot" title="Gira el clip 90° (para vídeos grabados de lado)">Girar ↻${c.rotate ? ' (' + c.rotate + '°)' : ''}</button>` : ''}
         <button data-act="dup" title="Ctrl+D">Duplicar</button>
         ${!isV && role === 'voice' ? '<button data-act="enh" title="Quita ruido y eco de la voz">Mejorar voz</button>' : ''}
         ${!isV && role === 'music' && Math.max(...state.audioLanes.flat().filter((x) => x.mediaId === c.mediaId).map((x) => x.start + (x.out - x.in) / (x.speed || 1))) < videoDur() - 0.5 ? '<button data-act="loop" title="Repite la música seguida hasta que acabe el vídeo">Repetir hasta el final</button>' : ''}
@@ -500,7 +501,7 @@ function renderInspector() {
     <div class="group hint">${icon('cut')} <span class="kbd">S</span> dividir · <span class="kbd">Supr</span> eliminar · clic derecho en el clip: más opciones</div>`;
   $$('.quick-acts [data-act]', box).forEach((b) => b.onclick = () => ({
     sil: () => removeSilences(isV ? 'video' : 'audio', c, state.sel && state.sel.lane),
-    detach: () => detachAudio(c), freeze: () => freezeFrame(), dup: () => duplicateSelected(), enh: () => openTab('enhance'), beat: () => cutsToBeat(c), loop: () => loopMusic(c, state.sel && state.sel.lane),
+    detach: () => detachAudio(c), freeze: () => freezeFrame(), dup: () => duplicateSelected(), enh: () => openTab('enhance'), beat: () => cutsToBeat(c), rot: () => { c.rotate = ((c.rotate || 0) + 90) % 360 || undefined; renderAll(); setPlayhead(); snapshot(); }, loop: () => loopMusic(c, state.sel && state.sel.lane),
   })[b.dataset.act]());
   const bind = (id, vid, fn, suf, live) => { const r = $('#' + id); if (!r) return; r.oninput = () => { fn(parseFloat(r.value)); $('#' + vid).textContent = suf(parseFloat(r.value)); renderTracks(); if (live) setPlayhead(); }; r.onchange = () => { renderRuler(); snapshot(); }; };
   bind('insVol', 'insVolV', (v) => c.volume = v, (v) => Math.round(v * 100) + '%', true);
@@ -631,13 +632,19 @@ function clipVisual(c, local, d, stageH) {
     opacity: FX.clipFadeOpacity(c.fx, local, d),
     scale: mt ? mt.scale : 1, origin: mt ? `${(mt.ox * 100).toFixed(2)}% ${(mt.oy * 100).toFixed(2)}%` : '50% 50%',
     pos: `${(c.cropX ?? 0.5) * 100}% ${(c.cropY ?? 0.5) * 100}%`,
+    rot: c.rotate || 0,
   };
 }
 function styleVideo(el, v, tr) {
   el.style.filter = [v.filter, tr && tr.filter].filter(Boolean).join(' ') || '';
   el.style.opacity = String(v.opacity * (tr ? tr.opacity : 1));
   el.style.transformOrigin = v.origin;
-  el.style.transform = [tr && tr.transform, v.scale !== 1 ? `scale(${v.scale.toFixed(4)})` : ''].filter(Boolean).join(' ');
+  const rot = v.rot || 0;
+  if (rot % 180) { // girado de lado: el elemento se dimensiona al revés para que encaje igual que en el MP4
+    const st = $('#stage'), W = st.clientWidth, H = st.clientHeight;
+    Object.assign(el.style, { width: H + 'px', height: W + 'px', left: (W - H) / 2 + 'px', top: (H - W) / 2 + 'px', right: 'auto', bottom: 'auto' });
+  } else if (el.style.width) Object.assign(el.style, { width: '', height: '', left: '', top: '', right: '', bottom: '' });
+  el.style.transform = [tr && tr.transform, rot ? `rotate(${rot}deg)` : '', v.scale !== 1 ? `scale(${v.scale.toFixed(4)})` : ''].filter(Boolean).join(' ');
   el.style.clipPath = (tr && tr.clipPath) || '';
   el.style.zIndex = tr && tr.z != null ? String(tr.z) : '';
   el.style.objectPosition = v.pos;
