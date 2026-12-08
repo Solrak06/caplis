@@ -35,7 +35,7 @@ Pulsa **F1** dentro del programa para ver la guía y todos los atajos.
 
 ### IA que trabaja por ti (todo en tu PC, sin cuentas)
 
-- **Subtítulos automáticos** de todo el montaje, sincronizados aunque hayas recortado; se corrigen en una lista y
+- **Subtítulos automáticos** de todo el montaje, sincronizados aunque hayas recortado; se corrigen en una lista (que señala las palabras dudosas) y
   salen grabados en el MP4. Estilo **«Resaltar palabra»** (la palabra que se dice se ilumina, como en Reels/TikTok),
   líneas cortas en vertical y emojis en color. También se guardan como `.srt`. Pueden salir **traducidos al inglés**
   aunque hables en español (o en cualquier idioma).
