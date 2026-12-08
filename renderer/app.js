@@ -1052,7 +1052,7 @@ async function autoLightClips(list, quiet) {
   list = list.filter((c) => { const m = state.media[c.mediaId]; return m && (m.kind === 'video' || m.kind === 'image'); });
   if (!list.length) return;
   showJob(list.length > 1 ? `Mirando la luz de ${list.length} clips…` : 'Mirando la luz y el color…', false);
-  let done = 0, changed = 0, what = new Set(), failed = false;
+  let done = 0, changed = 0, what = new Set(), failed = false, maxed = false;
   try {
     for (const c of list) {
       const m = state.media[c.mediaId];
@@ -1062,6 +1062,7 @@ async function autoLightClips(list, quiet) {
       const fx = { ...(c.fx || {}) };
       for (const k of ['brightness', 'contrast', 'saturation']) { const def = CAT.adjust[k] ? CAT.adjust[k].def : (k === 'brightness' ? 0 : 1); if (r[k] !== def) fx[k] = r[k]; } // si no hace falta tocarlo, se respeta lo que hubiera puesto el usuario
       if (r.what.length) { changed++; r.what.forEach((w) => what.add(w)); }
+      if (r.brightness >= 0.2) maxed = true; // llegó al tope de luz
       c.fx = Object.keys(fx).length ? fx : undefined;
     }
   } catch (e) { failed = true; toast('No se pudo mirar la luz: ' + cleanErr(e), { err: true }); } finally { hideJob(); }
@@ -1069,7 +1070,7 @@ async function autoLightClips(list, quiet) {
   renderFxPanel(); renderTracks(); setPlayhead(); snapshot();
   const others = state.video.filter((x) => !list.includes(x) && state.media[x.mediaId] && state.media[x.mediaId].kind !== 'audio');
   const act = others.length ? { action: { label: 'Hacerlo también en los demás clips', fn: () => autoLightClips(state.video.slice()) }, ms: 14000 } : {};
-  toast(changed ? `Luz y color arreglados (${[...what].join(', ')}${list.length > 1 ? ` en ${changed} trozo${changed > 1 ? 's' : ''}` : ''}). Lo ves en los deslizadores de Efectos; Ctrl+Z para deshacer.${list.some((c) => c.fx && c.fx.brightness >= 0.2) ? ' Estaba muy oscuro: he subido la luz lo máximo sin lavar los negros; si lo quieres más claro, sube «Brillo» a mano.' : ''}` : (list.length > 1 ? 'Todos los clips ya tenían buena luz: no he tocado nada.' : 'Este clip ya tiene buena luz y color: no he tocado nada.'), act);
+  toast(changed ? `Luz y color arreglados (${[...what].join(', ')}${list.length > 1 ? ` en ${changed} trozo${changed > 1 ? 's' : ''}` : ''}). Lo ves en los deslizadores de Efectos; Ctrl+Z para deshacer.${maxed ? ' Estaba muy oscuro: he subido la luz lo máximo sin lavar los negros; si lo quieres más claro, sube «Brillo» a mano.' : ''}` : (list.length > 1 ? 'Todos los clips ya tenían buena luz: no he tocado nada.' : 'Este clip ya tiene buena luz y color: no he tocado nada.'), act);
 }
 // Encuadre automático: en «Llenar», cada clip se recorta por donde hay más movimiento (lib/autocrop.js, local).
 const cropMatters = (m) => m && m.width && m.height && Math.abs(m.width / m.height - state.settings.width / state.settings.height) > 0.05;
@@ -2588,10 +2589,10 @@ async function runTranscribe() {
     state.captions.items = mergeOrphans(res.segments || []);
     subsEmptyNote = !state.captions.items.length; subsEmptyWhy = '';
     // ¿sin sonido, o con sonido que no es voz (música, pitidos)? se dice en la nota
-    const sm = m || (state.video.length === 1 && state.media[state.video[0].mediaId]); // con la mezcla, solo si hay un único clip
+    const one = !m && state.video.length === 1 ? state.video[0] : null, sm = m || (one && state.media[one.mediaId]); // con la mezcla, solo si hay un único clip
     if (subsEmptyNote && sm) {
-      if (!sm.hasAudio) subsEmptyWhy = 'mudo';
-      else try { const sil = await caplis.silences({ file: sm.path, from: 0, to: sm.duration, noise: -45, min: 0.3 }); subsEmptyWhy = sil.reduce((a, x) => a + (x.e - x.s), 0) > 0.9 * sm.duration ? 'mudo' : 'sonido'; } catch {}
+      if (!sm.hasAudio || (one && one.muted)) subsEmptyWhy = 'mudo';
+      else try { const a0 = one ? one.in : 0, a1 = one ? one.out : sm.duration; const sil = await caplis.silences({ file: sm.path, from: a0, to: a1, noise: -45, min: 0.3 }); subsEmptyWhy = sil.reduce((a, x) => a + (Math.min(x.e, a1) - Math.max(x.s, a0)), 0) > 0.9 * (a1 - a0) ? 'mudo' : 'sonido'; } catch {}
     }
   if (subsEmptyNote) setTimeout(() => { const n = $('#subList .err-note'); if (n) n.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 80);
     captureStyle();
@@ -2672,8 +2673,13 @@ function renderSubList() {
     const ta = $('textarea', row); ta.oninput = () => { c.text = ta.value; ta.style.height = 'auto'; ta.style.height = ta.scrollHeight + 'px'; renderCaptionOverlay(); };
     ta.onchange = () => { renderTracks(); snapshot(); }; // que el bloque de la línea de tiempo diga lo mismo
     // palabras que la IA no tiene claras (p. ej. «Ems»): se señalan para revisarlas
-    const doubt = (c.words || []).filter((w) => w.p != null && w.p < 0.45 && String(c.text).includes(w.w)).map((w) => w.w);
-    if (doubt.length) { const d = document.createElement('div'); d.className = 'sub-doubt muted small'; d.textContent = '¿Revisar? ' + [...new Set(doubt.map((w) => w.replace(/[.,;:!?¡¿…]+$/, '')))].map((w) => `«${w}»`).join(' '); d.title = 'La IA no está segura de haber oído bien estas palabras'; row.append(d); ta.addEventListener('input', () => { if (!doubt.some((w) => ta.value.includes(w))) d.remove(); }); }
+    const clean = (x) => String(x).replace(/^[¡¿"«(]+|[.,;:!?…"»)]+$/g, ''), toks = (x) => String(x).split(/\s+/).map((t) => clean(t).toLowerCase());
+    const doubt = [...new Set((c.words || []).filter((w) => w.p != null && w.p < 0.45).map((w) => clean(w.w)).filter((w) => w && toks(c.text).includes(w.toLowerCase())))];
+    if (doubt.length) {
+      const d = document.createElement('div'); d.className = 'sub-doubt muted small'; d.title = 'La IA no está segura de haber oído bien estas palabras'; row.append(d);
+      const upd = () => { const left = doubt.filter((w) => toks(ta.value).includes(w.toLowerCase())); if (!left.length) d.remove(); else d.textContent = '¿Revisar? ' + left.map((w) => `«${w}»`).join(' '); };
+      upd(); ta.addEventListener('input', upd);
+    }
     box.append(row);
   });
   requestAnimationFrame(() => $$('#subList textarea').forEach((ta) => { ta.style.height = ta.scrollHeight + 'px'; }));
