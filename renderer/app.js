@@ -2552,6 +2552,7 @@ async function aiGate(panel, comp, text, btnSel) {
   $('button', box).onclick = async () => { await installComponent(dep ? dep.id : comp); aiGate(panel, comp, text, btnSel); if (SYS[comp] && btnSel) $(btnSel).disabled = false; if (panel === 'subs') refreshSubSources(); };
 }
 function captureStyle() {
+  if (!(state.captions && state.captions.items && state.captions.items.length) && !subsEmptyNote && $('#subStyle') && !$('#subStyle').classList.contains('hidden')) { capSampleUntil = Date.now() + 3000; clearTimeout(capSampleT); capSampleT = setTimeout(() => setPlayhead(), 3100); }
   state.captions = state.captions || { items: [], style: {}, burn: true };
   state.captions.style = {
     size: Math.round((+$('#styleSize').value) * state.settings.height / 1080) || 56,
@@ -2693,10 +2694,12 @@ function capWordTimes(c) {
   const tot = ws.reduce((a, w) => a + w.length + 1, 0) || 1; let t = c.start;
   return ws.map((w) => { const r = { w, s: t }; t += (c.end - c.start) * (w.length + 1) / tot; return r; });
 }
+let capSampleUntil = 0, capSampleT = null; // muestra «Así se verán…» al tocar el estilo sin subtítulos
 function renderCaptionOverlay() {
   const ov = $('#capOverlay'), tx = $('#capText'); if (!ov) return;
   const caps = state.captions && state.captions.items;
-  const c = caps && caps.find((x) => playT >= x.start && playT <= x.end);
+  let c = caps && caps.find((x) => playT >= x.start && playT <= x.end);
+  if (!c && !(caps && caps.length) && Date.now() < capSampleUntil) c = { text: 'Así se verán tus subtítulos', start: playT - 0.9, end: playT + 1.5 };
   const st = (state.captions && state.captions.style) || {};
   if (!c || (state.captions && state.captions.burn === false && false)) { tx.textContent = ''; return; }
   const up = (t) => (st.upper ? t.toUpperCase() : t);
