@@ -58,7 +58,9 @@ Pulsa **F1** dentro del programa para ver la guía y todos los atajos.
   pequeño con su sonido; pantalla verde incluida.
 - **Textos animados** con plantillas y fila de emojis; **16 looks de color** que se prueban pasando el ratón,
   44 transiciones, impactos (flash, zoom, sacudida…) y **zoom** fijo por clip.
-- **Grabar voz** con el micrófono mientras ves el vídeo (Narrar → Grabar).
+- **Grabar voz** con el micrófono mientras ves el vídeo, o que una **voz automática** lea tu texto (Narrar); te dice
+  cuánto durará y, si se pasa, alarga el vídeo.
+- **Fotos**: duración de cada una (o todas iguales), con movimiento suave, y **cambio de foto al ritmo** de la música.
 - **27 sonidos y músicas propios** incluidos (whooshes, golpes, risas, bases), más tus carpetas, y enlaces a música
   gratis y legal (Biblioteca de audio de YouTube, Pixabay, Freesound). **Repetir música** hasta el final con un clic.
 
@@ -67,7 +69,8 @@ Pulsa **F1** dentro del programa para ver la guía y todos los atajos.
 - **Formatos** YouTube, Reels/TikTok/Shorts, cuadrado e Instagram 4:5; al soltar archivos elige el de la mayoría.
 - **Encuadre «Desenfoque»**: un vídeo que no encaja se ve entero con su propio fondo difuminado (o «Llenar» recortando).
 - **Volumen final «Redes»**: iguala el volumen al que usan YouTube, TikTok e Instagram.
-- **Carruseles de fotos** para Instagram/TikTok y textos de publicación (título, descripción, hashtags).
+- **Carruseles de fotos** para Instagram/TikTok y textos de publicación (título, descripción, hashtags), con
+  **hashtags sugeridos** a partir de lo que se dice en el vídeo.
 - **Girar** clips grabados de lado; los vídeos del móvil (HEVC, girados) y ProRes se abren sin más.
 - **Versiones**: todo se guarda solo mientras editas; «Guardar versión» deja un punto al que volver.
 
