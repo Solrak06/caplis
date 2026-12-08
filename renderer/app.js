@@ -2508,8 +2508,16 @@ function projectCard(p) {
   el.innerHTML = `<div class="pc-thumb" ${p.thumb ? `style="background-image:url('${p.thumb}')"` : ''}>${p.thumb ? '' : '◐'}<span class="pc-dur">${fmtShort(p.duration)}</span></div>
     <div class="pc-body"><div class="pc-name">${esc(p.name)}</div>
     <div class="pc-meta"><span>${when} · ${p.carousel ? `<b class="pc-car">Carrusel</b> · ${p.clips} diapositivas` : `${p.clips} ${p.clips === 1 ? 'clip' : 'clips'}${p.audioClips ? ' · ' + p.audioClips + (p.audioClips === 1 ? ' audio' : ' audios') : ''}`}${p.versions ? ` · <b class="pc-v">v${p.version || p.versions}</b>` : ''}${p.viralis ? ' · <b class="pc-vir">Noctguion</b>' : ''}</span><button class="pc-del" title="Eliminar proyecto">Eliminar</button></div></div>`;
-  el.onclick = async () => { const r = await caplis.openProjectFile(p.filePath); loadProjectObject(r.project, r.filePath); showEditor(); };
-  $('.pc-del', el).onclick = async (e) => { e.stopPropagation(); if (confirm('¿Eliminar «' + p.name + '»? Tus vídeos y audios no se borran, solo el proyecto.')) { await caplis.deleteProject(p.filePath); renderProjects(); } };
+  const open = async () => { const r = await caplis.openProjectFile(p.filePath); loadProjectObject(r.project, r.filePath); showEditor(); };
+  const del = async () => { if (confirm('¿Eliminar «' + p.name + '»? Tus vídeos y audios no se borran, solo el proyecto.')) { await caplis.deleteProject(p.filePath); renderProjects(); } };
+  const dup = async () => { // copia para probar otra versión sin tocar la original
+    const r = await caplis.openProjectFile(p.filePath); const name = (r.project.name || p.name) + ' (copia)';
+    await caplis.saveProjectAs({ ...r.project, name }, name, null, false); await renderProjects(); toast(`Copia creada: «${name}».`);
+  };
+  el.onclick = open;
+  el.oncontextmenu = (e) => { e.preventDefault(); ctxMenu(e.clientX, e.clientY, [{ label: 'Abrir', action: open }, { label: 'Duplicar', action: dup }, '-', { label: 'Eliminar…', action: del }]); };
+  $('.pc-del', el).onclick = (e) => { e.stopPropagation(); del(); };
+  el.title = 'Clic para abrir · clic derecho: duplicar o eliminar';
   return el;
 }
 // Avisos (28/11/2026): un proyecto nuevo o una versión nueva que aún no has visto → círculo en su canal de la barra.
@@ -2545,8 +2553,10 @@ async function renderProjects() {
   for (const [key, name, color] of [grupo]) {
     const items = list.filter((p) => (conocidos.has(p.canal) ? p.canal : '') === key);
     const sec = document.createElement('section'); sec.className = 'pg-group'; sec.style.setProperty('--gc', color);
-    sec.innerHTML = `<div class="pg-head"><span class="pg-dot"></span><h2>${name}</h2><span class="chip">${items.length}</span><button class="ghost small pg-new">＋ Nuevo${key ? ' en ' + name : ''}</button></div><div class="projects-grid"></div>`;
+    sec.innerHTML = `<div class="pg-head"><span class="pg-dot"></span><h2>${name}</h2><span class="chip">${items.length}</span>${items.length > 8 ? '<input class="pg-search" type="search" placeholder="Buscar proyecto…">' : ''}<button class="ghost small pg-new">＋ Nuevo${key ? ' en ' + name : ''}</button></div><div class="projects-grid"></div>`;
     $('.pg-new', sec).onclick = () => openNewDialog(key);
+    const q = $('.pg-search', sec);
+    if (q) q.oninput = () => { const v = q.value.trim().toLowerCase(); $$('.project-card', sec).forEach((c) => { c.style.display = !v || $('.pc-name', c).textContent.toLowerCase().includes(v) ? '' : 'none'; }); };
     const g = $('.projects-grid', sec);
     if (!items.length) g.innerHTML = `<div class="pg-empty muted small">${Suite.silueta(key ? 'canal-' + key : 'proyectos', 'vacio-ic')}<div>Sin proyectos${key ? ' de ' + name : ''} todavía.</div></div>`;
     for (const p of items) {

@@ -670,3 +670,5 @@ kbd { display: inline-block; min-width: 18px; text-align: center; padding: 1px 6
 .pip-layer .pip { pointer-events: auto; border-radius: 6px; box-shadow: 0 4px 18px #0008; }
 .img-item { pointer-events: auto; }
 .stage .pip-layer video.pip { inset: auto; height: auto; object-fit: contain; }
+.pg-search { margin-left: auto; width: 220px; padding: 6px 12px; border-radius: 999px; background: var(--panel2, #1a1a1f); border: 1px solid #ffffff1a; color: inherit; font: inherit; font-size: 13px; }
+.pg-search + .pg-new { margin-left: 8px; }
