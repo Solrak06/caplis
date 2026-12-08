@@ -40,7 +40,9 @@ Pulsa **F1** dentro del programa para ver la guía y todos los atajos.
 - **Subtítulos automáticos** de todo el montaje, sincronizados aunque hayas recortado; se corrigen en una lista y
   salen grabados en el MP4. Estilo **«Resaltar palabra»** (la palabra que se dice se ilumina, como en Reels/TikTok)
   y líneas cortas automáticas en vertical. También se guardan como `.srt`.
-- **Imagen encima**: logo, marca de agua o pegatina sobre el vídeo (un PNG se coloca solo en la esquina todo el vídeo).
+- **Imagen o vídeo encima**: logo, marca de agua o pegatina (un PNG se coloca solo en la esquina todo el vídeo), o tu cámara/una reacción en pequeño, con su sonido en una pista aparte.
+- **Edición por texto**: en la lista de subtítulos, ✂ quita esa frase del vídeo. Al borrar, recortar o quitar silencios, subtítulos, voces y textos se mueven con el vídeo.
+- **Dividir por escenas**, **zoom** fijo por clip, **copiar y pegar** clips (también entre proyectos).
 - **Encuadre «Desenfoque»**: un vídeo horizontal en un Reel se ve entero con su propio fondo difuminado.
 - **Cortes al ritmo** de la música, **repetir música** hasta el final y bajarla sola cuando hablas.
 - **Girar** clips grabados de lado; los vídeos del móvil (HEVC, girados) y ProRes se abren sin más.
