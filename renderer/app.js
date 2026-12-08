@@ -2216,6 +2216,7 @@ let TEMPLATES = {};
 let selText = null;
 function initTextPanel() {
   $$('#txPos button').forEach((b) => b.onclick = () => { const t = currentText(); if (!t) return; t.x = 0.5; t.y = +b.dataset.y; selectText(t.id); renderTextLayer(); snapshot(); });
+  $('#txAtEnd').onclick = (e) => { e.preventDefault(); const t = currentText(); if (!t) return; const vd = videoDur(); if (vd <= 0) return; const d = Math.min(t.end - t.start, vd); t.end = Math.round(vd * 100) / 100; t.start = Math.max(0, Math.round((t.end - d) * 100) / 100); selectText(t.id); renderTracks(); renderTextLayer(); setPlayhead(); snapshot(); toast(`El texto sale en los últimos ${fmtDur(d)} del vídeo.`); };
   $('#txAtCursor').onclick = (e) => { e.preventDefault(); const t = currentText(); if (!t) return; const d = t.end - t.start; t.start = Math.round(playT * 10) / 10; t.end = t.start + d; selectText(t.id); renderTracks(); renderTextLayer(); snapshot(); };
   TEMPLATES = (CAT && CAT._raw.TEXT_TEMPLATES) || {};
   const box = $('#txTemplates');
