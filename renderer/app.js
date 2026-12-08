@@ -726,6 +726,7 @@ function setPlayhead() {
   // si al borrar el cursor queda más allá del final, se pone al final (en vez de un visor negro)
   if (!playing && totalDur() > 0 && playT > totalDur()) playT = totalDur();
   const t = playT, total = totalDur();
+  const tc = document.getElementById('txCurT'); if (tc) tc.textContent = fmtShort(t); // «se añade en el cursor (0:02)»
   $('#playhead').style.left = t * PPS + 'px';
   $('#tc').textContent = fmt(t); $('#tcTotal').textContent = fmt(total);
   $('#scrubCur').textContent = fmtShort(t); $('#scrubTot').textContent = fmtShort(total);
