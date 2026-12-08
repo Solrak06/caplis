@@ -122,7 +122,7 @@ function renderMedia() {
     const el = document.createElement('div'); el.className = 'media-item'; el.draggable = true; el.dataset.id = m.path;
     const ic = m.kind === 'audio' ? icon(m.isVoice ? 'mic' : 'sound') : icon('media');
     el.innerHTML = `<div class="thumb ${mediaClass(m)}" ${m.thumb ? `style="background-image:url('${m.thumb}')"` : ''}>${m.thumb ? '' : ic}</div>
-      <div class="dur">${fmtShort(m.duration)}</div><button class="add" title="Añadir a la línea de tiempo">+</button>${m.kind === 'image' || m.kind === 'video' ? `<button class="ontop" title="${m.kind === 'video' ? 'Poner encima, en pequeño (tu cámara, una reacción)' : 'Poner encima del vídeo (logo, pegatina)'}">⧉</button>` : ''}
+      <div class="dur">${m.kind === 'image' ? 'foto' : fmtShort(m.duration)}</div><button class="add" title="Añadir a la línea de tiempo">+</button>${m.kind === 'image' || m.kind === 'video' ? `<button class="ontop" title="${m.kind === 'video' ? 'Poner encima, en pequeño (tu cámara, una reacción)' : 'Poner encima del vídeo (logo, pegatina)'}">⧉</button>` : ''}
       <div class="meta" title="${esc(m.name)}">${esc(m.name)}</div>`;
     el.addEventListener('dragstart', (e) => { e.dataTransfer.setData('text/media', m.path); });
     $('.add', el).onclick = () => appendMedia(m.path);
