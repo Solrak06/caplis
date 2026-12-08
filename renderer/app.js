@@ -76,7 +76,7 @@ function fmtShort(t) {
 
 // ---------- Historial ----------
 function snapshot(noSave) {
-  syncPipAudio();
+  syncPipAudio(); relint();
   // los textos pegados a un plano (t.clip) lo siguen al reordenar/recortar; si se borra el plano, se van con él
   if (SH && SH.followClips(state, lastSpans)) { renderTextLayer(); if (typeof renderTextList === 'function') renderTextList(); }
   lastSpans = SH ? SH.clipSpans(state.video) : {};
@@ -3509,6 +3509,12 @@ function setPub(patch) {
   for (const [k, v] of Object.entries(patch)) { if (v === null || v === '' || (Array.isArray(v) && !v.length)) delete pub[k]; else pub[k] = v; }
   state.publicacion = Object.keys(pub).length ? pub : null;
   snapshot(); renderPublishPanel();
+}
+// Si la lista de consejos está a la vista, se rehace sola tras cada cambio (un consejo arreglado desaparece sin volver a pulsar).
+let relintT;
+function relint() {
+  const out = document.getElementById('pubLintOut'); if (!out || !out.innerHTML.trim() || !out.offsetParent) return;
+  clearTimeout(relintT); relintT = setTimeout(async () => { try { renderLint(await caplis.publishLint(exportProjectState())); } catch {} }, 600);
 }
 function renderLint(r) {
   const out = $('#pubLintOut');
