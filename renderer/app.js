@@ -86,7 +86,7 @@ function restore(snap) {
   refreshSidePanels();
   renderAll(); renderSubList(); renderTextList(); renderTextLayer(); renderFxPanel(); setSaved('Sin guardar…'); autosave();
 }
-function undo() { if (hIdx > 0) { restore(history[--hIdx]); toast('↶ Deshecho (Ctrl+Y para rehacer)', { ms: 1600 }); } else toast('No hay nada más que deshacer.', { ms: 1600 }); }
+function undo() { if (hIdx > 0) { restore(history[--hIdx]); toast('↶ Deshecho: has vuelto al paso anterior.', { ms: 4000, action: { label: 'Rehacer (Ctrl+Y)', fn: redo } }); } else toast('No hay nada más que deshacer.', { ms: 1600 }); }
 function redo() { if (hIdx < history.length - 1) { restore(history[++hIdx]); toast('↷ Rehecho', { ms: 1600 }); } else toast('No hay nada que rehacer.', { ms: 1600 }); }
 
 // ---------- Avisos ----------
@@ -96,7 +96,7 @@ function toast(msg, { err = false, link = null, action = null, claude = false, m
   el.append(document.createTextNode(msg));
   if (link) { const a = document.createElement('a'); a.textContent = 'Abrir carpeta'; a.onclick = () => caplis.showInFolder(link); el.append(a); }
   if (action) { const a = document.createElement('a'); a.textContent = action.label; a.onclick = () => { el.classList.add('hidden'); action.fn(); }; el.append(a); }
-  clearTimeout(toastT); toastT = setTimeout(() => el.classList.add('hidden'), ms || (err ? 9000 : 5000));
+  clearTimeout(toastT); toastT = setTimeout(() => el.classList.add('hidden'), ms || (err || action ? 9000 : 5000)); // con botón, más tiempo para pulsarlo
   el.classList.remove('hidden');
 }
 function setSaved(txt) { const el = $('#tbSaved'); if (el) el.textContent = inEditor ? txt : ''; }
