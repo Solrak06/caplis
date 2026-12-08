@@ -2175,9 +2175,9 @@ function renderTextLayer() {
       case 'zoom': op = fadeIO(1, 200); { const k = clamp(ms / 320, 0, 1); sc = 1.9 - 0.9 * (1 - Math.pow(1 - k, 3)); } break;
       case 'blur': op = fadeIO(150, 250); blur = 18 * (1 - clamp(ms / 420, 0, 1)); break;
       case 'flicker': op = ms < 40 ? ms / 40 : ms < 80 ? 1 : ms < 120 ? 0.25 : ms < 160 ? 1 : ms < 320 ? 1 : ms < 360 ? 0.45 : 1; op = Math.min(op, fadeIO(1, 200)); break;
-      case 'wide': op = fadeIO(250, 250); ls = (t.size * 0.18) * clamp(local / dur, 0, 1); break;
+      case 'wide': op = fadeIO(250, 250); ls = (t.size * H / 1080 * 0.18) * clamp(local / dur, 0, 1); break; // en píxeles del vídeo, como \fsp del MP4
       case 'typewriter': { const chars = [...String(t.text)]; const step = Math.min(0.07, (dur * 0.6) / Math.max(1, chars.length)); const n = clamp(Math.floor(local / step) + 1, 0, chars.length); text = null; el.innerHTML = esc(chars.slice(0, n).join('')) + `<span style="opacity:0">${esc(chars.slice(n).join(''))}</span>`; break; }
-      case 'shake': { const i = Math.floor(local / 0.07); const amp = Math.max(2, t.size * 0.045); dx = Math.round(Math.sin(i * 2.3) * amp); dy = Math.round(Math.cos(i * 1.7) * amp); break; }
+      case 'shake': { const i = Math.floor(local / 0.07); const amp = Math.max(2, t.size * H / 1080 * 0.045); dx = Math.round(Math.sin(i * 2.3) * amp); dy = Math.round(Math.cos(i * 1.7) * amp); break; }
     }
     if (text != null) el.textContent = text;
     const k = stageH / H;
