@@ -234,6 +234,7 @@ function makeClipEl(clip, kind, lane) {
   if (clip.speed && clip.speed !== 1) badges.push(clip.speed + '×');
   if (clip.enhanced) badges.push('✦ mejorado');
   if (role === 'music' && clip.ducking) badges.push('baja con la voz');
+  if (missingMedia.includes(clip.mediaId)) badges.push('⚠ falta el archivo');
   if (clip.fx && CAT) { if (clip.fx.look && clip.fx.look !== 'none') badges.push(CAT.looks[clip.fx.look] || clip.fx.look); const mt = clip.fx.motion && (clip.fx.motion.type || clip.fx.motion); if (mt && mt !== 'none') badges.push('↗ ' + (CAT.motions[mt] ? CAT.motions[mt].name : mt)); }
   if (clip.afx && CAT) { const pr = clip.afx.preset || clip.afx; if (pr && pr !== 'none' && typeof pr === 'string') badges.push('♪ ' + (CAT.audioFx[pr] || pr)); }
   inner += `<div class="label">${esc(m.name || 'clip')}</div>`;
@@ -1396,6 +1397,7 @@ caplis.onProgress((d) => {
 
 function openExportDialog() {
   if (!state.video.length) { toast('Añade al menos un clip de vídeo.', { err: true }); return; }
+  if (missingMedia.length) { toast('Antes de descargar, busca los archivos que faltan (aviso de arriba).', { err: true, action: { label: 'Buscarlos', fn: () => relinkMissing() } }); checkMissingMedia(); return; }
   const parts = [fmtShort(totalDur()), aspectName() + ' · ' + state.settings.width + '×' + state.settings.height];
   if ((state.texts || []).length) parts.push(state.texts.length + ' textos');
   if (state.captions && state.captions.burn && (state.captions.items || []).length) parts.push('con subtítulos');
@@ -1477,6 +1479,43 @@ async function saveProject(silent, rename = false) {
 let autosaveT;
 function autosave() { clearTimeout(autosaveT); autosaveT = setTimeout(() => { if (inEditor && !previewingVersion && state.video.length + state.audioLanes.flat().length > 0) saveProject(true); }, 1200); }
 
+// ---------- Archivos que faltan (movidos o borrados) ----------
+let missingMedia = [];
+async function checkMissingMedia() {
+  const used = new Set([...state.video, ...state.audioLanes.flat()].map((c) => c.mediaId));
+  missingMedia = await caplis.missingMedia([...used]);
+  renderTracks();
+  $('#missingBox')?.remove();
+  if (!missingMedia.length || !inEditor) return;
+  const box = document.createElement('div'); box.id = 'missingBox'; box.className = 'missing-box';
+  box.innerHTML = `<b>${missingMedia.length === 1 ? 'Falta 1 archivo' : `Faltan ${missingMedia.length} archivos`}</b> de este proyecto (¿los has movido o renombrado?).
+    <span class="muted small">${missingMedia.map((p) => esc(p.split(/[\\/]/).pop())).slice(0, 3).join(', ')}${missingMedia.length > 3 ? '…' : ''}</span>
+    <button class="primary small" id="missingFind">Buscarlos…</button><button class="ghost small" id="missingClose" title="Ocultar">✕</button>`;
+  $('#stage').parentElement.append(box);
+  $('#missingClose').onclick = () => box.remove();
+  $('#missingFind').onclick = () => relinkMissing();
+}
+async function relinkMissing(pickedArg) {
+  const first = missingMedia[0]; if (!first) return;
+  if (!pickedArg) toast('Elige dónde está ahora «' + first.split(/[\\/]/).pop() + '». Los demás se buscan solos en esa carpeta.', { ms: 6000 });
+  const picked = pickedArg || (await caplis.openMedia()) || []; if (!picked.length) return;
+  const dir = picked[0].replace(/[\\/][^\\/]*$/, '');
+  const pairs = [[first, picked[0]]];
+  for (const p of missingMedia.slice(1)) pairs.push([p, dir + '\\' + p.split(/[\\/]/).pop()]);
+  const notThere = new Set(await caplis.missingMedia(pairs.slice(1).map((x) => x[1])));
+  let n = 0;
+  for (const [oldP, newP] of pairs) {
+    if (notThere.has(newP)) continue;
+    let info; try { info = await importMedia(newP); } catch { continue; }
+    const old = state.media[oldP] || {};
+    delete state.media[oldP]; state.media[info.path] = Object.assign(info, { isVoice: old.isVoice, isMusic: old.isMusic });
+    for (const c of [...state.video, ...state.audioLanes.flat()]) if (c.mediaId === oldP) c.mediaId = info.path;
+    n++;
+  }
+  preview.dataset.src = ''; renderAll(); snapshot(); await checkMissingMedia();
+  toast(n ? `${n} ${n === 1 ? 'archivo encontrado' : 'archivos encontrados'}.${missingMedia.length ? ' Aún faltan ' + missingMedia.length + '.' : ''}` : 'No era ese archivo.', { err: !n });
+}
+
 // Rehidrata los medios cargados desde disco (URL file://, miniatura y forma de onda).
 async function hydrateMedia() {
   const entries = Object.values(state.media || {});
@@ -1485,6 +1524,7 @@ async function hydrateMedia() {
     try { const fresh = await importMedia(m.path); Object.assign(m, fresh, { isVoice: m.isVoice || fresh.isVoice, isMusic: m.isMusic || fresh.isMusic }); } catch {}
   }));
   activeClipId = null; preview.dataset.src = ''; setPlayhead(); renderMedia(); renderTracks();
+  checkMissingMedia();
 }
 function loadProjectObject(project, filePath, { keepView = false } = {}) {
   const keepT = playT, keepPPS = PPS, keepScroll = $('#tlScroll').scrollLeft;
@@ -2751,7 +2791,7 @@ function wire() {
   initBridge();
   showHome();
   // Gancho para pruebas automáticas (scripts/ y el conector): no lo usa la interfaz.
-  window.__noct = { state, quickFromFiles, quickCreate, importFiles, appendMedia, seek, splitAtPlayhead, showHome, showEditor, openTab, renderAll, select, removeSilences, detachAudio, freezeFrame, duplicateSelected, clipDur, totalDur, exportProject: () => exportProject(), get playT() { return playT; } };
+  window.__noct = { state, relinkMissing, quickFromFiles, quickCreate, importFiles, appendMedia, seek, splitAtPlayhead, showHome, showEditor, openTab, renderAll, select, removeSilences, detachAudio, freezeFrame, duplicateSelected, clipDur, totalDur, exportProject: () => exportProject(), get playT() { return playT; } };
   await initEnhancePanel().catch(() => {});
   await initTtsPanel().catch((e) => toast('Narración: ' + e.message, { err: true }));
 })();

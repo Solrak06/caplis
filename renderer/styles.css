@@ -644,3 +644,6 @@ kbd { display: inline-block; min-width: 18px; text-align: center; padding: 1px 6
 .tour-n { font-size: 11px; color: var(--accent); font-weight: 600; letter-spacing: .04em; }
 .tour-btns { display: flex; justify-content: flex-end; gap: 8px; }
 @keyframes tourIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+.missing-box { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); z-index: 20; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; max-width: 80%;
+  background: #2a1416; border: 1px solid #7a2a31; color: #ffd9dc; border-radius: 12px; padding: 10px 14px; font-size: 13px; box-shadow: 0 10px 30px rgba(0,0,0,.45); }

@@ -115,6 +115,9 @@ ipcMain.handle('media:import', async (_e, file) => {
   return info;
 });
 
+// Qué archivos de un proyecto ya no están donde estaban (movidos o borrados)
+ipcMain.handle('media:missing', (_e, paths) => (paths || []).filter((p) => { try { return !fs.existsSync(p); } catch { return true; } }));
+
 // Ritmo de una música (BPM y golpes) para montar al ritmo
 ipcMain.handle('media:beats', (_e, { file, from, dur }) => require('./lib/beats').beats(file, from || 0, dur || 0));
 
