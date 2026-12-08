@@ -146,6 +146,12 @@ spawnSync(process.env.CAPLIS_FFMPEG || 'ffmpeg', ['-v', 'error', '-y', '-f', 'la
 const sc = await require(path.join(root, 'lib', 'scenes.js')).scenes(tmpSc);
 ok(sc.length === 2 && Math.abs(sc[0] - 2) < 0.05 && Math.abs(sc[1] - 4) < 0.05, `cambios de plano detectados (${sc.join(', ')})`);
 try { fsx.unlinkSync(tmpSc); } catch {}
+// 11) resumen automático: momentos fuertes en 5–7 s y 14–16 s sobre ruido suave
+const tmpHi = path.join(os.tmpdir(), 'noct-highlights-test.wav');
+spawnSync(process.env.CAPLIS_FFMPEG || 'ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', "aevalsrc='0.02*(random(0)-0.5)+(between(t\\,5\\,7)+between(t\\,14\\,16))*0.7*sin(2*PI*440*t)':s=48000:d=20", tmpHi]);
+const hi = await require(path.join(root, 'lib', 'highlights.js')).highlights(tmpHi, 0, 0, { target: 4, seg: 2 });
+ok(hi.length === 2 && [[5, 7], [14, 16]].every(([x, y], i) => hi[i][0] <= x + 0.05 && hi[i][0] >= x - 0.8 && hi[i][1] >= y && hi[i][1] <= y + 0.9), `resumen automático elige los momentos fuertes (${JSON.stringify(hi)})`);
+try { fsx.unlinkSync(tmpHi); } catch {}
 
 console.log('\n' + (fail ? `FALLOS: ${fail}` : 'TODO OK'));
 process.exit(fail ? 1 : 0);
