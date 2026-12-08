@@ -685,3 +685,6 @@ kbd { display: inline-block; min-width: 18px; text-align: center; padding: 1px 6
 
 .lib-item .li-add { width: auto; padding: 0 9px 0 6px; border-radius: 13px; gap: 3px; font-weight: 600; } /* «+ Añadir» con texto: no se confunde con ▶ */
 #insImgDur { color: var(--text); background: var(--bg-2, #1c1416); border: 1px solid var(--line, #3a2a2e); border-radius: 8px; padding: 6px 8px; font: inherit; } /* duración de una foto */
+
+.ai-gate .ai-steps { margin: 6px 0 6px 18px; padding: 0; font-size: 12.5px; line-height: 1.6; } /* pasos de instalación */
+.sc-more { color: var(--accent); font-weight: 600; }

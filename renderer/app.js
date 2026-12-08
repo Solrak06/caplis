@@ -2469,7 +2469,7 @@ function refreshSubSources() {
   for (const v of voices) { if (seen.has(v.id)) continue; seen.add(v.id); const o = document.createElement('option'); o.value = v.id; o.textContent = v.name; sel.append(o); }
   $('#btnTranscribe').disabled = !voices.length; $('#btnTranscript').disabled = !voices.length;
   $('#subNote').textContent = voices.length ? 'La IA trabaja en tu PC; tarda más o menos lo que dura el audio.' : 'Añade un vídeo o una pista con voz para transcribir.';
-  aiGate('subs', 'whisper', 'Los subtítulos automáticos usan una IA gratis que funciona en tu PC sin internet. Hay que instalarla una vez.', '#btnTranscribe');
+  aiGate('subs', 'whisper', 'Los subtítulos automáticos usan una IA gratis que funciona en tu PC (la primera vez que generes descarga su modelo, ≈ 500 MB). Se instala una vez:', '#btnTranscribe');
 }
 // Aviso «falta un componente» dentro de un panel de IA, con botón para instalarlo
 async function aiGate(panel, comp, text, btnSel) {
@@ -2480,7 +2480,9 @@ async function aiGate(panel, comp, text, btnSel) {
   if (btnSel) $(btnSel).disabled = true;
   if (!box) { box = document.createElement('div'); box.className = 'ai-gate'; (panel === 'tts' ? $('#ttsTitle') : $('.panel-head', host)).after(box); }
   const need = COMPONENTS.find((c) => c.id === comp), dep = need && need.dep && !SYS[need.dep] ? COMPONENTS.find((c) => c.id === need.dep) : null;
-  box.innerHTML = `<b>${esc(need ? need.name : comp)}</b><p>${esc(text)}</p><button class="primary small">${dep ? 'Instalar ' + esc(dep.name) + ' (paso 1 de 2)' : 'Instalar ahora'}</button>`;
+  const steps = dep ? `<ol class="ai-steps"><li><b>Python</b> ${esc(dep.size || '')}</li><li><b>${esc(need.name)}</b> ${esc(need.size || '')}</li></ol>` : (need && need.size ? `<p class="muted small">${esc(need.size)}</p>` : '');
+  box.innerHTML = `<b>${esc(need ? need.name : comp)}</b><p>${esc(text)}</p>${steps}<p class="muted small">Gratis. Necesita internet solo mientras se instala; no hay que reiniciar.</p><button class="primary small">${dep ? 'Instalar ' + esc(dep.name) + ' (paso 1 de 2)' : 'Instalar ahora'}</button>`;
+  if (panel === 'subs') $('#subNote').textContent = '«Generar subtítulos» se activa cuando termines de instalar la IA (arriba).';
   $('button', box).onclick = async () => { await installComponent(dep ? dep.id : comp); aiGate(panel, comp, text, btnSel); if (SYS[comp] && btnSel) $(btnSel).disabled = false; if (panel === 'subs') refreshSubSources(); };
 }
 function captureStyle() {
@@ -3018,9 +3020,9 @@ function jobProgress(label, p) { $('#job').classList.remove('hidden'); $('#jobLa
 // ---------- Tu equipo: componentes y su instalación ----------
 const COMPONENTS = [
   { id: 'ffmpeg', name: 'Motor de vídeo (ffmpeg)', need: 'Imprescindible: importar, previsualizar formas de onda y descargar el MP4.', must: true },
-  { id: 'python', name: 'Python', need: 'Necesario para los subtítulos automáticos y las voces neuronales.' },
-  { id: 'whisper', name: 'Subtítulos automáticos (IA local)', need: 'Escribe los subtítulos escuchando el audio. Sin internet. Descarga el modelo la primera vez (~500 MB).', dep: 'python' },
-  { id: 'edgeTts', name: 'Voces neuronales', need: 'Voces naturales gratis para narrar (necesita internet al generar). Sin ellas se usan las voces de Windows.', dep: 'python' },
+  { id: 'python', name: 'Python', need: 'Necesario para los subtítulos automáticos y las voces neuronales.', size: '≈ 30 MB · 1–2 min' },
+  { id: 'whisper', name: 'Subtítulos automáticos (IA local)', need: 'Escribe los subtítulos escuchando el audio. Tras instalarla funciona sin internet (la primera vez que generes descarga su modelo, ≈ 500 MB).', dep: 'python', size: '≈ 200 MB · 2–5 min' },
+  { id: 'edgeTts', name: 'Voces neuronales', need: 'Voces naturales gratis para narrar (necesita internet al generar). Sin ellas se usan las voces de Windows.', dep: 'python', size: '≈ 5 MB · 1 min' },
 ];
 let SYS = null;
 async function renderSysCheck(force) {
@@ -3037,14 +3039,14 @@ async function renderSysCheck(force) {
     const action = ok ? '<span class="sc-ok">✓ Listo</span>'
       : !SYS.winget && (c.id === 'ffmpeg' || c.id === 'python') ? `<button class="ghost small" data-web="${c.id}">Cómo instalar</button>`
       : `<button class="${c.must ? 'primary' : 'ghost'} small" data-install="${c.id}" ${blocked ? 'disabled title="Instala antes Python"' : ''}>Instalar</button>`;
-    return `<div class="sc-row ${ok ? 'ok' : 'no'}"><span class="sc-dot"></span><div class="sc-txt"><b>${c.name}</b><span class="muted small">${c.need}</span></div>${action}</div>`;
+    return `<div class="sc-row ${ok ? 'ok' : 'no'}"><span class="sc-dot"></span><div class="sc-txt"><b>${c.name}</b><span class="muted small">${c.need}${!ok && c.size ? ' <i>(' + c.size + ')</i>' : ''}${!ok && blocked ? ' · <b>Después de instalar Python.</b>' : ''}</span></div>${action}</div>`;
   };
   const summary = mustMissing ? '<b>Falta el motor de vídeo.</b> Instálalo para poder trabajar (1 minuto).'
     : missing.length ? `Todo lo básico funciona. ${missing.length === 1 ? 'Hay 1 extra opcional' : 'Hay ' + missing.length + ' extras opcionales'} de IA sin instalar.`
     : 'Todo instalado: vídeo, subtítulos automáticos y voces.';
-  box.innerHTML = `<details ${mustMissing ? 'open' : ''}><summary><span class="sc-title">Tu equipo</span><span class="sc-sum">${summary}</span><span class="sc-more muted small">ver</span></summary>
+  box.innerHTML = `<details ${mustMissing ? 'open' : ''}><summary><span class="sc-title">Tu equipo</span><span class="sc-sum">${summary}</span><span class="sc-more small">${missing.length ? 'ver y preparar ▸' : 'ver'}</span></summary>
     <div class="sc-list">${COMPONENTS.map(row).join('')}</div>
-    <p class="muted small sc-foot">Las instalaciones usan winget y pip (gratis). Todo funciona sin conexión salvo las voces neuronales.</p></details>`;
+    <p class="muted small sc-foot">Todo es gratis. Hace falta internet solo para instalar (y para las voces neuronales); no hay que reiniciar el PC. Windows puede pedirte permiso la primera vez. Se instala con las herramientas de Windows (winget) y de Python (pip).</p></details>`;
   $$('[data-install]', box).forEach((b) => b.onclick = () => installComponent(b.dataset.install));
   $$('[data-web]', box).forEach((b) => b.onclick = () => caplis.openExternal(b.dataset.web === 'ffmpeg' ? 'https://www.gyan.dev/ffmpeg/builds/' : 'https://www.python.org/downloads/'));
 }
