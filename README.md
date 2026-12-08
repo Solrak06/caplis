@@ -51,7 +51,7 @@ Pulsa **F1** dentro del programa para ver la guía y todos los atajos.
 ### Editar
 
 - **Clic derecho en un clip**: dividir, duplicar (Ctrl+D), copiar y pegar (también entre proyectos), velocidad
-  0,5×–3×, **cámara lenta aquí**, congelar imagen, separar el audio, guardar la imagen para la miniatura.
+  0,5×–3×, **transición** con el clip anterior, **cámara lenta aquí**, congelar imagen, separar el audio, guardar la imagen para la miniatura.
 - **Edición por texto**: en la lista de subtítulos, ✂ quita esa frase del vídeo. Al borrar, recortar o cambiar la
   velocidad, subtítulos, voces y textos se mueven con el vídeo.
 - **Imagen o vídeo encima**: tu logo (un PNG va solo a una esquina libre), una pegatina, o tu cámara/una reacción en
