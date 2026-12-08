@@ -2785,11 +2785,11 @@ function renderFxPanel() {
     box.innerHTML = `
       <div class="target ok"><span class="muted small">Cambias el clip:</span> ${esc(m.name || 'clip')} · ${fmtShort(clipDur(c))} <span class="muted small">(abajo: «Aplicar a todos»)</span></div>
       ${state.video.length > 1 ? '<div class="section-title">Transiciones</div><button id="fxTransAll" class="ghost wide" title="Pone un fundido suave en cada unión entre clips. Para otra transición: pulsa el ⇄ de la unión en la línea de tiempo">⇄ Fundido entre todos los clips</button><p class="muted small">Para otra (empuje, a negro…) o en una sola unión: pulsa el ⇄ entre dos clips en la línea de tiempo.</p>' : ''}
-      <div class="section-title">Look</div>
-      <div class="look-grid">${Object.entries(CAT.looks).map(([k, v]) => `<button data-look="${k}" class="${(fx.look || 'none') === k ? 'on' : ''}"><span class="lk-sw lk-${k}" style="filter:${FX.cssFilter({ look: k }, 80) || 'none'};${m.thumb ? `background:url('${m.thumb}') center/cover` : ''}"></span>${esc(v)}</button>`).join('')}</div>
-      <div class="section-title">Ajustes</div>
+      <div class="section-title">Luz y color</div>
       <button id="fxAutoLight" class="ghost wide" title="Mide la luz y el color de este clip y lo corrige si está oscuro, quemado o apagado">✨ Arreglar luz y color (automático)</button>
       ${Object.entries(CAT.adjust).map(([k, d]) => `<div class="row"><span>${esc(d.name)}</span><input type="range" data-adj="${k}" min="${d.min}" max="${d.max}" step="${d.step}" value="${fx[k] ?? d.def}"><span class="val" data-adjv="${k}">${fmtAdj(k, fx[k] ?? d.def)}</span></div>`).join('')}
+      <div class="section-title">Look</div>
+      <div class="look-grid">${Object.entries(CAT.looks).map(([k, v]) => `<button data-look="${k}" class="${(fx.look || 'none') === k ? 'on' : ''}"><span class="lk-sw lk-${k}" style="filter:${FX.cssFilter({ look: k }, 80) || 'none'};${m.thumb ? `background:url('${m.thumb}') center/cover` : ''}"></span>${esc(v)}</button>`).join('')}</div>
       <div class="section-title">Movimiento</div>
       <select id="fxMotion" style="width:100%">${Object.entries(CAT.motions).map(([k, v]) => `<option value="${k}" ${k === mt ? 'selected' : ''}>${esc(v.name)}</option>`).join('')}</select>
       ${state.video.length > 1 ? '<button id="fxMotionAll" class="ghost small wide" style="margin-top:6px" title="Pone este mismo movimiento en todos los clips (útil con fotos)">Este movimiento en todos los clips</button>' : ''}
