@@ -1896,7 +1896,8 @@ async function runTranscribe() {
   const m = state.media[$('#subSource').value]; if (!m && !mix) return;
   try {
     showJob('Transcribiendo con IA local…', false);
-    const res = await caplis.transcribe(mix ? { project: exportProject(), model: $('#subModel').value, lang: $('#subLang').value } : { file: m.path, model: $('#subModel').value, lang: $('#subLang').value });
+    const maxchars = state.settings.height > state.settings.width ? 24 : state.settings.height === state.settings.width ? 30 : 42; // en vertical, líneas cortas
+    const res = await caplis.transcribe(mix ? { project: exportProject(), model: $('#subModel').value, lang: $('#subLang').value, maxchars } : { file: m.path, model: $('#subModel').value, lang: $('#subLang').value, maxchars });
     hideJob();
     state.captions = state.captions || {};
     state.captions.items = mergeOrphans(res.segments || []);

@@ -197,14 +197,14 @@ ipcMain.handle('enhance:run', async (_e, { file, mode, level, loudness }) => {
 
 // Subtítulos automáticos (faster-whisper local)
 ipcMain.handle('subs:available', () => subtitles.available());
-ipcMain.handle('subs:transcribe', async (_e, { file, model, lang, project }) => {
+ipcMain.handle('subs:transcribe', async (_e, { file, model, lang, project, maxchars }) => {
   if (project) { // todo el montaje: primero su sonido, con los tiempos de la línea de tiempo
     const wav = path.join(CACHE(), `montaje-${Date.now()}.wav`);
     await renderLib.renderAudioMix(project, wav, (p) => send('job:progress', { kind: 'subs', p: p * 0.15, label: 'Preparando el audio del montaje' }));
-    try { return await subtitles.transcribe(wav, { model, lang, onProgress: (p) => send('job:progress', { kind: 'subs', p: 0.15 + p * 0.85, label: 'Transcribiendo' }) }); }
+    try { return await subtitles.transcribe(wav, { model, lang, maxchars, onProgress: (p) => send('job:progress', { kind: 'subs', p: 0.15 + p * 0.85, label: 'Transcribiendo' }) }); }
     finally { try { fs.unlinkSync(wav); } catch {} }
   }
-  return subtitles.transcribe(file, { model, lang, onProgress: (p) => send('job:progress', { kind: 'subs', p, label: 'Transcribiendo' }) });
+  return subtitles.transcribe(file, { model, lang, maxchars, onProgress: (p) => send('job:progress', { kind: 'subs', p, label: 'Transcribiendo' }) });
 });
 
 ipcMain.handle('text:save', async (_e, { text, name, srt }) => {
