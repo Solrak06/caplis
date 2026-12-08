@@ -66,8 +66,8 @@ function fmt(t) {
   return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}.${String(cs).padStart(2, '0')}`;
 }
 // Instante con décimas («0:01,5») y duración corta en segundos («1,5 s»): para avisos donde 0:01 confunde
-function fmtT(t) { if (t >= 3600) return fmtShort(t); const tt = Math.round(Math.max(0, t) * 10), S = Math.floor(tt / 10); return Math.floor(S / 60) + ':' + String(S % 60).padStart(2, '0') + ',' + (tt % 10); }
-function fmtDur(d) { return d < 60 ? String(Math.round(d * 10) / 10).replace('.', ',') + ' s' : fmtShort(d); }
+function fmtT(t) { t = isFinite(t) ? t : 0; if (t >= 3600) return fmtShort(t); const tt = Math.round(Math.max(0, t) * 10), S = Math.floor(tt / 10); return Math.floor(S / 60) + ':' + String(S % 60).padStart(2, '0') + ',' + (tt % 10); }
+function fmtDur(d) { d = isFinite(d) ? d : 0; return d < 60 ? String(Math.round(d * 10) / 10).replace('.', ',') + ' s' : fmtShort(d); }
 function fmtShort(t) {
   t = Math.max(0, t); const h = Math.floor(t / 3600), m = Math.floor(t % 3600 / 60), s = Math.floor(t % 60);
   return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s).padStart(2, '0');
@@ -497,7 +497,7 @@ function followReorder(before) {
 }
 function startReorder(e, clip) {
   const startX = e.clientX; let moved = false; const spans0 = SH ? SH.clipSpans(state.video) : {};
-  const joins0 = state.video.map((c) => c.transition || null); // la transición es de la unión, no del clip: «fundido entre todos» sigue igual tras reordenar
+  const joins0 = state.video.map((c) => c.transition || null), order0 = state.video.map((c) => c.id).join(); // la transición es de la unión, no del clip: «fundido entre todos» sigue igual tras reordenar
   const move = (ev) => {
     if (Math.abs(ev.clientX - startX) < 6 && !moved) return; moved = true;
     const idx = state.video.findIndex((c) => c.id === clip.id);
@@ -506,7 +506,7 @@ function startReorder(e, clip) {
     let target = centers.findIndex((c) => mouseT < c); if (target === -1) target = state.video.length - 1;
     if (target !== idx && target >= 0) { const [x] = state.video.splice(idx, 1); state.video.splice(target, 0, x); renderTracks(); }
   };
-  const up = () => { document.removeEventListener('mousemove', move); document.removeEventListener('mouseup', up); if (moved) { state.video.forEach((c, i) => { c.transition = i ? joins0[i] && { ...joins0[i] } : null; }); const mt = followReorder(spans0); renderAll(); snapshot(); if (mt) toast(`${mt === 1 ? 'Un texto se ha movido' : mt + ' textos se han movido'} con su clip. Ctrl+Z para deshacer.`); } };
+  const up = () => { document.removeEventListener('mousemove', move); document.removeEventListener('mouseup', up); if (moved && state.video.map((c) => c.id).join() !== order0) { state.video.forEach((c, i) => { c.transition = i ? joins0[i] && { ...joins0[i] } : null; }); const mt = followReorder(spans0); renderAll(); snapshot(); if (mt) toast(`${mt === 1 ? 'Un texto se ha movido' : mt + ' textos se han movido'} con su clip. Ctrl+Z para deshacer.`); } };
   document.addEventListener('mousemove', move); document.addEventListener('mouseup', up);
 }
 
