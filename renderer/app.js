@@ -409,7 +409,7 @@ function attachClipEvents(el, clip, kind, lane) {
     };
     const up = () => {
       document.removeEventListener('mousemove', move); document.removeEventListener('mouseup', up);
-      if (kind === 'video') rippleAfterTrim(clip, inO, outO);
+      if (kind === 'video') { rippleAfterTrim(clip, inO, outO); renderAll(); } // los clips son objetos nuevos: redibujar
       renderRuler(); snapshot();
     };
     document.addEventListener('mousemove', move); document.addEventListener('mouseup', up);
