@@ -1155,7 +1155,9 @@ function setTransition(c, type) {
   if (type) seek(Math.max(0, videoStart(c.id) - 0.4));
 }
 function transitionsAll(type = 'fade') {
-  const list = state.video.slice(1); if (!list.length) { toast('Hace falta más de un clip para poner transiciones.'); return; }
+  if (state.video.length < 2) { toast('Hace falta más de un clip para poner transiciones.'); return; }
+  const list = state.video.slice(1).filter((c) => !c.transition || !c.transition.type || c.transition.type === 'none'); // respeta las que ya elegiste
+  if (!list.length) { toast('Todas las uniones ya tienen transición. Cámbiala en cada clip con clic derecho → Transición.'); return; }
   list.forEach((c) => { c.transition = { dur: 0.6, type }; });
   renderAll(); setPlayhead(); snapshot();
   toast(`Fundido puesto en ${list.length > 1 ? 'las ' + list.length + ' uniones' : 'la unión'} entre clips (⇄ en la línea de tiempo). Cámbialo en cada clip con clic derecho → Transición. Ctrl+Z para quitarlo.`);
@@ -1362,7 +1364,7 @@ function clipContextMenu(e, clip, kind, lane) {
   if (clipBoard) items.push({ label: 'Pegar en el cursor', kbd: 'Ctrl+V', action: pasteClip });
   if (kind === 'video') {
     items.push('-'); // grupos: tiempo · sonido · imagen y automático
-    if (state.video.indexOf(clip) > 0) items.push({ label: 'Transición', title: 'Cómo entra este clip después del anterior', row: [['', 'Corte'], ['fade', 'Fundido'], ['smoothleft', 'Empuje'], ['fadeblack', 'A negro']].map(([v, l]) => ({ label: l, on: ((clip.transition && clip.transition.type) || '') === v || (v === 'fade' && clip.transition && clip.transition.type === 'crossfade'), action: () => setTransition(clip, v) })) });
+    if (state.video.indexOf(clip) > 0) items.push({ label: 'Transición', title: 'Cómo entra este clip después del anterior', row: [['', 'Corte'], ['fade', 'Fundido'], ['smoothleft', 'Empuje'], ['fadeblack', 'A negro']].map(([v, l]) => ({ label: l, on: ((clip.transition && clip.transition.type !== 'none' && clip.transition.type) || '') === v || (v === 'fade' && clip.transition && clip.transition.type === 'crossfade'), action: () => setTransition(clip, v) })) });
     items.push({ label: 'Velocidad', row: [0.5, 1, 1.5, 2, 3].map((v) => ({ label: v + '×', on: (clip.speed || 1) === v, action: () => setClipSpeed(clip, v) })) });
     if (m.kind === 'video') items.push({ label: 'Cámara lenta aquí (1 s)', action: () => slowHere(clip, tAt), title: 'Ralentiza a la mitad el segundo que empieza en el cursor' });
     if (m.kind === 'video') items.push({ label: 'Congelar imagen aquí (2 s)', action: () => { seek(tAt); freezeFrame(); } });
@@ -2502,7 +2504,7 @@ async function aiGate(panel, comp, text, btnSel) {
   const need = COMPONENTS.find((c) => c.id === comp), dep = need && need.dep && !SYS[need.dep] ? COMPONENTS.find((c) => c.id === need.dep) : null;
   const steps = dep ? `<ol class="ai-steps"><li><b>Python</b> ${esc(dep.size || '')}</li><li><b>${esc(need.name)}</b> ${esc(need.size || '')}</li></ol>` : (need && need.size ? `<p class="muted small">${esc(need.size)}</p>` : '');
   box.innerHTML = `<b>${esc(need ? need.name : comp)}</b><p>${esc(text)}</p>${steps}<p class="muted small">Gratis. Necesita internet solo mientras se instala; no hay que reiniciar.</p><button class="primary small">${dep ? 'Instalar ' + esc(dep.name) + ' (paso 1 de 2)' : 'Instalar ahora'}</button>`;
-  if (panel === 'subs') $('#subNote').textContent = '«Generar subtítulos» se activa cuando termines de instalar la IA (arriba).';
+  if (panel === 'subs') { const n = $('#subNote'); if (!/^Añade/.test(n.textContent)) n.textContent = '«Generar subtítulos» se activa cuando termines de instalar la IA (arriba).'; else n.textContent += ' Y antes instala la IA (arriba).'; }
   $('button', box).onclick = async () => { await installComponent(dep ? dep.id : comp); aiGate(panel, comp, text, btnSel); if (SYS[comp] && btnSel) $(btnSel).disabled = false; if (panel === 'subs') refreshSubSources(); };
 }
 function captureStyle() {
@@ -3073,7 +3075,7 @@ async function renderSysCheck(force) {
     : 'Todo instalado: vídeo, subtítulos automáticos y voces.';
   box.innerHTML = `<details ${mustMissing ? 'open' : ''}><summary><span class="sc-title">Tu equipo</span><span class="sc-sum">${summary}</span><span class="sc-more small">${missing.length ? 'ver y preparar ▸' : 'ver'}</span></summary>
     <div class="sc-list">${COMPONENTS.map(row).join('')}</div>
-    <p class="muted small sc-foot">Todo es gratis. Hace falta internet solo para instalar (y para las voces neuronales); no hay que reiniciar el PC. Windows puede pedirte permiso la primera vez. Se instala con las herramientas de Windows (winget) y de Python (pip).</p></details>`;
+    <p class="muted small sc-foot">Todo es gratis. Hace falta internet solo para instalar (y para las voces neuronales). No hay que reiniciar el PC (tras instalar el motor de vídeo, Noctcut se reinicia solo). Windows puede pedirte permiso la primera vez. Se instala con las herramientas de Windows (winget) y de Python (pip).</p></details>`;
   $$('[data-install]', box).forEach((b) => b.onclick = () => installComponent(b.dataset.install));
   $$('[data-web]', box).forEach((b) => b.onclick = () => caplis.openExternal(b.dataset.web === 'ffmpeg' ? 'https://www.gyan.dev/ffmpeg/builds/' : 'https://www.python.org/downloads/'));
 }
