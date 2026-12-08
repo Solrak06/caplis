@@ -152,13 +152,20 @@ function freeLaneAt(start, dur) {
   }
   state.audioLanes.push([]); return state.audioLanes.length - 1;
 }
-// Reencuadre automático: vídeo horizontal en proyecto vertical (o al revés) -> rellenar recortando.
+// Reencuadre automático cuando el vídeo no tiene la forma del proyecto:
+// - horizontal en proyecto vertical → «Llenar» (recorta los lados, como en TikTok) y se ofrece centrar en la acción;
+// - vertical en proyecto horizontal → «Desenfoque» (recortarlo perdería casi toda la imagen).
 function autoFitIfNeeded(m) {
   if (!m.width || !m.height) return;
   const projV = state.settings.height > state.settings.width, mediaV = m.height > m.width;
-  if (projV !== mediaV && state.settings.fit !== 'cover') {
+  if (projV === mediaV || state.settings.fit === 'cover' || state.settings.fit === 'blur') return;
+  if (mediaV) {
+    state.settings.fit = 'blur'; applyFit();
+    toast('Tu vídeo vertical se ve entero y los lados se rellenan con él mismo desenfocado.', { action: { label: 'Llenar recortando', fn: () => { state.settings.fit = 'cover'; applyFit(); renderInspector(); setPlayhead(); snapshot(); } } });
+  } else {
     state.settings.fit = 'cover'; applyFit();
-    toast('El vídeo se recorta para llenar el formato ' + aspectName() + '. Para verlo entero con fondo desenfocado, elige «Desenfoque».', { action: { label: 'Desenfoque', fn: () => { state.settings.fit = 'blur'; applyFit(); renderInspector(); setPlayhead(); snapshot(); } } });
+    const vids = () => state.video.filter((c) => { const mm = state.media[c.mediaId]; return mm && mm.kind === 'video' && cropMatters(mm); });
+    toast('El vídeo se recorta por los lados para llenar el formato ' + aspectName() + '.', { action: { label: '🎯 Centrar en la acción', fn: () => autoCropClips(vids()) }, ms: 10000 });
   }
 }
 function aspectName() { const { width: w, height: h } = state.settings; return w === h ? '1:1' : h > w ? (Math.abs(w / h - 0.8) < 0.01 ? '4:5' : '9:16') : '16:9'; }
@@ -199,7 +206,7 @@ function renderHeads() {
   state.audioLanes.forEach((lane, i) => {
     const d = document.createElement('div'); d.className = 'tl-head';
     const roles = lane.map(roleOf); const only = roles.length && roles.every((r) => r === roles[0]) ? roles[0] : null;
-    d.innerHTML = `${icon(only === 'voice' ? 'mic' : 'sound')}<span>${only ? { voice: 'Voz', music: 'Música', sfx: 'Efectos' }[only] : 'Audio ' + (i + 1)}</span>`;
+    d.innerHTML = `${icon(only === 'voice' ? 'mic' : 'sound')}<span>${only ? { voice: 'Voz', music: 'Música', sfx: 'Sonidos' }[only] : 'Audio ' + (i + 1)}</span>`;
     h.append(d);
   });
 }
@@ -534,6 +541,7 @@ function renderInspector() {
       <div class="row" title="Acercar la imagen (por ejemplo a una cara o un detalle)"><span>Zoom</span><input type="range" id="insZoom" min="1" max="3" step="0.05" value="${c.zoom || 1}"><span class="val" id="insZoomV">${Math.round((c.zoom || 1) * 100)}%</span></div>
       ${(c.zoom || 1) > 1 ? `<div class="row" title="Hacia dónde se acerca"><span>↔ Centro</span><input type="range" id="insZoomX" min="0" max="1" step="0.01" value="${c.zoomX ?? 0.5}"><span class="val" id="insZoomXV">${Math.round((c.zoomX ?? 0.5) * 100)}%</span></div>
       <div class="row" title="Hacia dónde se acerca"><span>↕ Centro</span><input type="range" id="insZoomY" min="0" max="1" step="0.01" value="${c.zoomY ?? 0.5}"><span class="val" id="insZoomYV">${Math.round((c.zoomY ?? 0.5) * 100)}%</span></div>` : ''}
+      ${(state.settings.fit || 'contain') === 'contain' && (m.kind === 'video' || m.kind === 'image') && cropMatters(m) ? `<div class="target fit-note">Este clip no tiene la forma del vídeo: se verán barras negras. <a data-fitfix="blur">Rellenar con desenfoque</a> · <a data-fitfix="cover">Llenar recortando</a></div>` : ''}
       ${state.settings.fit === 'cover' ? `<div class="row" title="Qué parte del vídeo se ve al recortar"><span>Encuadre</span><input type="range" id="insCropX" min="0" max="1" step="0.01" value="${c.cropX ?? 0.5}"><span class="val" id="insCropXV">${Math.round((c.cropX ?? 0.5) * 100)}%</span></div>${m.kind === 'video' && cropMatters(m) ? '<button id="insAutoCrop" class="ghost small wide" title="Mira dónde hay más movimiento en este clip y coloca ahí el encuadre">🎯 Centrar en la acción</button>' : ''}` : ''}
     </div>
     ${idx > 0 ? `<div class="group">
@@ -568,6 +576,7 @@ function renderInspector() {
     $('#insSpeed').addEventListener('change', () => { const v = c.speed || 1; c.speed = sp0; speedRipple(c, () => { c.speed = v; }); sp0 = v; renderAll(); snapshot(); }); }
     bind('insCropX', 'insCropXV', (v) => c.cropX = v, (v) => Math.round(v * 100) + '%', true);
     if ($('#insAutoCrop')) $('#insAutoCrop').onclick = () => autoCropClips([c]);
+    $$('[data-fitfix]', box).forEach((x) => x.onclick = () => { state.settings.fit = x.dataset.fitfix; applyFit(); renderInspector(); setPlayhead(); snapshot(); toast(x.dataset.fitfix === 'blur' ? 'Hecho: los huecos se rellenan con el propio vídeo desenfocado (para todo el proyecto).' : 'Hecho: los clips llenan la pantalla recortando los bordes. En cada clip puedes elegir qué parte se ve.'); });
     bind('insZoom', 'insZoomV', (v) => { c.zoom = v > 1.001 ? v : undefined; }, (v) => Math.round(v * 100) + '%', true);
     if ($('#insZoom')) $('#insZoom').addEventListener('change', () => renderInspector()); // aparecen/desaparecen los controles de centro
     bind('insZoomX', 'insZoomXV', (v) => c.zoomX = v, (v) => Math.round(v * 100) + '%', true);
@@ -660,6 +669,8 @@ const preview = $('#preview');
 let activeClipId = null;
 // Fondo desenfocado (encuadre «Desenfoque»): se pinta el fotograma actual en un lienzo pequeño, el CSS lo difumina.
 const bgImgs = {};
+// el fotograma llega después de cambiar de clip: repintar el fondo cuando esté listo (si no, queda el del clip anterior)
+for (const ev of ['loadeddata', 'seeked']) preview.addEventListener(ev, () => { if (state.settings && state.settings.fit === 'blur') drawBgBlur(clipAt(playT)); });
 function drawBgBlur(hit) {
   const cv = $('#bgBlur'); if (!cv) return;
   const on = state.settings.fit === 'blur' && !!hit; cv.style.display = on ? '' : 'none'; if (!on) return;
@@ -990,6 +1001,29 @@ async function splitScenes(c) {
   renderAll(); setPlayhead(); snapshot();
   toast(`Dividido en ${parts.length} clips, uno por plano. Borra los que sobren con Supr.`);
 }
+// «Arreglar luz y color»: mide el clip (lib/autolight.js) y pone brillo, contraste y saturación prudentes.
+async function autoLightClips(list, quiet) {
+  list = list.filter((c) => { const m = state.media[c.mediaId]; return m && (m.kind === 'video' || m.kind === 'image'); });
+  if (!list.length) return;
+  showJob(list.length > 1 ? `Mirando la luz de ${list.length} clips…` : 'Mirando la luz y el color…', false);
+  let done = 0, changed = 0, what = new Set();
+  try {
+    for (const c of list) {
+      const m = state.media[c.mediaId];
+      const r = await caplis.autolight(m.path, c.in || 0, (c.out - c.in) || 0, m.kind === 'image');
+      done++; $('#jobBar').style.width = Math.round(done / list.length * 100) + '%';
+      if (!r) continue;
+      const fx = { ...(c.fx || {}) };
+      for (const k of ['brightness', 'contrast', 'saturation']) { const def = CAT.adjust[k] ? CAT.adjust[k].def : (k === 'brightness' ? 0 : 1); if (r[k] === def) delete fx[k]; else fx[k] = r[k]; }
+      if (r.what.length) { changed++; r.what.forEach((w) => what.add(w)); }
+      c.fx = Object.keys(fx).length ? fx : undefined;
+    }
+  } catch (e) { toast('No se pudo mirar la luz: ' + cleanErr(e), { err: true }); } finally { hideJob(); }
+  renderFxPanel(); renderTracks(); setPlayhead(); snapshot();
+  const others = state.video.filter((x) => !list.includes(x) && state.media[x.mediaId] && state.media[x.mediaId].kind !== 'audio');
+  const act = list.length === 1 && others.length ? { action: { label: 'Hacerlo en todos los clips', fn: () => autoLightClips(state.video.slice()) }, ms: 9000 } : {};
+  toast(changed ? `Luz y color arreglados (${[...what].join(', ')}${list.length > 1 ? `; ${changed} de ${done} clips` : ''}). Ctrl+Z para deshacer.` : (list.length > 1 ? 'Todos los clips ya tenían buena luz: no he tocado nada.' : 'Este clip ya tiene buena luz y color: no he tocado nada.'), act);
+}
 // Encuadre automático: en «Llenar», cada clip se recorta por donde hay más movimiento (lib/autocrop.js, local).
 const cropMatters = (m) => m && m.width && m.height && Math.abs(m.width / m.height - state.settings.width / state.settings.height) > 0.05;
 async function autoCropClips(list) {
@@ -1245,6 +1279,7 @@ function clipContextMenu(e, clip, kind, lane) {
     if (m.hasAudio) items.push({ label: 'Separar audio', action: () => detachAudio(clip), disabled: !!clip.muted, title: clip.muted ? 'El clip ya está en silencio' : 'Pasa el sonido a una pista de audio' });
     if (m.hasAudio) items.push({ label: 'Quitar silencios (cortes automáticos)', action: () => removeSilences('video', clip) });
     if (m.kind === 'video') items.push({ label: 'Congelar imagen aquí (2 s)', action: () => { seek(tAt); freezeFrame(); } });
+    items.push({ label: 'Arreglar luz y color', action: () => autoLightClips([clip]), title: 'Lo corrige solo si está oscuro, quemado o apagado' });
     items.push({ label: 'Guardar esta imagen (miniatura)', action: () => { seek(tAt); exportFrameAtCursor(); }, title: 'Guarda como PNG el fotograma que hay aquí, con textos y look, para usarlo de miniatura' });
     if (m.kind === 'video' && m.hasAudio && (clip.out - clip.in) / (clip.speed || 1) > 45) items.push({ label: 'Resumen automático (lo mejor, 30 s)', action: () => highlightClip(clip, 30), title: 'Se queda con los momentos de más energía (risas, gritos, acción) y quita el resto' });
     if (m.kind === 'video' && state.video.length > 1) items.push({ label: 'Poner encima, en pequeño (tu cámara)', action: () => clipToOverlay(clip), title: 'Saca este clip de la pista y lo pone en un recuadro sobre el resto del vídeo' });
@@ -1794,7 +1829,7 @@ function loadProjectObject(project, filePath, { keepView = false } = {}) {
   $('#subStyle').classList.toggle('hidden', !hasCaps);
   if (hasCaps && state.captions.style) {
     const st = state.captions.style;
-    $('#styleSize').value = Math.round((st.size || 56) * 1080 / state.settings.height);
+    $('#styleSize').value = Math.round((st.size || 56) * 1080 / state.settings.height); { const v = +$('#styleSize').value; $('#styleSizeV').textContent = v < 44 ? 'Pequeño' : v < 66 ? 'Normal' : v < 92 ? 'Grande' : 'Muy grande'; }
     if (st.pos) $('#stylePos').value = st.pos;
     if (st.color) $('#styleColor').value = '#' + st.color;
     if (st.outline) $('#styleOutline').value = '#' + st.outline;
@@ -2302,6 +2337,8 @@ function initSubsPanel() {
   $('#btnTranscript').onclick = runTranscript;
   $$('#styleModePick button').forEach((b) => b.addEventListener('click', () => { $$('#styleModePick button').forEach((x) => x.classList.toggle('on', x === b)); $('#styleMode').value = b.dataset.v; if (b.dataset.v === 'palabra' && !$('#styleUpper').dataset.touched) $('#styleUpper').checked = true; captureStyle(); renderCaptionOverlay(); snapshot(); }));
   $('#styleUpper').addEventListener('change', (e) => { if (e.isTrusted) $('#styleUpper').dataset.touched = '1'; });
+  const sizeWord = () => { const v = +$('#styleSize').value; $('#styleSizeV').textContent = v < 44 ? 'Pequeño' : v < 66 ? 'Normal' : v < 92 ? 'Grande' : 'Muy grande'; };
+  $('#styleSize').addEventListener('input', sizeWord); sizeWord();
   ['styleSize', 'stylePos', 'styleColor', 'styleOutline', 'styleBox', 'subBurn', 'styleUpper', 'styleHi'].forEach((id) => {
     $('#' + id).addEventListener('input', () => { captureStyle(); setPlayhead(); });
     $('#' + id).addEventListener('change', () => { captureStyle(); setPlayhead(); snapshot(); });
@@ -2499,6 +2536,7 @@ function renderFxPanel() {
       <div class="section-title">Look</div>
       <div class="look-grid">${Object.entries(CAT.looks).map(([k, v]) => `<button data-look="${k}" class="${(fx.look || 'none') === k ? 'on' : ''}"><span class="lk-sw lk-${k}" style="filter:${FX.cssFilter({ look: k }, 80) || 'none'};${m.thumb ? `background:url('${m.thumb}') center/cover` : ''}"></span>${esc(v)}</button>`).join('')}</div>
       <div class="section-title">Ajustes</div>
+      <button id="fxAutoLight" class="ghost wide" title="Mide la luz y el color de este clip y lo corrige si está oscuro, quemado o apagado">✨ Arreglar luz y color (automático)</button>
       ${Object.entries(CAT.adjust).map(([k, d]) => `<div class="row"><span>${esc(d.name)}</span><input type="range" data-adj="${k}" min="${d.min}" max="${d.max}" step="${d.step}" value="${fx[k] ?? d.def}"><span class="val" data-adjv="${k}">${fmtAdj(k, fx[k] ?? d.def)}</span></div>`).join('')}
       <div class="section-title">Movimiento</div>
       <select id="fxMotion" style="width:100%">${Object.entries(CAT.motions).map(([k, v]) => `<option value="${k}" ${k === mt ? 'selected' : ''}>${esc(v.name)}</option>`).join('')}</select>
@@ -2508,6 +2546,7 @@ function renderFxPanel() {
       <div class="row-actions"><button id="fxAll" class="ghost small" title="Copia look y ajustes (sin movimiento) a todos los clips">Aplicar a todos</button><button id="fxReset" class="ghost small">Quitar efectos</button></div>`;
     const commit = () => { renderTracks(); setPlayhead(); snapshot(); };
     const setFx = (patch) => { const n = { ...(c.fx || {}), ...patch }; for (const k of Object.keys(n)) if (n[k] == null || (CAT.adjust[k] && n[k] === CAT.adjust[k].def) || (k === 'look' && n[k] === 'none') || (k === 'motion' && (n[k] === 'none' || n[k].type === 'none'))) delete n[k]; c.fx = Object.keys(n).length ? n : undefined; };
+    $('#fxAutoLight').onclick = () => autoLightClips([c]);
     $$('[data-look]', box).forEach((b) => b.onclick = () => { if (hoverClip) { hoverClip.fx = hoverFx; hoverClip = null; hoverFx = null; } setFx({ look: b.dataset.look }); commit(); renderFxPanel(); });
     // pasar el ratón por un look lo prueba en el visor sin aplicarlo
     $$('[data-look]', box).forEach((b) => {
@@ -2813,8 +2852,13 @@ async function quickFromFiles(paths) {
   }
   hideJob();
   if (!infos.length) return;
+  // formato: el de la mayoría de vídeos y fotos (un vídeo pesa algo más que una foto); el nombre, del primer vídeo
   const visual = infos.find((m) => m.kind === 'video') || infos.find((m) => m.kind === 'image');
-  quickCreate(aspectFor(visual && visual.width, visual && visual.height), { name: nextProjectName(visual ? visual.name : infos[0].name) });
+  const vis = infos.filter((m) => (m.kind === 'video' || m.kind === 'image') && m.width && m.height);
+  const vote = (a) => vis.reduce((sum, m) => sum + (aspectFor(m.width, m.height) === a ? (m.kind === 'video' ? 1.5 : 1) : 0), 0);
+  const aspects = [...new Set(vis.map((m) => aspectFor(m.width, m.height)))].sort((a, b) => vote(b) - vote(a));
+  const chosenAspect = aspects[0] || aspectFor(visual && visual.width, visual && visual.height);
+  quickCreate(chosenAspect, { name: nextProjectName(visual ? visual.name : infos[0].name) });
   for (const m of infos) state.media[m.path] = m;
   // en el orden en que llegaron: vídeos y fotos a la pista principal; audios debajo, desde el principio
   // las fotos entran con un movimiento suave (alternando) y fundido entre fotos seguidas: un álbum ya «vivo»
@@ -2827,14 +2871,26 @@ async function quickFromFiles(paths) {
     prevImg = isImg;
     state.video.push(c);
   }
-  for (const m of infos) if (m.kind === 'audio') { const mus = m.isMusic || (!m.isVoice && m.duration > 12); const lane = freeLaneAt(0, m.duration); state.audioLanes[lane].push({ id: uid(), mediaId: m.path, in: 0, out: m.duration, start: 0, volume: mus ? 0.5 : 1, fadeIn: 0, fadeOut: mus ? 1.5 : 0, role: m.isVoice ? 'voice' : mus ? 'music' : undefined, ducking: mus || undefined }); }
+  // ¿voz o música? por el nombre; si no lo dice, escuchando (la voz hace pausas, la música suena seguida); si no, por la duración
+  for (const m of infos) if (m.kind === 'audio') {
+    let kind = m.isMusic ? 'music' : m.isVoice ? 'voice' : ES_MUSICA.test(m.name) ? 'music' : /voz|voice|narra|grab|record|nota|whatsapp|ptt/i.test(m.name) ? 'voice' : null;
+    if (!kind && m.duration > 4) kind = await caplis.audioKind(m.path, m.duration).catch(() => null);
+    if (!kind) kind = m.duration > 12 ? 'music' : m.duration > 4 ? 'voice' : 'sfx';
+    const mus = kind === 'music', lane = freeLaneAt(0, m.duration);
+    state.audioLanes[lane].push({ id: uid(), mediaId: m.path, in: 0, out: m.duration, start: 0, volume: mus ? 0.5 : 1, fadeIn: 0, fadeOut: mus ? 1.5 : 0, role: kind, ducking: mus || undefined });
+  }
   // la música no debe alargar el vídeo: se corta donde acaba la imagen, con un fundido
   const vEnd = videoDur(); // con los solapes de las transiciones
   if (vEnd > 0) for (const lane of state.audioLanes) for (const a of lane) if (a.role !== 'voice' && a.out - a.in > vEnd) { a.out = a.in + vEnd; a.fadeOut = Math.max(a.fadeOut || 0, 1.5); }
   if (visual) autoFitIfNeeded(visual);
   renderMedia(); renderAll(); history.length = 0; hIdx = -1; snapshot(); requestAnimationFrame(() => zoomFit()); // deshacer no vuelve al proyecto vacío
   const nv = state.video.length, na = state.audioLanes.flat().length;
-  toast(`Listo: ${nv ? nv + (nv === 1 ? ' clip' : ' clips') : ''}${nv && na ? ' y ' : ''}${na ? na + ' audio' + (na > 1 ? 's' : '') : ''} en la línea de tiempo. Pulsa Espacio para verlo.`);
+  // si hay archivos de otra forma, decir qué formato se ha elegido y ofrecer el otro con un clic
+  const ASPN = { '1920x1080': 'horizontal (YouTube)', '1080x1920': 'vertical (Reels, TikTok)', '1080x1080': 'cuadrado', '1080x1350': 'Instagram 4:5' };
+  const alt = aspects.find((a) => a !== chosenAspect);
+  const base = `Listo: ${nv ? nv + (nv === 1 ? ' clip' : ' clips') : ''}${nv && na ? ' y ' : ''}${na ? na + ' audio' + (na > 1 ? 's' : '') : ''} en la línea de tiempo.`;
+  if (alt) toast(`${base} Formato: ${ASPN[chosenAspect] || chosenAspect}, como la mayoría de tus archivos.`, { action: { label: 'Mejor ' + (ASPN[alt] || alt).replace(/ \(.*\)/, ''), fn: () => { setAspect(alt); renderInspector(); } }, ms: 12000 });
+  else toast(base + ' Pulsa Espacio para verlo.');
 }
 function jobProgress(label, p) { $('#job').classList.remove('hidden'); $('#jobLabel').textContent = label; $('#jobBar').style.width = Math.round((p || 0) * 100) + '%'; }
 
@@ -3328,7 +3384,7 @@ function wire() {
   initBridge();
   showHome();
   // Gancho para pruebas automáticas (scripts/ y el conector): no lo usa la interfaz.
-  window.__noct = { addImageOverlay, autoCropClips, highlightClip, clipToOverlay, bakeEmojiTexts, followReorder, setClipSpeed, rippleAfterTrim, rippleCut, cutCaptionLine, splitScenes, copySelected, pasteClip, state, relinkMissing, quickFromFiles, quickCreate, importFiles, appendMedia, seek, splitAtPlayhead, showHome, showEditor, openTab, renderAll, select, removeSilences, detachAudio, freezeFrame, duplicateSelected, clipDur, totalDur, exportProject: () => exportProject(), get playT() { return playT; } };
+  window.__noct = { addImageOverlay, autoLightClips, autoCropClips, highlightClip, clipToOverlay, bakeEmojiTexts, followReorder, setClipSpeed, rippleAfterTrim, rippleCut, cutCaptionLine, splitScenes, copySelected, pasteClip, state, relinkMissing, quickFromFiles, quickCreate, importFiles, appendMedia, seek, splitAtPlayhead, showHome, showEditor, openTab, renderAll, select, removeSilences, detachAudio, freezeFrame, duplicateSelected, clipDur, totalDur, exportProject: () => exportProject(), get playT() { return playT; } };
   await initEnhancePanel().catch(() => {});
   await initTtsPanel().catch((e) => toast('Narración: ' + e.message, { err: true }));
 })();

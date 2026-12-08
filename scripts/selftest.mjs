@@ -159,6 +159,18 @@ const AC = require(path.join(root, 'lib', 'autocrop.js'));
 const ac = await AC.autocrop(tmpAc, 0, 3, 640, 360, 1080, 1920);
 ok(ac.cropX > 0.8 && ac.cropY === 0.5 && AC.bestWindow([1, 1, 1, 1, 1, 1, 1, 1], 0.3) === 0.5, `encuadre automático sigue la acción (cropX ${ac.cropX})`);
 try { fsx.unlinkSync(tmpAc); } catch {}
+// 14) ¿voz o música?: tono seguido = música; ráfagas con pausas = voz
+const tmpMu = path.join(os.tmpdir(), 'noct-kind-music.wav'), tmpVo = path.join(os.tmpdir(), 'noct-kind-voice.wav');
+spawnSync(process.env.CAPLIS_FFMPEG || 'ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', "aevalsrc='0.3*sin(2*PI*220*t)+0.2*sin(2*PI*330*t)':s=44100:d=10", tmpMu]);
+spawnSync(process.env.CAPLIS_FFMPEG || 'ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', "aevalsrc='0.4*sin(2*PI*180*t)*lt(mod(t\\,1.6)\\,0.9)+0.002*(random(0)-0.5)':s=44100:d=10", tmpVo]);
+const HK = require(path.join(root, 'lib', 'highlights.js'));
+const km = await HK.audioKind(tmpMu, 10), kv = await HK.audioKind(tmpVo, 10);
+ok(km === 'music' && kv === 'voice', `voz o música por el sonido (${km}, ${kv})`);
+for (const f of [tmpMu, tmpVo]) try { fsx.unlinkSync(f); } catch {}
+// 13) arreglar luz: un plano oscuro y lavado se aclara y gana contraste; uno normal no se toca
+const AL = require(path.join(root, 'lib', 'autolight.js'));
+const dark = AL.suggest({ mean: 60, low: 10, high: 110, sat: 40 }), fine = AL.suggest({ mean: 125, low: 30, high: 215, sat: 90 });
+ok(dark.brightness > 0.1 && dark.contrast > 1.2 && fine.brightness === 0 && fine.contrast === 1 && fine.saturation === 1 && !fine.what.length, `arreglar luz: corrige lo oscuro y deja lo normal (${JSON.stringify([dark.brightness, dark.contrast])})`);
 
 console.log('\n' + (fail ? `FALLOS: ${fail}` : 'TODO OK'));
 process.exit(fail ? 1 : 0);
