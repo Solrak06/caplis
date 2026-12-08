@@ -1001,6 +1001,8 @@ async function splitScenes(c) {
   renderAll(); setPlayhead(); snapshot();
   toast(`Dividido en ${parts.length} clips, uno por plano. Borra los que sobren con Supr.`);
 }
+// los trozos que vienen del mismo archivo (p. ej. tras cortar o resumir) tienen la misma luz: se arreglan juntos
+const sameSource = (c) => state.video.filter((x) => x.mediaId === c.mediaId);
 // «Arreglar luz y color»: mide el clip (lib/autolight.js) y pone brillo, contraste y saturación prudentes.
 async function autoLightClips(list, quiet) {
   list = list.filter((c) => { const m = state.media[c.mediaId]; return m && (m.kind === 'video' || m.kind === 'image'); });
@@ -1021,8 +1023,8 @@ async function autoLightClips(list, quiet) {
   } catch (e) { toast('No se pudo mirar la luz: ' + cleanErr(e), { err: true }); } finally { hideJob(); }
   renderFxPanel(); renderTracks(); setPlayhead(); snapshot();
   const others = state.video.filter((x) => !list.includes(x) && state.media[x.mediaId] && state.media[x.mediaId].kind !== 'audio');
-  const act = list.length === 1 && others.length ? { action: { label: 'Hacerlo en todos los clips', fn: () => autoLightClips(state.video.slice()) }, ms: 9000 } : {};
-  toast(changed ? `Luz y color arreglados (${[...what].join(', ')}${list.length > 1 ? `; ${changed} de ${done} clips` : ''}). Ctrl+Z para deshacer.` : (list.length > 1 ? 'Todos los clips ya tenían buena luz: no he tocado nada.' : 'Este clip ya tiene buena luz y color: no he tocado nada.'), act);
+  const act = others.length ? { action: { label: 'Hacerlo también en los demás clips', fn: () => autoLightClips(state.video.slice()) }, ms: 14000 } : {};
+  toast(changed ? `Luz y color arreglados (${[...what].join(', ')}${list.length > 1 ? ` en ${changed} trozo${changed > 1 ? 's' : ''}` : ''}). Lo ves en Efectos → Ajustes; Ctrl+Z para deshacer.` : (list.length > 1 ? 'Todos los clips ya tenían buena luz: no he tocado nada.' : 'Este clip ya tiene buena luz y color: no he tocado nada.'), act);
 }
 // Encuadre automático: en «Llenar», cada clip se recorta por donde hay más movimiento (lib/autocrop.js, local).
 const cropMatters = (m) => m && m.width && m.height && Math.abs(m.width / m.height - state.settings.width / state.settings.height) > 0.05;
@@ -1056,7 +1058,7 @@ async function highlightClip(c, target = 30) {
   if (c.out - a > 0.05) gaps.push([a, c.out]);
   for (const [x, y] of gaps.reverse()) rippleCut(T(x), T(y));
   renderAll(); setPlayhead(); snapshot();
-  toast(`Resumen hecho: ${hl.length} momentos, ${Math.round(hl.reduce((s, [x, y]) => s + y - x, 0) / sp)} s. Ctrl+Z para volver al clip entero.`);
+  toast(`Resumen hecho: ${Math.round(hl.reduce((s, [x, y]) => s + y - x, 0) / sp)} s con los ${hl.length} momentos de más sonido (risas, gritos, acción), tomados de ${hl.slice(0, 5).map(([x]) => fmtShort(x)).join(', ')}${hl.length > 5 ? ' y más' : ''}. Cada uno es un trozo: bórralo o alárgalo como quieras. Ctrl+Z vuelve al clip entero.`, { ms: 14000 });
 }
 // Copiar y pegar (Ctrl+C / Ctrl+V): el clip, texto o imagen seleccionado se pega en el cursor; sirve entre proyectos.
 let clipBoard = null;
@@ -1300,7 +1302,7 @@ function clipContextMenu(e, clip, kind, lane) {
     if (m.hasAudio) items.push({ label: 'Separar audio', action: () => detachAudio(clip), disabled: !!clip.muted, title: clip.muted ? 'El clip ya está en silencio' : 'Pasa el sonido a una pista de audio' });
     if (m.hasAudio) items.push({ label: 'Quitar silencios (cortes automáticos)', action: () => removeSilences('video', clip) });
     items.push('-'); // grupos: tiempo · sonido · imagen y automático
-    items.push({ label: 'Arreglar luz y color', action: () => autoLightClips([clip]), title: 'Lo corrige solo si está oscuro, quemado o apagado' });
+    items.push({ label: 'Arreglar luz y color', action: () => autoLightClips(sameSource(clip)), title: 'Lo corrige solo si está oscuro, quemado o apagado' });
     if (m.kind === 'video' && m.hasAudio && (clip.out - clip.in) / (clip.speed || 1) > 45) items.push({ label: 'Resumen automático (lo mejor, 30 s)', action: () => highlightClip(clip, 30), title: 'Se queda con los momentos de más energía (risas, gritos, acción) y quita el resto' });
     if (m.kind === 'video' && clip.out - clip.in > 3) items.push({ label: 'Dividir por escenas (cada cambio de plano)', action: () => splitScenes(clip) });
     if (m.kind === 'video' && state.video.length > 1) items.push({ label: 'Poner encima, en pequeño (tu cámara)', action: () => clipToOverlay(clip), title: 'Saca este clip de la pista y lo pone en un recuadro sobre el resto del vídeo' });
@@ -1981,7 +1983,7 @@ function renderLibrary() {
       const us = usoDe(it);
       const badge = us.length ? `<span class="li-uso" title="${esc('Usada en:\n' + us.map((u) => '· ' + u.project + (u.role ? ' (' + u.role + ')' : '')).join('\n'))}">✓ ${us.length}</span>` : '<span class="li-uso nueva" title="Aún no se ha usado en ningún proyecto">nueva</span>';
       row.draggable = true; row.addEventListener('dragstart', (e) => { e.dataTransfer.setData('text/libpath', it.path); e.dataTransfer.setData('text/libfolder', g.name || ''); });
-      row.innerHTML = `<button class="li-play" title="${on ? 'Parar' : 'Escuchar'}">${icon(on ? 'pause' : 'play')}</button><span class="li-name" title="${esc(it.path)}">${esc(niceSoundName(it.name))}</span>${badge}<button class="li-add" title="Añadir en el cursor">${icon('plus')}</button>`;
+      row.innerHTML = `<button class="li-play" title="${on ? 'Parar' : 'Escuchar'}">${icon(on ? 'pause' : 'play')}</button><span class="li-name" title="${esc(it.path)}">${esc(niceSoundName(it.name))}</span>${badge}<button class="li-add" title="Añadir a la línea de tiempo, en el cursor">${icon('plus')} Añadir</button>`;
       $('.li-play', row).onclick = () => toggleLibPlay(it.path);
       $('.li-add', row).onclick = () => addLibraryAudio(it.path, null, g.name);
       list.append(row);
@@ -2596,7 +2598,7 @@ function renderFxPanel() {
       <div class="row-actions"><button id="fxAll" class="ghost small" title="Copia look y ajustes (sin movimiento) a todos los clips">Aplicar a todos</button><button id="fxReset" class="ghost small">Quitar efectos</button></div>`;
     const commit = () => { renderTracks(); setPlayhead(); snapshot(); };
     const setFx = (patch) => { const n = { ...(c.fx || {}), ...patch }; for (const k of Object.keys(n)) if (n[k] == null || (CAT.adjust[k] && n[k] === CAT.adjust[k].def) || (k === 'look' && n[k] === 'none') || (k === 'motion' && (n[k] === 'none' || n[k].type === 'none'))) delete n[k]; c.fx = Object.keys(n).length ? n : undefined; };
-    $('#fxAutoLight').onclick = () => autoLightClips([c]);
+    $('#fxAutoLight').onclick = () => autoLightClips(sameSource(c));
     $$('[data-look]', box).forEach((b) => b.onclick = () => { if (hoverClip) { hoverClip.fx = hoverFx; hoverClip = null; hoverFx = null; } setFx({ look: b.dataset.look }); commit(); renderFxPanel(); });
     // pasar el ratón por un look lo prueba en el visor sin aplicarlo
     $$('[data-look]', box).forEach((b) => {
