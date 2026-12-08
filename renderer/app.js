@@ -1203,7 +1203,7 @@ function suggestHashtags() {
   const src = [...((state.captions && state.captions.items) || []).map((c) => c.text), ...(state.texts || []).filter((t) => !t.img).map((t) => t.text), (state.name || '').replace(/\d+/g, ''), ...state.video.map((c) => ((state.media[c.mediaId] || {}).name || '').replace(/\.[^.]+$/, '').replace(/[\d_-]+/g, ' '))].join(' ');
   const cnt = new Map();
   for (const w of src.toLowerCase().normalize('NFC').match(/[a-záéíóúüñ]{4,}/g) || []) if (!(w.length >= 6 && /(amos|emos|imos|áis|éis|aos|eos)$/.test(w)) && !STOP_ES.has(w.normalize('NFD').replace(/[\u0300-\u036f]/g, ''))) cnt.set(w, (cnt.get(w) || 0) + 1);
-  const words = [...cnt].sort((a, b) => b[1] - a[1] || b[0].length - a[0].length).slice(0, 6).map(([w]) => '#' + w);
+  const words = [...cnt].sort((a, b) => b[1] - a[1] || b[0].length - a[0].length).slice(0, 6).map(([w]) => '#' + w.replace(/[áéíóúü]/g, (c) => 'aeiouu'['áéíóúü'.indexOf(c)])); // sin tildes (#epico): así se buscan en redes; la ñ se queda
   if (!words.length) return [];
   const { width: w, height: h } = state.settings; // los de la red, según el formato
   return [...words, ...(h > w * 1.4 ? ['#reels', '#tiktok', '#parati'] : h >= w ? ['#instagram', '#reels'] : ['#youtube', '#video'])];
@@ -2802,20 +2802,21 @@ function renderFxPanel() {
     const mt = fx.motion && (fx.motion.type || fx.motion) || 'none';
     const amt = (fx.motion && fx.motion.amount) ?? (CAT.motions[mt] && CAT.motions[mt].amount) ?? 0.15;
     box.innerHTML = `
-      <div class="target ok"><span class="muted small">Cambias el clip:</span> ${esc(m.name || 'clip')} · ${fmtShort(clipDur(c))} <span class="muted small">(abajo: «Aplicar a todos»)</span></div>
+      <div class="target ok"><span class="muted small">Cambias el clip:</span> ${esc(m.name || 'clip')} · ${fmtShort(clipDur(c))} <span class="muted small">(para todos: botones «… en todos los clips»)</span></div>
       ${state.video.length > 1 ? '<div class="section-title">Transiciones</div><button id="fxTransAll" class="ghost wide" title="Pone un fundido suave en cada unión entre clips. Para otra transición: pulsa el ⇄ de la unión en la línea de tiempo">⇄ Fundido entre todos los clips</button><p class="muted small">Para otra (empuje, a negro…) o en una sola unión: pulsa el ⇄ entre dos clips en la línea de tiempo.</p>' : ''}
       <div class="section-title">Luz y color</div>
       <button id="fxAutoLight" class="ghost wide" title="Mide la luz y el color de este clip y lo corrige si está oscuro, quemado o apagado">✨ Arreglar luz y color (automático)</button>
       ${Object.entries(CAT.adjust).map(([k, d]) => `<div class="row"><span>${esc(d.name)}</span><input type="range" data-adj="${k}" min="${d.min}" max="${d.max}" step="${d.step}" value="${fx[k] ?? d.def}"><span class="val" data-adjv="${k}">${fmtAdj(k, fx[k] ?? d.def)}</span></div>`).join('')}
       <div class="section-title">Look</div>
       <div class="look-grid">${Object.entries(CAT.looks).map(([k, v]) => `<button data-look="${k}" class="${(fx.look || 'none') === k ? 'on' : ''}"><span class="lk-sw lk-${k}" style="filter:${FX.cssFilter({ look: k }, 80) || 'none'};${m.thumb ? `background:url('${m.thumb}') center/cover` : ''}"></span>${esc(v)}</button>`).join('')}</div>
+      <button id="fxAll" class="ghost small wide" style="margin-top:6px" title="Copia el look y la luz y color (no el movimiento) a todos los clips">Este look y esta luz en todos los clips</button>
       <div class="section-title">Movimiento</div>
       <select id="fxMotion" style="width:100%">${Object.entries(CAT.motions).map(([k, v]) => `<option value="${k}" ${k === mt ? 'selected' : ''}>${esc(v.name)}</option>`).join('')}</select>
       ${state.video.length > 1 ? '<button id="fxMotionAll" class="ghost small wide" style="margin-top:6px" title="Pone este mismo movimiento en todos los clips (útil con fotos)">Este movimiento en todos los clips</button>' : ''}
       <div class="row" style="margin-top:6px"><span>Intensidad</span><input type="range" id="fxAmt" min="0.02" max="0.5" step="0.01" value="${amt}"><span class="val" id="fxAmtV">${Math.round(amt * 100)}%</span></div>
       <div class="row"><span>Aparece de negro</span><input type="range" id="fxFin" min="0" max="2" step="0.1" value="${fx.fadeIn || 0}"><span class="val" id="fxFinV">${(fx.fadeIn || 0).toFixed(1).replace('.', ',')} s</span></div>
       <div class="row"><span>Se funde a negro</span><input type="range" id="fxFout" min="0" max="2" step="0.1" value="${fx.fadeOut || 0}"><span class="val" id="fxFoutV">${(fx.fadeOut || 0).toFixed(1).replace('.', ',')} s</span></div>
-      <div class="row-actions"><button id="fxAll" class="ghost small" title="Copia look y ajustes (sin movimiento) a todos los clips">Aplicar a todos</button><button id="fxReset" class="ghost small">Quitar efectos</button></div>`;
+      <div class="row-actions"><button id="fxReset" class="ghost small" title="Quita look, luz y movimiento de este clip">Quitar efectos de este clip</button></div>`;
     const commit = () => { renderTracks(); setPlayhead(); snapshot(); renderInspector(); }; // el inspector resume los efectos del clip
     const setFx = (patch) => { const n = { ...(c.fx || {}), ...patch }; for (const k of Object.keys(n)) if (n[k] == null || (CAT.adjust[k] && n[k] === CAT.adjust[k].def) || (k === 'look' && n[k] === 'none') || (k === 'motion' && (n[k] === 'none' || n[k].type === 'none'))) delete n[k]; c.fx = Object.keys(n).length ? n : undefined; };
     $('#fxAutoLight').onclick = () => autoLightClips(sameSource(c));
@@ -2838,7 +2839,7 @@ function renderFxPanel() {
     $('#fxFin').oninput = () => { $('#fxFinV').textContent = (+$('#fxFin').value).toFixed(1).replace('.', ',') + ' s'; setFx({ fadeIn: +$('#fxFin').value || null }); setPlayhead(); };
     $('#fxFout').oninput = () => { $('#fxFoutV').textContent = (+$('#fxFout').value).toFixed(1).replace('.', ',') + ' s'; setFx({ fadeOut: +$('#fxFout').value || null }); setPlayhead(); };
     $('#fxFin').onchange = commit; $('#fxFout').onchange = commit;
-    $('#fxAll').onclick = () => { const src = { ...(c.fx || {}) }; delete src.motion; delete src.fadeIn; delete src.fadeOut; state.video.forEach((x) => { if (x === c) return; const n = { ...(x.fx || {}) }; for (const k of ['look', ...Object.keys(CAT.adjust)]) delete n[k]; Object.assign(n, src); x.fx = Object.keys(n).length ? n : undefined; }); commit(); toast('Look y ajustes copiados a todos los clips.'); };
+    $('#fxAll').onclick = () => { const src = { ...(c.fx || {}) }; delete src.motion; delete src.fadeIn; delete src.fadeOut; state.video.forEach((x) => { if (x === c) return; const n = { ...(x.fx || {}) }; for (const k of ['look', ...Object.keys(CAT.adjust)]) delete n[k]; Object.assign(n, src); x.fx = Object.keys(n).length ? n : undefined; }); commit(); toast('Look y luz copiados a todos los clips. Ctrl+Z para deshacer.'); };
     $('#fxReset').onclick = () => { c.fx = undefined; commit(); renderFxPanel(); };
     if ($('#fxMotionAll')) $('#fxMotionAll').onclick = () => {
       const mo = c.fx && c.fx.motion ? structuredClone(c.fx.motion) : null;
