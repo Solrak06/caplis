@@ -115,6 +115,9 @@ ipcMain.handle('media:import', async (_e, file) => {
   return info;
 });
 
+// Ritmo de una música (BPM y golpes) para montar al ritmo
+ipcMain.handle('media:beats', (_e, { file, from, dur }) => require('./lib/beats').beats(file, from || 0, dur || 0));
+
 // Copia ligera (H.264 720p) solo para la vista previa, cuando este PC no sabe reproducir el original (HEVC sin
 // decodificador, ProRes, AVI antiguos...). El MP4 final se hace siempre con el archivo original.
 ipcMain.handle('media:proxy', async (_e, file) => {

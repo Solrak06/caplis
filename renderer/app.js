@@ -75,7 +75,7 @@ function snapshot(noSave) {
   // los textos pegados a un plano (t.clip) lo siguen al reordenar/recortar; si se borra el plano, se van con él
   if (SH && SH.followClips(state, lastSpans)) { renderTextLayer(); if (typeof renderTextList === 'function') renderTextList(); }
   lastSpans = SH ? SH.clipSpans(state.video) : {};
-  const copy = JSON.parse(JSON.stringify({ media: state.media, video: hoverClip ? state.video.map((v) => (v === hoverClip ? { ...v, fx: hoverFx } : v)) : state.video, audioLanes: state.audioLanes, settings: state.settings, name: state.name, captions: state.captions || null, script: state.script || null, narrationPlan: state.narrationPlan || null, texts: state.texts || [], fx: state.fx || [], carousel: state.carousel || null, publicacion: state.publicacion || null }));
+  const copy = JSON.parse(JSON.stringify({ media: state.media, video: hoverClip ? state.video.map((v) => (v === hoverClip ? { ...v, fx: hoverFx } : v)) : state.video, audioLanes: state.audioLanes, settings: state.settings, name: state.name, captions: state.captions || null, script: state.script || null, narrationPlan: state.narrationPlan || null, texts: state.texts || [], fx: state.fx || [], carousel: state.carousel || null, publicacion: state.publicacion || null, beats: state.beats || null }));
   history.splice(hIdx + 1); history.push(copy); if (history.length > 100) history.shift(); hIdx = history.length - 1;
   if (!noSave) { setSaved('Sin guardar…'); autosave(); }
 }
@@ -309,6 +309,11 @@ function renderTracks() {
     });
     tr.append(t);
   }
+  if ((state.beats || []).length) {
+    const bm = document.createElement('div'); bm.className = 'beat-marks';
+    bm.innerHTML = state.beats.map((b) => `<i style="left:${(b * PPS).toFixed(1)}px"></i>`).join('');
+    tr.append(bm);
+  }
   const vt = document.createElement('div'); vt.className = 'track main' + (state.video.length ? '' : ' empty'); vt.dataset.kind = 'video';
   vt.dataset.empty = 'Arrastra aquí tus vídeos o imágenes';
   state.video.forEach((c) => vt.append(makeClipEl(c, 'video')));
@@ -354,6 +359,7 @@ function snapTime(t) {
   const points = [0, playT, videoDur()];
   for (const it of videoLayout().items) points.push(it.start, it.start + it.d);
   state.audioLanes.flat().forEach((c) => { points.push(c.start, c.start + (c.out - c.in)); });
+  for (const b of state.beats || []) points.push(b);
   let best = t, bd = 10 / PPS;
   for (const p of points) if (Math.abs(p - t) < bd) { bd = Math.abs(p - t); best = p; }
   return Math.max(0, best);
@@ -485,12 +491,14 @@ function renderInspector() {
         ${isV && m.kind === 'video' ? '<button data-act="freeze" title="Deja la imagen quieta 2 segundos en el cursor">Congelar imagen</button>' : ''}
         <button data-act="dup" title="Ctrl+D">Duplicar</button>
         ${!isV && role === 'voice' ? '<button data-act="enh" title="Quita ruido y eco de la voz">Mejorar voz</button>' : ''}
+        ${!isV && role === 'music' && c.start + (c.out - c.in) / (c.speed || 1) < videoDur() - 0.5 ? '<button data-act="loop" title="Repite la música seguida hasta que acabe el vídeo">Repetir hasta el final</button>' : ''}
+        ${!isV && role === 'music' ? '<button data-act="beat" class="accent" title="Detecta los golpes de la música y cuadra los cortes del vídeo con ellos">♪ Cortes al ritmo</button>' : ''}
       </div>
     </div>
     <div class="group hint">${icon('cut')} <span class="kbd">S</span> dividir · <span class="kbd">Supr</span> eliminar · clic derecho en el clip: más opciones</div>`;
   $$('.quick-acts [data-act]', box).forEach((b) => b.onclick = () => ({
     sil: () => removeSilences(isV ? 'video' : 'audio', c, state.sel && state.sel.lane),
-    detach: () => detachAudio(c), freeze: () => freezeFrame(), dup: () => duplicateSelected(), enh: () => openTab('enhance'),
+    detach: () => detachAudio(c), freeze: () => freezeFrame(), dup: () => duplicateSelected(), enh: () => openTab('enhance'), beat: () => cutsToBeat(c), loop: () => loopMusic(c, state.sel && state.sel.lane),
   })[b.dataset.act]());
   const bind = (id, vid, fn, suf, live) => { const r = $('#' + id); if (!r) return; r.oninput = () => { fn(parseFloat(r.value)); $('#' + vid).textContent = suf(parseFloat(r.value)); renderTracks(); if (live) setPlayhead(); }; r.onchange = () => { renderRuler(); snapshot(); }; };
   bind('insVol', 'insVolV', (v) => c.volume = v, (v) => Math.round(v * 100) + '%', true);
@@ -928,6 +936,52 @@ function fitMusicToVideo() {
     if (c.start + len > end + 0.05 && c.start < end - 0.5) { c.out = c.in + (end - c.start) * sp; c.fadeOut = Math.max(c.fadeOut || 0, Math.min(1.5, (end - c.start) / 3)); }
   }
 }
+// Repetir una música corta (bucle) hasta el final del vídeo; la última copia termina con un fundido
+function loopMusic(c, lane) {
+  const L = state.audioLanes.find((l) => l.includes(c)) || state.audioLanes[lane || 0]; if (!L) return;
+  const end = videoDur(), len = (c.out - c.in) / (c.speed || 1); if (len < 0.5) return;
+  let t = c.start + len, n = 0;
+  c.fadeOut = 0;
+  while (t < end - 0.05 && n < 200) {
+    const k = { ...c, id: uid(), start: t, fadeIn: 0, fadeOut: 0 };
+    if (t + len > end) { k.out = k.in + (end - t) * (c.speed || 1); k.fadeOut = Math.min(1.5, (end - t) / 2); }
+    L.push(k); t += len; n++;
+  }
+  L.sort((a, b) => a.start - b.start);
+  const B = state.beats || [];
+  if (B.length > 2) { const per = (B[B.length - 1] - B[0]) / (B.length - 1); for (let x = B[B.length - 1] + per; x < end; x += per) B.push(+x.toFixed(3)); }
+  renderAll(); snapshot();
+  toast(n ? `Música repetida ${n} ${n === 1 ? 'vez' : 'veces'} hasta el final.` : 'La música ya llega hasta el final.');
+}
+// ---------- Montaje al ritmo ----------
+// Detecta los golpes de una música y mueve el final de cada plano al golpe más cercano (fotos: cualquier duración;
+// vídeos: sin pasarse de lo que dura el archivo). Los golpes quedan marcados y el imán los usa.
+async function cutsToBeat(music) {
+  const m = state.media[music.mediaId]; if (!m) return;
+  const sp = music.speed || 1;
+  let r;
+  try { showJob('Escuchando el ritmo de la música…', false); r = await caplis.beats(m.path, music.in, music.out - music.in); }
+  catch (e) { hideJob(); toast('No se pudo analizar la música: ' + cleanErr(e), { err: true }); return; }
+  hideJob();
+  if (!r || !r.beats.length || r.confidence < 5) { toast('Esta música no tiene un ritmo marcado: prueba con otra más rítmica.', { err: true }); return; }
+  const beats = r.beats.map((b) => +(music.start + b / sp).toFixed(3)).filter((b) => b >= 0);
+  state.beats = beats;
+  // con tempos rápidos, cada plano dura al menos 2 golpes
+  const minDur = Math.max(0.6, (r.period / sp) * (r.bpm > 120 ? 2 : 1) * 0.9);
+  let moved = 0;
+  for (let i = 0; i < state.video.length; i++) {
+    const it = videoLayout().items[i]; const c = it.c; const md = state.media[c.mediaId] || {};
+    const end = it.start + it.d, cs = c.speed || 1;
+    const maxEnd = md.kind === 'image' ? Infinity : it.start + (md.duration - c.in) / cs;
+    let best = null;
+    for (const b of beats) { if (b < it.start + minDur || b > maxEnd + 1e-3) continue; if (best == null || Math.abs(b - end) < Math.abs(best - end)) best = b; }
+    if (best == null || Math.abs(best - end) < 0.01) continue;
+    c.out = c.in + (best - it.start) * cs; moved++;
+  }
+  fitMusicToVideo();
+  renderAll(); snapshot();
+  toast(`Ritmo: ${Math.round(r.bpm)} golpes por minuto. ${moved ? `${moved} ${moved === 1 ? 'corte cuadrado' : 'cortes cuadrados'} con el golpe` : 'Los cortes ya caían en el golpe'}. Los golpes se ven en la línea de tiempo.`, { ms: 8000 });
+}
 function setClipSpeed(c, v) { c.speed = v; renderAll(); snapshot(); }
 function clipContextMenu(e, clip, kind, lane) {
   e.preventDefault(); e.stopPropagation();
@@ -949,6 +1003,7 @@ function clipContextMenu(e, clip, kind, lane) {
     items.push({ label: 'Tipo', row: [['voice', 'Voz'], ['music', 'Música'], ['sfx', 'Efecto']].map(([v, l]) => ({ label: l, on: role === v, action: () => { clip.role = v; if (v === 'music' && clip.ducking == null) clip.ducking = true; renderTracks(); renderInspector(); snapshot(); } })) });
     items.push({ label: 'Quitar silencios (cortes automáticos)', action: () => removeSilences('audio', clip, lane) });
     if (role === 'voice') items.push({ label: 'Mejorar voz (quitar ruido)…', action: () => openTab('enhance') });
+    if (role === 'music') items.push({ label: 'Cortes al ritmo de esta música', action: () => cutsToBeat(clip) });
   }
   items.push('-', { label: 'Eliminar', kbd: 'Supr', danger: true, action: deleteSelected });
   ctxMenu(e.clientX, e.clientY, items);
@@ -1400,6 +1455,7 @@ function exportProjectState() {
   if (state.viralis) o.viralis = state.viralis;
   if (state.carousel) o.carousel = state.carousel;
   if (state.publicacion) o.publicacion = state.publicacion;
+  if (state.beats && state.beats.length) o.beats = state.beats;
   return o;
 }
 async function saveProject(silent, rename = false) {
@@ -1423,7 +1479,7 @@ async function hydrateMedia() {
 function loadProjectObject(project, filePath, { keepView = false } = {}) {
   const keepT = playT, keepPPS = PPS, keepScroll = $('#tlScroll').scrollLeft;
   pause();
-  Object.assign(state, { texts: [], captions: null, script: null, narrationPlan: null, fx: [], version: null, viralis: null, carousel: null, publicacion: null, ...project, sel: null, filePath: filePath || null });
+  Object.assign(state, { texts: [], captions: null, script: null, narrationPlan: null, fx: [], version: null, viralis: null, carousel: null, publicacion: null, beats: null, ...project, sel: null, filePath: filePath || null });
   lastSpans = SH ? SH.clipSpans(state.video || []) : {};
   delete state._thumb; delete state._previewOf;
   if (!state.audioLanes || !state.audioLanes.length) state.audioLanes = [[], []];
@@ -2094,7 +2150,7 @@ function createNewProject() {
   const name = $('#newName').value.trim() || 'Mi vídeo';
   const [w, h] = $('#newAspect').value.split('x').map(Number);
   pause();
-  Object.assign(state, { name, settings: { width: w, height: h, fps: 30, fit: 'contain' }, media: {}, video: [], audioLanes: [[], []], texts: [], fx: [], captions: null, script: null, sel: null, filePath: null, version: null, viralis: null, carousel: null, publicacion: null });
+  Object.assign(state, { name, settings: { width: w, height: h, fps: 30, fit: 'contain' }, media: {}, video: [], audioLanes: [[], []], texts: [], fx: [], captions: null, script: null, sel: null, filePath: null, version: null, viralis: null, carousel: null, publicacion: null, beats: null });
   lastSpans = {}; refreshSidePanels();
   previewingVersion = null; $('#verPreview').classList.add('hidden'); updateVersionChip(); renderFxPanel();
   $('#newDialog').classList.add('hidden');

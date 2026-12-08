@@ -631,3 +631,6 @@ kbd { display: inline-block; min-width: 18px; text-align: center; padding: 1px 6
 .quick-acts { display: flex; flex-wrap: wrap; gap: 6px; }
 .quick-acts button { padding: 6px 10px; font-size: 12px; border-radius: 8px; background: #1a1d26; border: 1px solid #2a2f3d; color: var(--text, #e8e8ee); }
 .quick-acts button:hover { border-color: var(--accent); color: #fff; }
+.beat-marks { position: absolute; inset: 0; pointer-events: none; z-index: 1; }
+.beat-marks i { position: absolute; top: 0; bottom: 0; width: 1px; background: rgba(255, 196, 0, .22); }
+.quick-acts button.accent { border-color: #6b5a1f; color: #ffd76a; }
