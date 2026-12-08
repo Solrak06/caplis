@@ -998,9 +998,11 @@ async function removeSilences(kind, c, lane) {
   const removed = (c.out - c.in) - keep.reduce((t, [a, b]) => t + b - a, 0);
   if (!sil.length || removed < 0.3 || !keep.length) { toast('No hay silencios largos que quitar en este clip.'); return; }
   if (kind === 'video') {
-    const i = state.video.indexOf(c);
-    const parts = keep.map(([a, b], k) => ({ ...structuredClone(c), id: k ? uid() : c.id, in: a, out: b, transition: k ? null : c.transition }));
-    state.video.splice(i, 1, ...parts);
+    // cada hueco se quita «en cadena»: subtítulos, textos y voces de después se adelantan con el vídeo
+    const S = videoStart(c.id), sp = c.speed || 1, cin = c.in, gaps = [];
+    let prev = c.in; for (const [a, b] of keep) { if (a > prev + 0.01) gaps.push([prev, a]); prev = b; }
+    if (c.out > prev + 0.01) gaps.push([prev, c.out]);
+    for (const [x, y] of gaps.reverse()) rippleCut(S + (x - cin) / sp, S + (y - cin) / sp);
   } else {
     const L = state.audioLanes[lane]; const i = L.indexOf(c); let t = c.start;
     const parts = keep.map(([a, b], k) => { const p = { ...structuredClone(c), id: k ? uid() : c.id, in: a, out: b, start: t, fadeIn: k ? 0 : c.fadeIn, fadeOut: k === keep.length - 1 ? c.fadeOut : 0 }; t += b - a; return p; });
