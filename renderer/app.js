@@ -1162,13 +1162,13 @@ async function freezeFrame() {
 // Hashtags sin IA externa: las palabras con más peso de los subtítulos, textos y nombre del proyecto + los de la red.
 const STOP_ES = new Set('para pero porque como cuando donde este esta esto estos estas aqui alli algo alguien todo todos toda todas muy mucho mucha poco otra otro otros otras entre desde hasta sobre sino tambien solo cada nada ahora luego bueno vale pues entonces aunque mientras despues antes siempre nunca tiene tienen tengo hacer hace hecho hemos habia haber estar estoy estamos eres ser somos fue fueron sido vamos vais van voy dice dicho cosa cosas veces mismo misma ellos ellas nosotros vosotros usted ustedes nuestro nuestra vuestro suyo suya mio tuyo esos esas aquel aquella menos mejor peor pasa pasar paso tanto tanta bien hola gracias claro that this with from have your what just like'.split(' '));
 function suggestHashtags() {
-  const src = [...((state.captions && state.captions.items) || []).map((c) => c.text), ...(state.texts || []).filter((t) => !t.img).map((t) => t.text), (state.name || '').replace(/\d+/g, '')].join(' ');
+  const src = [...((state.captions && state.captions.items) || []).map((c) => c.text), ...(state.texts || []).filter((t) => !t.img).map((t) => t.text), (state.name || '').replace(/\d+/g, ''), ...state.video.map((c) => ((state.media[c.mediaId] || {}).name || '').replace(/\.[^.]+$/, '').replace(/[\d_-]+/g, ' '))].join(' ');
   const cnt = new Map();
   for (const w of src.toLowerCase().normalize('NFC').match(/[a-záéíóúüñ]{4,}/g) || []) if (!(w.length >= 6 && /(amos|emos|imos|áis|éis|aos|eos)$/.test(w)) && !STOP_ES.has(w.normalize('NFD').replace(/[\u0300-\u036f]/g, ''))) cnt.set(w, (cnt.get(w) || 0) + 1);
   const words = [...cnt].sort((a, b) => b[1] - a[1] || b[0].length - a[0].length).slice(0, 6).map(([w]) => '#' + w);
   if (!words.length) return [];
-  const vert = state.settings.height > state.settings.width;
-  return [...words, ...(vert ? ['#reels', '#tiktok'] : ['#youtube'])];
+  const { width: w, height: h } = state.settings; // los de la red, según el formato
+  return [...words, ...(h > w * 1.4 ? ['#reels', '#tiktok', '#parati'] : h >= w ? ['#instagram', '#reels'] : ['#youtube', '#video'])];
 }
 // Transición de entrada de un clip (con el anterior); '' = corte seco
 function setTransition(c, type) {
