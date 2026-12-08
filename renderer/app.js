@@ -253,6 +253,7 @@ function makeClipEl(clip, kind, lane) {
   if (kind === 'video' && clip.transition && clip.transition.type) inner += `<div class="trans" style="width:${Math.max(6, clip.transition.dur * PPS)}px"></div>`;
   const badges = [];
   if (clip.speed && clip.speed !== 1) badges.push(String(clip.speed).replace('.', ',') + '×');
+  if (clip.rotate) badges.push('↻ ' + clip.rotate + '°');
   if (clip.enhanced) badges.push('✦ mejorado');
   if (role === 'music' && clip.ducking) badges.push('baja con la voz');
   if (missingMedia.includes(clip.mediaId)) badges.push('⚠ falta el archivo');
@@ -675,7 +676,7 @@ function renderInspector() {
   }
 }
 function renderProjectInspector(box) {
-  $('#inspTitle').textContent = 'Proyecto';
+  $('#inspTitle').textContent = 'Formato del proyecto'; // mismo nombre que el botón y la ayuda
   const nTexts = (state.texts || []).length, nCaps = (state.captions && state.captions.items || []).length;
   box.innerHTML = `
     <div class="group">
@@ -1052,9 +1053,10 @@ function ctxMenu(x, y, items) {
   const r = m.getBoundingClientRect();
   m.style.left = Math.min(x, window.innerWidth - r.width - 8) + 'px';
   m.style.top = Math.min(y, window.innerHeight - r.height - 8) + 'px';
-  function close() { m.remove(); document.removeEventListener('mousedown', outside, true); window.removeEventListener('blur', close); }
+  function close() { m.remove(); document.removeEventListener('mousedown', outside, true); window.removeEventListener('blur', close); document.removeEventListener('keydown', onEsc, true); }
   function outside(e) { if (!m.contains(e.target)) close(); }
-  setTimeout(() => { document.addEventListener('mousedown', outside, true); window.addEventListener('blur', close); }, 0);
+  function onEsc(e) { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); } }
+  setTimeout(() => { document.addEventListener('mousedown', outside, true); window.addEventListener('blur', close); document.addEventListener('keydown', onEsc, true); }, 0);
 }
 function duplicateSelected() {
   const s = state.sel; if (!s) { toast('Selecciona un clip para duplicarlo.'); return; }
@@ -1437,6 +1439,7 @@ function clipContextMenu(e, clip, kind, lane) {
     if (m.hasAudio) items.push({ label: 'Quitar silencios (cortes automáticos)', action: () => removeSilences('video', clip) });
     items.push('-'); // grupos: tiempo · sonido · imagen y automático
     items.push({ label: 'Arreglar luz y color', action: () => autoLightClips(sameSource(clip)), title: 'Lo corrige solo si está oscuro, quemado o apagado' });
+    items.push({ label: 'Girar ↻' + (clip.rotate ? ` (ahora ${clip.rotate}°)` : ''), title: 'Gira el clip 90° (para vídeos grabados de lado)', action: () => { clip.rotate = ((clip.rotate || 0) + 90) % 360 || undefined; renderAll(); setPlayhead(); snapshot(); toast(clip.rotate ? `Girado ${clip.rotate}°. Si queda al revés, gíralo otra vez.` : 'Vuelve a estar como se grabó.'); } });
     if (m.kind === 'video' && (clip.out - clip.in) / (clip.speed || 1) > 45) items.push({ label: 'Resumen automático (lo mejor, 30 s)', action: () => highlightClip(clip, 30), title: 'Se queda con los momentos de más energía (risas, gritos, acción) y quita el resto' });
     if (m.kind === 'video' && clip.out - clip.in > 3) items.push({ label: 'Cortar en cada cambio de escena', action: () => splitScenes(clip) });
     if (m.kind === 'video' && state.video.length > 1) items.push({ label: 'Poner encima, en pequeño (tu cámara)', action: () => clipToOverlay(clip), title: 'Saca este clip de la pista y lo pone en un recuadro sobre el resto del vídeo' });
