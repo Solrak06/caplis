@@ -3233,6 +3233,10 @@ const cleanErr = (e) => {
   if (/EBUSY|EPERM|being used by another process/i.test(m)) return 'el archivo está abierto en otro programa. Ciérralo y prueba otra vez.';
   if (/ENOSPC|No space left/i.test(m)) return 'no queda espacio en el disco.';
   if (/ENOENT/.test(m)) return 'no se encuentra el archivo (¿se ha movido o borrado?).';
+  if (/sali[oó] con c[oó]digo/.test(m)) { // ffmpeg falló: su última línea útil dice el porqué
+    const why = m.split(/\r?\n/).map((x) => x.trim()).filter((x) => x && !/salio con codigo|Conversion failed/i.test(x)).pop();
+    return 'el motor de vídeo no pudo terminar' + (why ? ` (${why.slice(0, 140)})` : '') + '.';
+  }
   const first = m.split(/\r?\n/).map((x) => x.trim()).filter(Boolean)[0] || m; // la salida larga de ffmpeg no cabe en un aviso
   return first.length > 200 ? first.slice(0, 200) + '…' : first;
 };
