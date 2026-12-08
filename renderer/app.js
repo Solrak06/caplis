@@ -2115,6 +2115,7 @@ function startDragText(e, t, el) {
 // ---------- Subtítulos ----------
 function initSubsPanel() {
   $('#btnTranscribe').onclick = runTranscribe;
+  $('#btnFillers').onclick = removeFillers;
   $('#btnTranscript').onclick = runTranscript;
   $$('#styleModePick button').forEach((b) => b.addEventListener('click', () => { $$('#styleModePick button').forEach((x) => x.classList.toggle('on', x === b)); $('#styleMode').value = b.dataset.v; if (b.dataset.v === 'palabra' && !$('#styleUpper').dataset.touched) $('#styleUpper').checked = true; captureStyle(); renderCaptionOverlay(); snapshot(); }));
   $('#styleUpper').addEventListener('change', (e) => { if (e.isTrusted) $('#styleUpper').dataset.touched = '1'; });
@@ -2187,6 +2188,42 @@ async function runTranscribe() {
     renderSubList(); renderAll(); snapshot();
     toast(state.captions.items.length ? `${state.captions.items.length} subtítulos listos: ya se ven en el vídeo. Corrige el texto en la lista de abajo; saldrán en el MP4.` : 'No se ha entendido ninguna frase. ¿Hay voz en el audio elegido?');
   } catch (e) { hideJob(); toast('Error al transcribir: ' + e.message, { err: true }); }
+}
+// Muletillas: sonidos de duda sin significado. «e» sola o «este» no entran (son palabras de verdad).
+const FILLER = /^(e+h+m*|e+m+|e{2,}|m{2,}h*|h+m+|u+h+m*|u+m+|a+h{2,})$/;
+const fillerWord = (w) => FILLER.test(String(w || '').toLowerCase().replace(/[^a-záéíóúüñ]/g, ''));
+async function removeFillers() {
+  if (!state.video.length) { toast('Primero pon algún vídeo en la línea de tiempo.'); return; }
+  if (!(await caplis.subsAvailable())) { toast('Para esto hacen falta los subtítulos automáticos: instálalos en Tu equipo (pantalla de inicio).', { err: true }); return; }
+  let words = [];
+  try {
+    showJob('Buscando «eh», «em»… en el montaje', false);
+    const res = await caplis.transcribe({ project: exportProject(), model: $('#subModel').value, lang: $('#subLang').value, maxchars: 42, prompt: 'Eh... em, mmm, bueno, eh, o sea, em... vale.' });
+    hideJob();
+    for (const sg of res.segments || []) for (const w of sg.words || []) words.push(w);
+  } catch (e) { hideJob(); toast('No se ha podido escuchar el audio: ' + e.message, { err: true }); return; }
+  const ranges = [];
+  words.forEach((w, i) => {
+    if (!fillerWord(w.w)) return;
+    // se lleva también la pausa de duda que la rodea (si es corta), dejando un respiro mínimo
+    const pe = i ? words[i - 1].e : 0, ns = i < words.length - 1 ? words[i + 1].s : Infinity;
+    const a = w.s - pe < 0.4 ? pe + 0.04 : w.s - 0.04, b = ns - w.e < 0.6 ? ns - 0.04 : w.e + 0.1;
+    if (b - a < 0.08) return;
+    const last = ranges[ranges.length - 1];
+    if (last && a <= last[1] + 0.05) last[1] = b; else ranges.push([a, b]);
+  });
+  if (!ranges.length) { toast('No he oído muletillas («eh», «em»…). ¡Hablas limpio!'); return; }
+  // quitarlas también del texto de los subtítulos que ya hubiera
+  if (state.captions && state.captions.items) state.captions.items = state.captions.items.map((c) => {
+    const ws = String(c.text).split(/\s+/), keep = ws.map((x) => !fillerWord(x));
+    if (keep.every(Boolean)) return c;
+    const text = ws.filter((_, i) => keep[i]).join(' ').replace(/^[,.\s]+/, '');
+    return { ...c, text: text.charAt(0).toUpperCase() + text.slice(1), words: c.words && c.words.length === ws.length ? c.words.filter((_, i) => keep[i]) : c.words };
+  }).filter((c) => String(c.text).trim());
+  let total = 0;
+  for (const [a, b] of ranges.reverse()) total += rippleCut(a, b) || 0;
+  renderAll(); renderSubList(); setPlayhead(); snapshot();
+  toast(`${ranges.length} muletilla${ranges.length === 1 ? '' : 's'} fuera (${total.toFixed(1)} s). Ctrl+Z para deshacer.`);
 }
 async function runTranscript() {
   if (!(await caplis.subsAvailable())) { toast('faster-whisper no está instalado. Ejecuta: pip install faster-whisper', { err: true }); return; }

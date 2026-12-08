@@ -25,6 +25,7 @@ def main():
     ap.add_argument('--lang', default='auto')
     ap.add_argument('--output', required=True)
     ap.add_argument('--maxchars', type=int, default=42)
+    ap.add_argument('--prompt', default='')  # texto inicial: con muletillas, Whisper las escribe (para quitarlas)
     a = ap.parse_args()
 
     try:
@@ -45,6 +46,7 @@ def main():
         audio, language=lang, vad_filter=True,
         vad_parameters=dict(min_silence_duration_ms=400),
         word_timestamps=True, beam_size=5,
+        initial_prompt=(a.prompt or None),
     )
 
     total = max(0.1, info.duration)
