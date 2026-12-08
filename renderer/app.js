@@ -552,7 +552,7 @@ function renderInspector() {
         ${isV && m.hasAudio && !c.muted ? '<button data-act="detach" title="Pasa el sonido a una pista de audio para moverlo o recortarlo aparte">Separar audio</button>' : ''}
         ${isV && m.kind === 'video' ? '<button data-act="freeze" title="Deja la imagen quieta 2 segundos en el cursor">Congelar imagen</button>' : ''}
         ${isV && m.kind === 'video' && (c.out - c.in) / (c.speed || 1) > 45 ? '<button data-act="hl" class="accent" title="Se queda con los momentos de más energía (risas, gritos, acción) y quita el resto. Ctrl+Z lo deshace">✨ Resumen de 30 s</button>' : ''}
-        ${isV && m.kind === 'video' && c.out - c.in > 10 ? `<button data-act="scenes" title="Corta el clip en cada cambio de plano">Dividir por escenas</button>` : ''}
+        ${isV && m.kind === 'video' && c.out - c.in > 10 ? `<button data-act="scenes" title="Busca dónde cambia la imagen (otro plano, otra toma) y corta ahí el clip. Para cortar donde tú quieras usa Dividir (tecla S)">✂ Cortar en cada cambio de escena</button>` : ''}
         ${isV ? `<button data-act="rot" title="Gira el clip 90° (para vídeos grabados de lado)">Girar ↻${c.rotate ? ' (' + c.rotate + '°)' : ''}</button>` : ''}
         ${isV && m.kind === 'video' && state.video.length > 1 ? '<button data-act="pip" title="Lo saca de la pista y lo pone en un recuadro sobre el resto (tu cámara, una reacción)">Poner encima</button>' : ''}
         <button data-act="dup" title="Ctrl+D">Duplicar</button>
@@ -1403,7 +1403,7 @@ function clipContextMenu(e, clip, kind, lane) {
     items.push('-'); // grupos: tiempo · sonido · imagen y automático
     items.push({ label: 'Arreglar luz y color', action: () => autoLightClips(sameSource(clip)), title: 'Lo corrige solo si está oscuro, quemado o apagado' });
     if (m.kind === 'video' && (clip.out - clip.in) / (clip.speed || 1) > 45) items.push({ label: 'Resumen automático (lo mejor, 30 s)', action: () => highlightClip(clip, 30), title: 'Se queda con los momentos de más energía (risas, gritos, acción) y quita el resto' });
-    if (m.kind === 'video' && clip.out - clip.in > 3) items.push({ label: 'Dividir por escenas (cada cambio de plano)', action: () => splitScenes(clip) });
+    if (m.kind === 'video' && clip.out - clip.in > 3) items.push({ label: 'Cortar en cada cambio de escena', action: () => splitScenes(clip) });
     if (m.kind === 'video' && state.video.length > 1) items.push({ label: 'Poner encima, en pequeño (tu cámara)', action: () => clipToOverlay(clip), title: 'Saca este clip de la pista y lo pone en un recuadro sobre el resto del vídeo' });
     items.push({ label: 'Guardar esta imagen (miniatura)', action: () => { seek(tAt); exportFrameAtCursor(); }, title: 'Guarda como PNG el fotograma que hay aquí, con textos y look, para usarlo de miniatura' });
     items.push({ label: 'Color y movimiento…', action: () => { openTab('fx'); renderFxPanel(); } });

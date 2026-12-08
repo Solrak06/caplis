@@ -46,7 +46,7 @@ Pulsa **F1** dentro del programa para ver la guía y todos los atajos.
 - **Voz o música, sola**: al soltar un audio, escucha si es una voz o música y lo pone en su pista; la música baja
   sola cuando hablas.
 - **Sin ruido**: limpia una voz grabada con viento, tráfico o eco. **Narrar** convierte texto en voz.
-- **Dividir por escenas** (un clip por cada cambio de plano) y **cortes al ritmo** de la música.
+- **Cortar en cada cambio de escena** (un clip por cada cambio de plano) y **cortes al ritmo** de la música.
 
 ### Editar
 
