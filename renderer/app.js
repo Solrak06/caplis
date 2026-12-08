@@ -1265,6 +1265,7 @@ async function cutsToBeat(music) {
 // Cámara lenta de un trozo: corta ~1 s del clip desde el cursor y lo pone a la mitad de velocidad (lo de detrás se mueve).
 function slowHere(c, tAt, secs = 1) {
   const S = videoStart(c.id), sp = c.speed || 1, idx = state.video.indexOf(c); if (idx < 0) return;
+  if (sp <= 0.3) { toast('Este clip ya va a cámara lenta (' + sp + '×).'); return; }
   let a = c.in + Math.max(0, tAt - S) * sp; const b = Math.min(c.out, a + secs * sp);
   if (a - c.in < 0.1) a = c.in;
   if (b - a < 0.2) { toast('Pon el cursor un poco antes del final del clip.'); return; }
@@ -1275,7 +1276,7 @@ function slowHere(c, tAt, secs = 1) {
   if (c.out - b > 0.05) parts.push({ ...structuredClone(c), id: uid(), in: b, transition: null });
   state.video.splice(idx, 1, ...parts);
   lastSpans = SH ? SH.clipSpans(state.video) : {}; // el corte no mueve nada; solo el cambio de velocidad
-  speedRipple(mid, () => { mid.speed = sp * 0.5; });
+  speedRipple(mid, () => { mid.speed = Math.max(0.25, sp * 0.5); });
   select('video', mid.id); renderAll(); setPlayhead(); snapshot();
   toast('Cámara lenta: ese trozo va a mitad de velocidad. Cambia la velocidad en el panel del clip o Ctrl+Z para quitarla.');
 }
