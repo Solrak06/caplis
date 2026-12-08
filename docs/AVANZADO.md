@@ -43,12 +43,12 @@ Guía del conector para Claude: [CONECTOR.md](CONECTOR.md) (`build`, `get`, `edi
   (`apply_style`).
 
 ## Repertorio de efectos (lo que ves en la previa es lo que sale en el MP4)
-- **16 looks de color**: cine, cálido, frío, drama, épico, B/N, noir, vintage, sepia, vivo, desvaído, terror, neón, sueño, VHS…
+- **25 looks de color**: cine, cálido, frío, drama, épico, B/N, noir, vintage, sepia, vivo, desvaído, terror, neón, sueño, VHS…
 - **Ajustes por clip**: brillo, contraste, saturación, temperatura, tono, sepia, viñeta, desenfoque, grano, nitidez.
 - **Movimiento**: Ken Burns (acercar/alejar), paneos, cámara en mano, latido, golpe de zoom; aparecer/fundir a negro.
 - **Impactos en el tiempo** (pista «Efectos»): flash, golpe a negro, sacudida, zoom golpe, glitch, separación RGB, B/N,
   negativo, desenfoque y túnel.
-- **44 transiciones** (fundidos, barridos, deslizar, empujes, iris, radial, zoom, pixelar, persianas, viento…), con vista
+- **42 transiciones** (fundidos, barridos, deslizar, empujes, iris, radial, zoom, pixelar, persianas, viento…), con vista
   previa real entre los dos planos.
 - **Efectos de audio por clip**: teléfono, radio, bajo el agua, lejano, eco, sala, catedral, graves, brillo, megáfono,
   robot y panorama (WebAudio en la previa, ffmpeg al exportar).

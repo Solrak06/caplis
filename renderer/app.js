@@ -287,7 +287,7 @@ function makeJoinEl(prev, c) {
     const known = JOIN_TYPES.some(([v]) => v === cur);
     const items = JOIN_TYPES.map(([v, l]) => ({ label: (v === cur ? '✓ ' : ' ') + l, action: () => { setTransition(c, v); if (v) toast(`${l} entre «${nm(prev)}» y «${nm(c)}». Ctrl+Z para quitarlo.`); } }));
     if (has && !known) items.unshift({ label: '✓ ' + trName(c), action: () => {} });
-    items.push('-', { label: 'Más transiciones y duración…', title: 'Las 44 transiciones y cuánto dura', action: () => { select('video', c.id); setTimeout(() => { const s = $('#insTrans'); if (s) { s.scrollIntoView({ block: 'center' }); s.focus(); } }, 60); } });
+    items.push('-', { label: 'Más transiciones y duración…', title: 'Las 42 transiciones y cuánto dura', action: () => { select('video', c.id); setTimeout(() => { const s = $('#insTrans'); if (s) { s.scrollIntoView({ block: 'center' }); s.focus(); } }, 60); } });
     const r = b.getBoundingClientRect(); ctxMenu(r.left, r.bottom + 4, items);
   });
   return b;
@@ -2228,7 +2228,7 @@ async function addImageOverlay(pathArg) {
 function fillImgEditor(t) {
   $('#imgEditor').classList.remove('hidden'); setTimeout(() => $('#imgEditor').scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 30);
   const mm = state.media[t.img] || {}; $('#imName').textContent = (mm.kind === 'video' ? '🎥 ' : '') + (mm.name || 'Imagen');
-  $('#imStart').value = t.start.toFixed(1); $('#imDur').value = (t.end - t.start).toFixed(1);
+  $('#imStart').value = t.start.toFixed(1).replace('.', ','); $('#imDur').value = (t.end - t.start).toFixed(1).replace('.', ',');
   $('#imSize').value = Math.round((t.w ?? 0.25) * 100); $('#imOpacity').value = Math.round((t.opacity ?? 1) * 100);
   $('#imKeyWrap').classList.toggle('hidden', mm.kind !== 'video'); $('#imKey').checked = !!t.key;
   $$('#imPos button').forEach((b) => b.classList.toggle('on', Math.abs(+b.dataset.x - (t.x ?? 0.5)) < 0.04 && Math.abs(+b.dataset.y - (t.y ?? 0.5)) < 0.04));
@@ -2288,7 +2288,7 @@ function selectText(id) {
   if (t.img) { $('#textEditor').classList.add('hidden'); fillImgEditor(t); renderTextList(); renderTextLayer(); renderTracks(); return; }
   $('#imgEditor').classList.add('hidden');
   $('#textEditor').classList.remove('hidden');
-  $('#txText').value = t.text; $('#txStart').value = t.start.toFixed(1); $('#txDur').value = (t.end - t.start).toFixed(1);
+  $('#txText').value = t.text; $('#txStart').value = t.start.toFixed(1).replace('.', ','); $('#txDur').value = (t.end - t.start).toFixed(1).replace('.', ',');
   $('#txSize').value = t.size; $('#txAnim').value = t.anim || 'none'; $('#txColor').value = '#' + t.color; $('#txOutline').value = '#' + t.outline;
   $('#txFont').value = t.font || 'Arial';
   $('#txBoxOn').checked = !!(t.box && t.box !== 'none'); if (t.box && t.box !== 'none') $('#txBox').value = '#' + t.box;

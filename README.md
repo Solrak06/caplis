@@ -56,8 +56,8 @@ Pulsa **F1** dentro del programa para ver la guía y todos los atajos.
   velocidad, subtítulos, voces y textos se mueven con el vídeo.
 - **Imagen o vídeo encima**: tu logo (un PNG va solo a una esquina libre), una pegatina, o tu cámara/una reacción en
   pequeño con su sonido; pantalla verde incluida.
-- **Textos animados** con plantillas y fila de emojis (y **pantalla final**: con el cursor al final, el texto va después del vídeo sobre la última imagen quieta); **16 looks de color** que se prueban pasando el ratón,
-  44 transiciones, impactos (flash, zoom, sacudida…) y **zoom** fijo por clip.
+- **Textos animados** con plantillas y fila de emojis (y **pantalla final**: con el cursor al final, el texto va después del vídeo sobre la última imagen quieta); **25 looks de color** que se prueban pasando el ratón,
+  42 transiciones, impactos (flash, zoom, sacudida…) y **zoom** fijo por clip.
 - **Grabar voz** con el micrófono mientras ves el vídeo, o que una **voz automática** lea tu texto (Narrar); te dice
   cuánto durará y, si se pasa, alarga el vídeo.
 - **Fotos**: duración de cada una (o todas iguales), con movimiento suave, y **cambio de foto al ritmo** de la música.
