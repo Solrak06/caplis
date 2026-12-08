@@ -209,6 +209,7 @@
 
       <section class="panel hidden" data-panel="text">
         <div class="panel-head"><h2>Texto</h2></div>
+<div id="txCarNote" class="target hidden">Es un carrusel: el texto de cada foto se escribe en <a id="txCarGo">Carrusel</a> → elige la diapositiva → «Texto de esta foto». Aquí solo añade textos de más.</div>
         <p class="muted small">Elige una plantilla: se añade en el cursor. Arrastra el texto en el visor para moverlo.</p>
         <button id="btnAddImg" class="ghost add-img"><svg class="ic"><use href="#i-plus"/></svg> Imagen o vídeo encima: logo, pegatina, tu cámara…</button>
         <div id="txTemplates" class="templates"></div>
@@ -429,7 +430,7 @@
           <div id="recLive" class="rec-live hidden"><span class="rec-dot"></span> Grabando <b id="recTime">0:00</b></div>
           <div id="stageEmpty" class="stage-empty">
             <div><svg class="ic big"><use href="#i-media"/></svg></div>
-            Importa clips y arrástralos a la línea de tiempo
+            <span id="stageEmptyTxt">Importa clips y arrástralos a la línea de tiempo</span>
           </div>
           <!-- Barra de reproducción sobre el vídeo (aparece al pasar el ratón) -->
           <div id="scrub" class="scrub">

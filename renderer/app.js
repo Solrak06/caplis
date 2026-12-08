@@ -499,6 +499,7 @@ function fxSummary(fx) {
   if (fx.fadeIn) p.push('aparece de negro'); if (fx.fadeOut) p.push('se funde a negro');
   return p.length ? p.map((x) => `<span class="chip">${esc(x)}</span>`).join('') : '<span class="muted small">Natural, sin movimiento</span>';
 }
+document.addEventListener('click', (e) => { if (e.target && e.target.id === 'txCarGo') openTab('carousel'); });
 function openTab(name) { const b = $(`.tabs button[data-tab="${name}"]`); if (b && !b.classList.contains('active')) b.click(); }
 const ASPECTS = [['1920x1080', '16:9', 'YouTube'], ['1080x1920', '9:16', 'Reels · TikTok'], ['1080x1080', '1:1', 'Cuadrado'], ['1080x1350', '4:5', 'Instagram']];
 function renderInspector() {
@@ -705,6 +706,8 @@ function setPlayhead() {
   // justo al final se sigue viendo el último fotograma (no un visor negro)
   const lastV = state.video[state.video.length - 1], hit = clipAt(t) || (lastV && t >= videoDur() - 0.05 && t <= videoDur() + 0.05 ? { c: lastV, local: Math.max(lastV.in, lastV.out - 0.04) } : null);
   $('#stageEmpty').classList.toggle('hidden', state.video.length > 0);
+  if (!state.video.length) { $('#stageEmptyTxt').textContent = state.carousel ? 'Pulsa «+ Imágenes» en el panel Carrusel (a la izquierda) para meter tus fotos' : 'Importa clips y arrástralos a la línea de tiempo'; $('#txCarNote').classList.toggle('hidden', !state.carousel); }
+  else $('#txCarNote').classList.toggle('hidden', !state.carousel);
   previewEffects(t, hit);
   drawBgBlur(hit);
   if (hit) {
@@ -722,8 +725,8 @@ function setPlayhead() {
     const useOverride = !!hit.c.audioOverride;
     preview.muted = previewMuted || !!hit.c.muted || useOverride;
     preview.volume = clamp((hit.c.volume ?? 1) * previewVol, 0, 1);
-    if (m.kind === 'image') { preview.poster = m.thumb || ''; }
-  } else { activeClipId = null; if (preview.dataset.src) { preview.removeAttribute('src'); preview.load(); preview.dataset.src = ''; } }
+    if (m.kind === 'image') { preview.poster = m.thumb || ''; } else preview.removeAttribute('poster');
+  } else { activeClipId = null; preview.removeAttribute('poster'); if (preview.dataset.src) { preview.removeAttribute('src'); preview.load(); preview.dataset.src = ''; } }
   syncPreviewAudio();
   highlightCurrentSub();
 }
@@ -3094,7 +3097,7 @@ const SLIDE_FIELDS = {
   cita: [['quote', 'Cita', 3], ['author', 'Autor']],
   dato: [['number', 'Cifra'], ['body', 'Explicación', 2]],
   cta: [['title', 'Titular'], ['body', 'Llamada a la acción', 2]],
-  imagen: [['caption', 'Pie (opcional)', 2]],
+  imagen: [['caption', 'Texto de esta foto (opcional)', 2]],
 };
 const slideItems = () => SH.layoutVideo(state.video).items;
 const currentSlide = () => (state.video.length ? SH.clipIndexAt(state.video, playT + 0.001) : -1);
