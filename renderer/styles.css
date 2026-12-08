@@ -656,3 +656,5 @@ kbd { display: inline-block; min-width: 18px; text-align: center; padding: 1px 6
 .img-ed-name { font-weight: 600; margin-bottom: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .seg.pos9 { display: grid; grid-template-columns: repeat(7, 1fr); }
 .seg.pos9 button { padding: 6px 0; }
+.media-item .ontop { position: absolute; left: 31px; top: 5px; width: 22px; height: 22px; padding: 0; font-size: 13px; opacity: 0; background: #000a; color: #fff; border: 1px solid #fff3; border-radius: 6px; }
+.media-item:hover .ontop { opacity: 1; }
