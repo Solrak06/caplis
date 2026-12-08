@@ -490,6 +490,7 @@ function openTab(name) { const b = $(`.tabs button[data-tab="${name}"]`); if (b 
 const ASPECTS = [['1920x1080', '16:9', 'YouTube'], ['1080x1920', '9:16', 'Reels · TikTok'], ['1080x1080', '1:1', 'Cuadrado'], ['1080x1350', '4:5', 'Instagram']];
 function renderInspector() {
   const box = $('#inspector'); const c = selectedClip();
+  const back = $('#inspBack'); if (back) { back.classList.toggle('hidden', !c); back.onclick = () => { state.sel = null; renderAll(); }; }
   if (!c) { renderProjectInspector(box); return; }
   const m = state.media[c.mediaId] || {};
   const isV = state.sel.kind === 'video';
@@ -673,7 +674,8 @@ function setPlayhead() {
   const pct = clamp(t / total, 0, 1) * 100;
   $('#scrubFill').style.width = pct + '%'; $('#scrubKnob').style.left = pct + '%';
   renderCaptionOverlay(); renderTextLayer(); renderPip();
-  const hit = clipAt(t);
+  // justo al final se sigue viendo el último fotograma (no un visor negro)
+  const lastV = state.video[state.video.length - 1], hit = clipAt(t) || (lastV && t >= videoDur() - 0.05 && t <= videoDur() + 0.05 ? { c: lastV, local: Math.max(lastV.in, lastV.out - 0.04) } : null);
   $('#stageEmpty').classList.toggle('hidden', state.video.length > 0);
   previewEffects(t, hit);
   drawBgBlur(hit);
@@ -1915,11 +1917,19 @@ async function addLibraryAudio(p, at = null, folder = '', laneWanted = null) {
   let info; try { info = await importMedia(p); } catch (e) { toast('No se pudo añadir: ' + cleanErr(e), { err: true }); return; }
   state.media[info.path] = info;
   const music = ES_MUSICA.test(folder || '') || ES_MUSICA.test(info.name) || info.isMusic;
-  const start = at == null ? snapTime(playT) : snapTime(at);
+  // la primera música del proyecto va desde el principio (o si se suelta cerca de él)
+  const firstMusic = music && !state.audioLanes.some((l) => l.some((c) => roleOf(c) === 'music'));
+  let start = at == null ? snapTime(playT) : snapTime(at);
+  if (music && ((firstMusic && at == null) || start < 1.5)) start = 0;
   const busy = (l) => state.audioLanes[l] && state.audioLanes[l].some((c) => start < c.start + (c.out - c.in) && start + info.duration > c.start);
   const lane = laneWanted != null && !busy(laneWanted) ? laneWanted : freeLaneAt(start, info.duration);
-  state.audioLanes[lane].push({ id: uid(), mediaId: info.path, in: 0, out: info.duration, start, volume: music ? 0.5 : 1, fadeIn: 0, fadeOut: music ? 1 : 0, ...(music ? { role: 'music', ducking: true } : { role: 'sfx' }) });
-  renderAll(); snapshot(); toast((music ? 'Música' : 'Sonido') + ' añadid' + (music ? 'a' : 'o') + ' en ' + fmtShort(start) + (music ? ' (baja sola cuando hay voz).' : '.'));
+  const clip = { id: uid(), mediaId: info.path, in: 0, out: info.duration, start, volume: music ? 0.5 : 1, fadeIn: 0, fadeOut: music ? 1 : 0, ...(music ? { role: 'music', ducking: true } : { role: 'sfx' }) };
+  state.audioLanes[lane].push(clip);
+  if (music) fitMusicToVideo();
+  renderAll(); snapshot();
+  const short = music && videoDur() - (start + info.duration) > 1;
+  toast((music ? 'Música' : 'Sonido') + ' añadid' + (music ? 'a' : 'o') + ' en ' + fmtShort(start) + (music ? (short ? `. Dura ${fmtShort(info.duration)} y tu vídeo ${fmtShort(videoDur())}.` : ' (baja sola cuando hay voz).') : '.'),
+    short ? { action: { label: 'Repetirla hasta el final', fn: () => { loopMusic(clip, lane); renderAll(); snapshot(); } }, ms: 9000 } : {});
 }
 // Carpetas de la biblioteca: el pack incluido y las del usuario
 function renderLibRoots() {
@@ -2011,12 +2021,14 @@ function initImgEditor() {
 function addText(tpl = 'simple') {
   state.texts = state.texts || [];
   const p = TEMPLATES[tpl] || TEMPLATES.simple || { text: 'Texto', size: 64, x: 0.5, y: 0.5, color: 'ffffff', outline: '000000', anim: 'fade', dur: 3 };
-  const start = Math.round(playT * 10) / 10;
+  // en el cursor; si está al final (o pasado), dentro del vídeo, para que se vea
+  const tot = totalDur(), start = Math.round((tot > 0.5 && playT > tot - 0.5 ? Math.max(0, tot - p.dur) : playT) * 10) / 10;
   const t = { id: uid(), text: p.text, start, end: start + p.dur, x: p.x, y: p.y, size: p.size, color: p.color, outline: p.outline, anim: p.anim, italic: !!p.italic };
   for (const k of ['font', 'box', 'glow']) if (p[k] != null) t[k] = p[k];
   state.texts.push(t); selectText(t.id); renderHeads(); renderTracks(); snapshot();
   seek(start + Math.min(0.6, (t.end - t.start) / 2)); // que se vea ya en el visor (la animación de entrada empieza invisible)
   setTimeout(() => { $('#textEditor').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); $('#txText').focus(); $('#txText').select(); }, 30);
+  toast('Texto añadido en ' + fmtShort(start) + ': escribe el tuyo en el recuadro de la izquierda.');
 }
 function selectText(id) {
   selText = id; const t = currentText(); if (!t) return;
