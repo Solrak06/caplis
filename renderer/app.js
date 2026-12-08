@@ -451,6 +451,19 @@ function renderInspector() {
       <div class="title">${esc(m.name || 'clip')}</div>
       <span class="chip">${fmtShort(dur)}</span>${c.enhanced ? '<span class="chip ok">voz mejorada</span>' : ''}
     </div>
+    <div class="group">
+      <div class="lbl">Herramientas rápidas</div>
+      <div class="quick-acts">
+        ${isV && m.hasAudio ? '<button data-act="sil" title="Detecta las pausas y las corta solo">Quitar silencios</button>' : ''}
+        ${!isV ? '<button data-act="sil" title="Detecta las pausas y las corta solo">Quitar silencios</button>' : ''}
+        ${isV && m.hasAudio && !c.muted ? '<button data-act="detach" title="Pasa el sonido a una pista de audio para moverlo o recortarlo aparte">Separar audio</button>' : ''}
+        ${isV && m.kind === 'video' ? '<button data-act="freeze" title="Deja la imagen quieta 2 segundos en el cursor">Congelar imagen</button>' : ''}
+        <button data-act="dup" title="Ctrl+D">Duplicar</button>
+        ${!isV && role === 'voice' ? '<button data-act="enh" title="Quita ruido y eco de la voz">Mejorar voz</button>' : ''}
+        ${!isV && role === 'music' && Math.max(...state.audioLanes.flat().filter((x) => x.mediaId === c.mediaId).map((x) => x.start + (x.out - x.in) / (x.speed || 1))) < videoDur() - 0.5 ? '<button data-act="loop" title="Repite la música seguida hasta que acabe el vídeo">Repetir hasta el final</button>' : ''}
+        ${!isV && role === 'music' ? '<button data-act="beat" class="accent" title="Detecta los golpes de la música y cuadra los cortes del vídeo con ellos">♪ Cortes al ritmo</button>' : ''}
+      </div>
+    </div>
     ${!isV ? `<div class="group">
       <div class="lbl">Tipo de audio</div>
       <div class="seg" id="insRole"><button data-v="voice">Voz</button><button data-v="music">Música</button><button data-v="sfx">Efecto</button></div>
@@ -482,19 +495,6 @@ function renderInspector() {
       <div class="row"><span>Aparición</span><input type="range" id="insFin" min="0" max="5" step="0.1" value="${c.fadeIn || 0}"><span class="val" id="insFinV">${(c.fadeIn || 0).toFixed(1)}s</span></div>
       <div class="row"><span>Desaparición</span><input type="range" id="insFout" min="0" max="5" step="0.1" value="${c.fadeOut || 0}"><span class="val" id="insFoutV">${(c.fadeOut || 0).toFixed(1)}s</span></div>
     </div>`}
-    <div class="group">
-      <div class="lbl">Herramientas rápidas</div>
-      <div class="quick-acts">
-        ${isV && m.hasAudio ? '<button data-act="sil" title="Detecta las pausas y las corta solo">Quitar silencios</button>' : ''}
-        ${!isV ? '<button data-act="sil" title="Detecta las pausas y las corta solo">Quitar silencios</button>' : ''}
-        ${isV && m.hasAudio && !c.muted ? '<button data-act="detach" title="Pasa el sonido a una pista de audio para moverlo o recortarlo aparte">Separar audio</button>' : ''}
-        ${isV && m.kind === 'video' ? '<button data-act="freeze" title="Deja la imagen quieta 2 segundos en el cursor">Congelar imagen</button>' : ''}
-        <button data-act="dup" title="Ctrl+D">Duplicar</button>
-        ${!isV && role === 'voice' ? '<button data-act="enh" title="Quita ruido y eco de la voz">Mejorar voz</button>' : ''}
-        ${!isV && role === 'music' && c.start + (c.out - c.in) / (c.speed || 1) < videoDur() - 0.5 ? '<button data-act="loop" title="Repite la música seguida hasta que acabe el vídeo">Repetir hasta el final</button>' : ''}
-        ${!isV && role === 'music' ? '<button data-act="beat" class="accent" title="Detecta los golpes de la música y cuadra los cortes del vídeo con ellos">♪ Cortes al ritmo</button>' : ''}
-      </div>
-    </div>
     <div class="group hint">${icon('cut')} <span class="kbd">S</span> dividir · <span class="kbd">Supr</span> eliminar · clic derecho en el clip: más opciones</div>`;
   $$('.quick-acts [data-act]', box).forEach((b) => b.onclick = () => ({
     sil: () => removeSilences(isV ? 'video' : 'audio', c, state.sel && state.sel.lane),
