@@ -249,7 +249,7 @@ function makeClipEl(clip, kind, lane) {
   if (missingMedia.includes(clip.mediaId)) badges.push('⚠ falta el archivo');
   if (clip.fx && CAT) { if (clip.fx.look && clip.fx.look !== 'none') badges.push(CAT.looks[clip.fx.look] || clip.fx.look); const mt = clip.fx.motion && (clip.fx.motion.type || clip.fx.motion); if (mt && mt !== 'none') badges.push('↗ ' + (CAT.motions[mt] ? CAT.motions[mt].name : mt)); }
   if (clip.afx && CAT) { const pr = clip.afx.preset || clip.afx; if (pr && pr !== 'none' && typeof pr === 'string') badges.push('♪ ' + (CAT.audioFx[pr] || pr)); }
-  inner += `<div class="label">${esc(m.name || 'clip')}</div>`;
+  inner += `<div class="label">${esc(kind === 'video' ? (m.name || 'clip') : niceSoundName(m.name || 'audio'))}</div>`;
   if (badges.length && dur * PPS > 120) inner += `<div class="badge">${badges.join(' · ')}</div>`;
   if (dur * PPS > 70) inner += `<div class="cdur">${fmtShort(dur)}</div>`;
   if (kind === 'audio') {
@@ -847,7 +847,7 @@ function play() {
 }
 function pause() { $('#stage').classList.add('paused-hint'); if (!playing) { stopPreviewAudio(); return; } playing = false; $('#btnPlay').classList.remove('playing'); cancelAnimationFrame(rafId); preview.pause(); previewB.pause(); for (const v of pipEls.values()) v.pause(); stopPreviewAudio(); flashBigPlay(); }
 function togglePlay() { playing ? pause() : play(); }
-function seek(t) { playT = clamp(t, 0, totalDur()); setPlayhead(); }
+function seek(t) { playT = clamp(t, 0, totalDur()); setPlayhead(); if ($('#tlScroll')) followPlayhead(); } // si el cursor salta fuera de la vista, la línea de tiempo lo sigue
 let bigT;
 function flashBigPlay() {
   const b = $('#bigPlay'); b.innerHTML = icon(playing ? 'play' : 'pause'); b.classList.add('show');
@@ -1923,6 +1923,8 @@ async function loadLibrary() {
 let libUso = {}, libFiltro = 'todas';
 const niceGroup = (n) => ({ musica: 'Música', interfaz: 'Interfaz (clics)', transiciones: 'Transiciones (whoosh)', golpes: 'Golpes', comedia: 'Comedia' })[n] || (n ? n[0].toUpperCase() + n.slice(1) : n);
 const ES_MUSICA = /(m[uú]sica|music|cancion|canci[oó]n|song|beat|track|loop|bgm|ost|tema|edit)/i;
+// nombre legible: «fs-118934-whoosh-boom-wav-1.wav» → «Whoosh boom»
+const niceSoundName = (n) => { const t = String(n || '').replace(/\.[^.]+$/, '').replace(/^(fs|freesound|mixkit|pixabay)[-_]\d+[-_]/i, '').replace(/[-_](wav|mp3|ogg|flac)([-_]\d+)?$/i, '').replace(/[-_]\d{3,}$/, '').replace(/[-_]+/g, ' ').trim(); return t ? t[0].toUpperCase() + t.slice(1) : n; };
 const esMusica = (it, g) => ES_MUSICA.test(g || '') || ES_MUSICA.test(it.name) || (libUso[it.path.toLowerCase()]?.uses || []).some((u) => u.role === 'music');
 function usoDe(it) { return (libUso[it.path.toLowerCase()] || {}).uses || []; }
 function pasaFiltro(it, g) {
@@ -1958,7 +1960,7 @@ function renderLibrary() {
       const us = usoDe(it);
       const badge = us.length ? `<span class="li-uso" title="${esc('Usada en:\n' + us.map((u) => '· ' + u.project + (u.role ? ' (' + u.role + ')' : '')).join('\n'))}">✓ ${us.length}</span>` : '<span class="li-uso nueva" title="Aún no se ha usado en ningún proyecto">nueva</span>';
       row.draggable = true; row.addEventListener('dragstart', (e) => { e.dataTransfer.setData('text/libpath', it.path); e.dataTransfer.setData('text/libfolder', g.name || ''); });
-      row.innerHTML = `<button class="li-play" title="${on ? 'Parar' : 'Escuchar'}">${icon(on ? 'pause' : 'play')}</button><span class="li-name" title="${esc(it.path)}">${esc(it.name.replace(/\.[^.]+$/, ''))}</span>${badge}<button class="li-add" title="Añadir en el cursor">${icon('plus')}</button>`;
+      row.innerHTML = `<button class="li-play" title="${on ? 'Parar' : 'Escuchar'}">${icon(on ? 'pause' : 'play')}</button><span class="li-name" title="${esc(it.path)}">${esc(niceSoundName(it.name))}</span>${badge}<button class="li-add" title="Añadir en el cursor">${icon('plus')}</button>`;
       $('.li-play', row).onclick = () => toggleLibPlay(it.path);
       $('.li-add', row).onclick = () => addLibraryAudio(it.path, null, g.name);
       list.append(row);
