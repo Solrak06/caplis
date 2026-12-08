@@ -98,7 +98,7 @@ function toast(msg, { err = false, link = null, action = null, claude = false, m
   const el = $('#toast'); el.className = 'toast' + (err ? ' err' : '') + (claude ? ' claude' : ''); el.innerHTML = '';
   el.append(document.createTextNode(msg));
   if (link) { const a = document.createElement('a'); a.textContent = 'Abrir carpeta'; a.onclick = () => caplis.showInFolder(link); el.append(a); }
-  if (action) { const a = document.createElement('a'); a.textContent = action.label; a.onclick = () => { el.classList.add('hidden'); action.fn(); }; el.append(a); }
+  for (const ac of Array.isArray(action) ? action : action ? [action] : []) { const a = document.createElement('a'); a.textContent = ac.label; a.onclick = () => { el.classList.add('hidden'); ac.fn(); }; el.append(a); } // una o varias acciones
   clearTimeout(toastT); toastT = setTimeout(() => el.classList.add('hidden'), ms || (err || action ? 9000 : 5000)); // con botón, más tiempo para pulsarlo
   el.classList.remove('hidden');
 }
@@ -174,7 +174,7 @@ function autoFitIfNeeded(m) {
   } else {
     state.settings.fit = 'cover'; applyFit();
     const vids = () => state.video.filter((c) => { const mm = state.media[c.mediaId]; return mm && mm.kind === 'video' && cropMatters(mm); });
-    toast('El vídeo se recorta por los lados para llenar el formato ' + aspectName() + '. Si se corta algo importante: «Centrar en la acción», o «Desenfoque» (en Encuadre, a la derecha) para verlo entero.', { action: { label: '🎯 Centrar en la acción', fn: () => autoCropClips(vids()) }, ms: 10000 });
+    toast('El vídeo se recorta por los lados para llenar el formato ' + aspectName() + '. Si se corta algo importante, céntralo en la acción o míralo entero con fondo difuminado.', { action: [{ label: '🎯 Centrar en la acción', fn: () => autoCropClips(vids()) }, { label: 'Verlo entero (desenfoque)', fn: () => { state.settings.fit = 'blur'; applyFit(); renderInspector(); setPlayhead(); snapshot(); } }], ms: 14000 });
   }
 }
 function aspectName() { const { width: w, height: h } = state.settings; return w === h ? '1:1' : h > w ? (Math.abs(w / h - 0.8) < 0.01 ? '4:5' : '9:16') : '16:9'; }

@@ -328,6 +328,7 @@ body.fullscreen .stage { border-radius: 0; box-shadow: none; }
 .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: var(--bg3); border: 1px solid var(--line2); padding: 11px 18px; border-radius: 11px; z-index: 80; max-width: 620px; box-shadow: 0 16px 40px -20px #000; }
 .toast.err { border-color: var(--danger); color: #ffc2cc; }
 .toast a { color: var(--accent); cursor: pointer; text-decoration: underline; margin-left: 6px; }
+.toast a + a { margin-left: 14px; }
 
 /* ---------- Efectos, versiones y pistas superpuestas (v0.2) ---------- */
 .tabs { overflow-y: auto; scrollbar-width: none; }
