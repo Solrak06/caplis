@@ -1268,7 +1268,13 @@ function updateEnhanceTarget() {
   const c = selectedClip(); const btn = $('#btnEnhance'); const t = $('#enhTarget');
   const ok = c && (state.sel.kind === 'audio' || (state.media[c.mediaId] && state.media[c.mediaId].hasAudio));
   btn.disabled = !ok; t.classList.toggle('ok', !!ok);
-  if (!c) { t.textContent = 'Selecciona un clip con voz en la línea de tiempo'; return; }
+  if (!c) { // sin elegir: proponer la voz más a mano (una pista de voz o el clip de vídeo del cursor, si tiene sonido)
+    const voz = state.audioLanes.map((l, i) => l.map((x) => ({ x, i }))).flat().find(({ x }) => roleOf(x) === 'voice'), h = clipAt(playT);
+    const cand = voz ? { kind: 'audio', id: voz.x.id, lane: voz.i } : h && (state.media[h.c.mediaId] || {}).hasAudio ? { kind: 'video', id: h.c.id } : null;
+    t.innerHTML = 'Selecciona un clip con voz en la línea de tiempo' + (cand ? '. <a id="enhPick">Usar ' + (cand.kind === 'audio' ? 'tu pista de voz' : 'el clip del cursor') + '</a>' : '');
+    const a = $('#enhPick'); if (a) a.onclick = () => select(cand.kind, cand.id, cand.lane);
+    return;
+  }
   const m = state.media[c.mediaId];
   t.textContent = ok ? m.name : `«${m.name}» no tiene audio`;
 }
