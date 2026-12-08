@@ -1008,7 +1008,7 @@ async function autoLightClips(list, quiet) {
   list = list.filter((c) => { const m = state.media[c.mediaId]; return m && (m.kind === 'video' || m.kind === 'image'); });
   if (!list.length) return;
   showJob(list.length > 1 ? `Mirando la luz de ${list.length} clips…` : 'Mirando la luz y el color…', false);
-  let done = 0, changed = 0, what = new Set();
+  let done = 0, changed = 0, what = new Set(), failed = false;
   try {
     for (const c of list) {
       const m = state.media[c.mediaId];
@@ -1016,11 +1016,12 @@ async function autoLightClips(list, quiet) {
       done++; $('#jobBar').style.width = Math.round(done / list.length * 100) + '%';
       if (!r) continue;
       const fx = { ...(c.fx || {}) };
-      for (const k of ['brightness', 'contrast', 'saturation']) { const def = CAT.adjust[k] ? CAT.adjust[k].def : (k === 'brightness' ? 0 : 1); if (r[k] === def) delete fx[k]; else fx[k] = r[k]; }
+      for (const k of ['brightness', 'contrast', 'saturation']) { const def = CAT.adjust[k] ? CAT.adjust[k].def : (k === 'brightness' ? 0 : 1); if (r[k] !== def) fx[k] = r[k]; } // si no hace falta tocarlo, se respeta lo que hubiera puesto el usuario
       if (r.what.length) { changed++; r.what.forEach((w) => what.add(w)); }
       c.fx = Object.keys(fx).length ? fx : undefined;
     }
-  } catch (e) { toast('No se pudo mirar la luz: ' + cleanErr(e), { err: true }); } finally { hideJob(); }
+  } catch (e) { failed = true; toast('No se pudo mirar la luz: ' + cleanErr(e), { err: true }); } finally { hideJob(); }
+  if (failed && !done) return;
   renderFxPanel(); renderTracks(); setPlayhead(); snapshot();
   const others = state.video.filter((x) => !list.includes(x) && state.media[x.mediaId] && state.media[x.mediaId].kind !== 'audio');
   const act = others.length ? { action: { label: 'Hacerlo también en los demás clips', fn: () => autoLightClips(state.video.slice()) }, ms: 14000 } : {};
@@ -1031,7 +1032,7 @@ const cropMatters = (m) => m && m.width && m.height && Math.abs(m.width / m.heig
 async function autoCropClips(list) {
   if (!list.length) return;
   showJob(list.length > 1 ? `Buscando la acción en ${list.length} clips…` : 'Buscando dónde está la acción…', false);
-  let done = 0, moved = 0;
+  let done = 0, moved = 0, failed = false;
   try {
     for (const c of list) {
       const m = state.media[c.mediaId]; if (!m || m.kind !== 'video') continue;
@@ -1039,8 +1040,11 @@ async function autoCropClips(list) {
       if (r) { if (Math.abs((r.cropX ?? 0.5) - (c.cropX ?? 0.5)) > 0.02 || Math.abs((r.cropY ?? 0.5) - (c.cropY ?? 0.5)) > 0.02) moved++; c.cropX = r.cropX; c.cropY = r.cropY; }
       done++; $('#jobBar').style.width = Math.round(done / list.length * 100) + '%';
     }
-  } catch (e) { toast('No se pudo buscar la acción: ' + cleanErr(e), { err: true }); } finally { hideJob(); }
+  } catch (e) { failed = true; toast('No se pudo buscar la acción: ' + cleanErr(e), { err: true }); } finally { hideJob(); }
+  if (failed && !done) return;
+  if (!done) { toast('Solo funciona con vídeos (en las fotos mueve el encuadre a mano).'); return; }
   renderInspector(); setPlayhead(); snapshot();
+  if (failed) return;
   toast(moved ? `Encuadre puesto donde hay acción (${moved} de ${done} clip${done > 1 ? 's' : ''}). Puedes afinarlo con «Encuadre».` : 'La acción ya estaba en el centro: el encuadre se queda centrado.');
 }
 // Resumen automático: de un clip largo se queda con sus momentos de más energía de sonido (≈target s) y quita el
@@ -2077,7 +2081,7 @@ async function addImageOverlay(pathArg) {
   }
   const logo = /\.png$/i.test(f) || /logo|marca|watermark/i.test(info.name); // PNG con transparencia: suele ser un logo
   // el logo va a la primera esquina libre: que no pise un título ya puesto (arriba suelen ir los títulos)
-  const W_ = state.settings.width, busyAt = (cx, cy) => (state.texts || []).some((x) => !x.img && Math.abs((x.y ?? 0.5) - cy) < 0.13 && Math.abs((x.x ?? 0.5) - cx) < Math.min(1, String(x.text || '').length * (x.size || 64) * 0.55 / W_) / 2 + 0.1);
+  const W_ = state.settings.width, busyAt = (cx, cy) => (state.texts || []).some((x) => !x.img && Math.abs((x.y ?? 0.5) - cy) < 0.13 && Math.abs((x.x ?? 0.5) - cx) < Math.min(1, String(x.text || '').length * (x.size || 64) * state.settings.height / 1080 * 0.55 / W_) / 2 + 0.1);
   const corner = [[0.85, 0.1], [0.15, 0.1], [0.85, 0.7], [0.15, 0.7]].find(([cx, cy]) => !busyAt(cx, cy)) || [0.85, 0.1];
   const t = { id: uid(), img: info.path, text: '', start: logo ? 0 : start, end: logo ? total : start + 3, x: logo ? corner[0] : 0.5, y: logo ? corner[1] : 0.5, w: logo ? 0.18 : 0.4, opacity: 1 };
   state.texts.push(t); renderMedia(); selectText(t.id); renderHeads(); renderTracks(); snapshot(); seek(Math.max(t.start, Math.min(playT, t.end - 0.1)));
@@ -2252,7 +2256,7 @@ function textToPng(t, W, H) {
     }
     if (t.hiWord == null) { cx.fillStyle = '#' + (t.color || 'ffffff'); cx.fillText(l, ax, y); return; }
     // «Resaltar palabra»: se pinta palabra a palabra, la que se dice en el color de resalte
-    const ws = l.split(' '); let xx = al === 'left' ? ax : al === 'right' ? ax - lw[i] : ax - lw[i] / 2;
+    const ws = l.split(' ').filter(Boolean); let xx = al === 'left' ? ax : al === 'right' ? ax - lw[i] : ax - lw[i] / 2;
     cx.save(); cx.textAlign = 'left';
     ws.forEach((w) => { cx.fillStyle = '#' + (wordN === t.hiWord ? (t.hiColor || 'ffd400') : (t.color || 'ffffff')); cx.fillText(w, xx, y); xx += cx.measureText(w + ' ').width; wordN++; });
     cx.restore();
