@@ -872,7 +872,13 @@ function splitAtPlayhead() {
 }
 function deleteSelected() {
   const s = state.sel; if (!s) { toast('Selecciona un clip para eliminarlo.'); return; }
-  if (s.kind === 'video') state.video = state.video.filter((c) => c.id !== s.id);
+  if (s.kind === 'video') {
+    // Borrar un plano «en cadena»: lo que va después (voces, subtítulos, textos) se adelanta con el vídeo.
+    // Con transiciones de por medio los tramos se solapan: entonces solo se quita el plano.
+    const it = videoLayout().items.find((x) => x.c.id === s.id), next = state.video[state.video.findIndex((c) => c.id === s.id) + 1];
+    if (it && !it.td && !(next && next.transition && next.transition.type)) rippleCut(it.start, it.start + it.d);
+    else state.video = state.video.filter((c) => c.id !== s.id);
+  }
   else if (s.kind === 'fx') { state.fx = state.fx.filter((f) => f.id !== s.id); renderFxPanel(); }
   else if (s.kind === 'text') { selText = s.id; deleteText(); return; }
   else state.audioLanes[s.lane] = state.audioLanes[s.lane].filter((c) => c.id !== s.id);
@@ -1043,7 +1049,7 @@ function rippleCut(t0, t1) {
   if (state.captions && state.captions.items) {
     state.captions.items = state.captions.items.filter((c) => !(c.start >= t0 - 0.02 && c.end <= t1 + 0.02)).map((c) => ({ ...c, start: shift(c.start), end: shift(c.end), words: c.words && c.words.map((w) => ({ ...w, s: shift(w.s), e: shift(w.e) })) })).filter((c) => c.end - c.start > 0.05);
   }
-  for (const t of state.texts || []) { const len = t.end - t.start; t.start = shift(t.start); t.end = Math.max(t.start + Math.min(len, 0.5), shift(t.end)); }
+  for (const t of state.texts || []) { if (t.clip) continue; /* los pegados a un plano ya lo siguen (followClips) */ const len = t.end - t.start; t.start = shift(t.start); t.end = Math.max(t.start + Math.min(len, 0.5), shift(t.end)); }
   for (const f of state.fx || []) f.start = shift(f.start);
   if (state.beats) state.beats = null;
   fitMusicToVideo();
