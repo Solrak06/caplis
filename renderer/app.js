@@ -1199,6 +1199,7 @@ function clipContextMenu(e, clip, kind, lane) {
     if (m.hasAudio) items.push({ label: 'Separar audio', action: () => detachAudio(clip), disabled: !!clip.muted, title: clip.muted ? 'El clip ya está en silencio' : 'Pasa el sonido a una pista de audio' });
     if (m.hasAudio) items.push({ label: 'Quitar silencios (cortes automáticos)', action: () => removeSilences('video', clip) });
     if (m.kind === 'video') items.push({ label: 'Congelar imagen aquí (2 s)', action: () => { seek(tAt); freezeFrame(); } });
+    if (m.kind === 'video' && state.video.length > 1) items.push({ label: 'Poner encima, en pequeño (tu cámara)', action: () => clipToOverlay(clip), title: 'Saca este clip de la pista y lo pone en un recuadro sobre el resto del vídeo' });
     if (m.kind === 'video' && clip.out - clip.in > 3) items.push({ label: 'Dividir por escenas (cada cambio de plano)', action: () => splitScenes(clip) });
     items.push({ label: 'Color y movimiento…', action: () => { openTab('fx'); renderFxPanel(); } });
   } else if (kind === 'audio') {
@@ -1947,9 +1948,7 @@ async function addImageOverlay(pathArg) {
   const start = Math.round(playT * 10) / 10, total = Math.max(videoDur(), start + 1);
   if (info.kind === 'video') { // vídeo encima: abajo a la derecha, como una cámara; su sonido a una pista de voz
     const len = Math.max(0.5, Math.min(info.duration || 5, total - start > 0.5 ? total - start : info.duration || 5));
-    const t = { id: uid(), img: info.path, text: '', in: 0, start, end: start + len, x: 0.78, y: 0.76, w: 0.36, opacity: 1 };
-    if (info.hasAudio) { const lane = freeLaneAt(start, len); const a = { id: uid(), mediaId: info.path, in: 0, out: len, start, volume: 1, fadeIn: 0, fadeOut: 0, role: 'voice' }; state.audioLanes[lane].push(a); t.audioId = a.id; }
-    state.texts.push(t); renderMedia(); selectText(t.id); renderHeads(); renderTracks(); snapshot(); seek(start + 0.05);
+    addPipVideo(info, start, 0, len);
     toast('Vídeo puesto encima (abajo a la derecha)' + (info.hasAudio ? '; su sonido va en una pista de audio.' : '.') + ' Arrástralo en el visor para moverlo.');
     return;
   }
@@ -2195,6 +2194,26 @@ function keyPip(t, v) {
     if (diff < 0.44) d[i + 3] = diff <= 0.32 ? 0 : Math.round((diff - 0.32) / 0.12 * 255);
   }
   cx.putImageData(img, 0, 0);
+}
+function addPipVideo(info, start, inPt, len, muted) {
+  state.texts = state.texts || [];
+  const t = { id: uid(), img: info.path, text: '', in: inPt, start, end: start + len, x: 0.78, y: 0.76, w: 0.36, opacity: 1 };
+  if (info.hasAudio && !muted) { const lane = freeLaneAt(start, len); const a = { id: uid(), mediaId: info.path, in: inPt, out: inPt + len, start, volume: 1, fadeIn: 0, fadeOut: 0, role: 'voice' }; state.audioLanes[lane].push(a); t.audioId = a.id; }
+  state.texts.push(t); renderMedia(); selectText(t.id); renderHeads(); renderTracks(); snapshot(); seek(start + 0.05);
+  return t;
+}
+// Clip de la pista principal → encima, en pequeño (tu cámara sobre otro vídeo). Sale de la pista sin dejar hueco y
+// se coloca donde estaba; si era el último, desde el principio (encima del resto).
+function clipToOverlay(c) {
+  const it = videoLayout().items.find((x) => x.c.id === c.id), m = state.media[c.mediaId];
+  if (!it || !m || m.kind !== 'video') return;
+  if (state.video.length < 2) { toast('Pon antes el vídeo principal: este irá encima de él.'); return; }
+  const last = it.start + it.d >= videoDur() - 0.01, len = c.out - c.in;
+  rippleCut(it.start, it.start + it.d);
+  const start = last ? 0 : it.start;
+  addPipVideo(m, start, c.in, Math.max(0.5, Math.min(len, Math.max(0.5, videoDur() - start))), c.muted);
+  renderAll();
+  toast('Puesto encima, en pequeño. Arrástralo en el visor para moverlo; en el panel cambias su tamaño.');
 }
 function syncPipAudio() {
   for (const t of state.texts || []) {
@@ -3074,7 +3093,7 @@ function wire() {
   $('#btnSplit').onclick = splitAtPlayhead;
   $('#btnDelete').onclick = deleteSelected;
   $('#btnUndo').onclick = undo; $('#btnRedo').onclick = redo;
-  $('#btnAddLane').onclick = () => { state.audioLanes.push([]); renderAll(); snapshot(); };
+  $('#btnAddLane').onclick = () => { state.audioLanes.push([]); renderAll(); snapshot(); toast('Nueva pista de audio abajo: suelta ahí otra música, voz o efecto.'); };
   $('#btnEnhance').onclick = runEnhance;
   $('#btnTts').onclick = runTts;
   initNarrYo();
@@ -3243,7 +3262,7 @@ function wire() {
   initBridge();
   showHome();
   // Gancho para pruebas automáticas (scripts/ y el conector): no lo usa la interfaz.
-  window.__noct = { addImageOverlay, bakeEmojiTexts, followReorder, setClipSpeed, rippleAfterTrim, rippleCut, cutCaptionLine, splitScenes, copySelected, pasteClip, state, relinkMissing, quickFromFiles, quickCreate, importFiles, appendMedia, seek, splitAtPlayhead, showHome, showEditor, openTab, renderAll, select, removeSilences, detachAudio, freezeFrame, duplicateSelected, clipDur, totalDur, exportProject: () => exportProject(), get playT() { return playT; } };
+  window.__noct = { addImageOverlay, clipToOverlay, bakeEmojiTexts, followReorder, setClipSpeed, rippleAfterTrim, rippleCut, cutCaptionLine, splitScenes, copySelected, pasteClip, state, relinkMissing, quickFromFiles, quickCreate, importFiles, appendMedia, seek, splitAtPlayhead, showHome, showEditor, openTab, renderAll, select, removeSilences, detachAudio, freezeFrame, duplicateSelected, clipDur, totalDur, exportProject: () => exportProject(), get playT() { return playT; } };
   await initEnhancePanel().catch(() => {});
   await initTtsPanel().catch((e) => toast('Narración: ' + e.message, { err: true }));
 })();
