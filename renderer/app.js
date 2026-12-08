@@ -1727,6 +1727,9 @@ function openExportDialog() {
   { const all = state.texts || [], tx = all.filter((t) => !t.img).length, vo = all.filter((t) => t.img && (state.media[t.img] || {}).kind === 'video').length, im = all.length - tx - vo; if (tx) parts.push(tx + (tx === 1 ? ' texto' : ' textos')); if (im) parts.push(im + (im === 1 ? ' imagen' : ' imágenes')); if (vo) parts.push(vo + (vo === 1 ? ' vídeo encima' : ' vídeos encima')); }
   if (state.captions && state.captions.burn && (state.captions.items || []).length) parts.push('con subtítulos');
   $('#expSummary').textContent = parts.join(' · ');
+  // sin ningún sonido (p. ej. un álbum de fotos): se avisa, por si se ha olvidado la música
+  const silent = !state.video.some((c) => (state.media[c.mediaId] || {}).hasAudio && !c.muted) && !state.audioLanes.some((l) => l.length);
+  if (silent) { $('#expSummary').insertAdjacentHTML('beforeend', ' · <b>sin sonido</b> · <a id="expAddMusic">Ponerle música</a>'); $('#expAddMusic').onclick = () => { $('#exportDialog').classList.add('hidden'); openTab('library'); toast('Elige una música y pulsa «+ Añadir»: se pone desde el principio y dura todo el vídeo.'); }; }
   const cur = `${state.settings.width}x${state.settings.height}`;
   $('#expAspect').innerHTML = ASPECTS.map(([v, a, s]) => { const [w, h] = v.split('x'); return `<button data-v="${v}" class="${v === cur ? 'on' : ''}"><span class="ar" style="aspect-ratio:${w}/${h}"></span>${a}<small>${s}</small></button>`; }).join('');
   $$('#expAspect button').forEach((b) => b.onclick = () => { setAspect(b.dataset.v); openExportDialog(); });
