@@ -171,7 +171,7 @@ function autoFitIfNeeded(m) {
   } else {
     state.settings.fit = 'cover'; applyFit();
     const vids = () => state.video.filter((c) => { const mm = state.media[c.mediaId]; return mm && mm.kind === 'video' && cropMatters(mm); });
-    toast('El vídeo se recorta por los lados para llenar el formato ' + aspectName() + '.', { action: { label: '🎯 Centrar en la acción', fn: () => autoCropClips(vids()) }, ms: 10000 });
+    toast('El vídeo se recorta por los lados para llenar el formato ' + aspectName() + '. Si se corta algo importante: «Centrar en la acción», o «Desenfoque» (en Encuadre, a la derecha) para verlo entero.', { action: { label: '🎯 Centrar en la acción', fn: () => autoCropClips(vids()) }, ms: 10000 });
   }
 }
 function aspectName() { const { width: w, height: h } = state.settings; return w === h ? '1:1' : h > w ? (Math.abs(w / h - 0.8) < 0.01 ? '4:5' : '9:16') : '16:9'; }
