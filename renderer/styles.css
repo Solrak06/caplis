@@ -672,3 +672,4 @@ kbd { display: inline-block; min-width: 18px; text-align: center; padding: 1px 6
 .stage .pip-layer video.pip { inset: auto; height: auto; object-fit: contain; }
 .pg-search { margin-left: auto; width: 220px; padding: 6px 12px; border-radius: 999px; background: var(--panel2, #1a1a1f); border: 1px solid #ffffff1a; color: inherit; font: inherit; font-size: 13px; }
 .pg-search + .pg-new { margin-left: 8px; }
+.text-layer .text-item { width: max-content; text-wrap: balance; } /* sin esto, centrado en x=50% solo tenía medio ancho y partía líneas que en el MP4 caben */

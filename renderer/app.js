@@ -2029,7 +2029,8 @@ function renderTextLayer() {
       layer.append(im); return;
     }
     const el = document.createElement('div'); el.className = 'text-item' + (t.id === selText ? ' sel' : '') + (t0.auto ? ' auto' : '');
-    const px = t.size * stageH / H;
+    const fk = fontK(t.font), px = t.size * stageH / H * fk;
+    el.style.lineHeight = (1 / fk).toFixed(3);
     const local = playT - t.start, dur = t.end - t.start, ms = local * 1000;
     let text = t.text;
     el.style.left = (t.x * 100) + '%'; el.style.top = (t.y * 100) + '%';
@@ -2073,6 +2074,15 @@ function renderTextLayer() {
 // Vídeos encima (facecam, reacción): elementos <video> fijos en su capa, sincronizados con el cursor y sin sonido
 // (su sonido es un clip de audio aparte, que snapshot mantiene alineado: syncPipAudio).
 const pipEls = new Map();
+// libass toma el tamaño de letra como la altura total de la fuente (ascenso + descenso); CSS, como el «em».
+// En Arial eso es 1,117: sin corregirlo, la vista previa salía un 10 % más grande que el MP4.
+const fontKCache = {};
+function fontK(f) {
+  f = f || 'Arial'; if (fontKCache[f]) return fontKCache[f];
+  const cx = document.createElement('canvas').getContext('2d'); cx.font = `700 100px '${f}', Arial`;
+  const m = cx.measureText('Hg'), h = (m.fontBoundingBoxAscent || 0) + (m.fontBoundingBoxDescent || 0);
+  return (fontKCache[f] = h > 60 && h < 200 ? Math.min(1, 100 / h) : 0.9);
+}
 function renderPip() {
   const layer = $('#pipLayer'); if (!layer) return;
   const st = $('#stage'), list = (state.texts || []).filter((t) => t.img && (state.media[t.img] || {}).kind === 'video' && !t.hidden);
@@ -2289,7 +2299,7 @@ function renderCaptionOverlay() {
   } else tx.textContent = up(c.text);
   ov.className = 'cap-overlay pos-' + (st.pos || 'abajo') + (st.box ? ' box' : '');
   const stageH = $('#stage').clientHeight || 400;
-  tx.style.fontSize = Math.max(10, (st.size || 56) * stageH / state.settings.height) + 'px';
+  tx.style.fontSize = Math.max(10, (st.size || 56) * stageH / state.settings.height * fontK(st.font)) + 'px';
   tx.style.color = '#' + (st.color || 'ffffff');
   tx.style.webkitTextStroke = Math.max(2, 2 * (st.outlineW || 3) * stageH / state.settings.height) + 'px #' + (st.outline || '000000');
 }
