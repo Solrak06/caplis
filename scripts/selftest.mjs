@@ -100,5 +100,21 @@ const probe = spawnSync(process.env.CAPLIS_FFMPEG || 'ffmpeg', ['-hide_banner', 
 ok(probe.status === 0, 'cadena de masterizado valida en ffmpeg');
 if (probe.status !== 0) console.log(probe.stderr.split('\n').slice(-5).join('\n'));
 
+// 8) ritmo: la base de 90 BPM incluida se detecta bien; un ambiente sin golpes, con poca confianza
+const beatsLib = require(path.join(root, 'lib', 'beats.js'));
+const bt = await beatsLib.beats(path.join(root, 'sonidos', 'musica', 'base ritmica 90bpm (bucle).ogg'));
+ok(bt && Math.abs(bt.bpm - 90) < 2 && bt.confidence >= 5, `ritmo de la base: ${bt && bt.bpm} BPM (confianza ${bt && bt.confidence})`);
+const amb = await beatsLib.beats(path.join(root, 'sonidos', 'musica', 'ambiente suave (bucle).ogg'));
+ok(amb && amb.confidence < 5, `ambiente sin ritmo marcado (confianza ${amb && amb.confidence})`);
+// 9) móvil girado: las medidas son las de la imagen ya derecha
+const ffm = require(path.join(root, 'lib', 'ffmpeg.js'));
+const os = require('os'); const fsx = require('fs');
+const tmpRot = path.join(os.tmpdir(), 'noct-rot-test.mp4'), tmpRaw = path.join(os.tmpdir(), 'noct-raw-test.mp4');
+spawnSync(process.env.CAPLIS_FFMPEG || 'ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'color=s=320x180:d=0.5', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', tmpRaw]);
+spawnSync(process.env.CAPLIS_FFMPEG || 'ffmpeg', ['-v', 'error', '-y', '-display_rotation', '90', '-i', tmpRaw, '-c', 'copy', tmpRot]);
+const rp = await ffm.probe(tmpRot);
+ok(rp.width === 180 && rp.height === 320, `vídeo girado leído en vertical (${rp.width}x${rp.height})`);
+try { fsx.unlinkSync(tmpRot); fsx.unlinkSync(tmpRaw); } catch {}
+
 console.log('\n' + (fail ? `FALLOS: ${fail}` : 'TODO OK'));
 process.exit(fail ? 1 : 0);
