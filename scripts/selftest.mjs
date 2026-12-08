@@ -65,6 +65,15 @@ ok(fc.includes('[v2]') && fc.includes('[vc]'), 'genera las 3 pistas de video y l
 ok(fc.includes('amix=inputs=2'), 'mezcla audio del video + pista de voz');
 ok(fc.includes('atempo'), 'aplica atempo al clip a 2x');
 
+// 6a) imagen encima (logo), encuadre desenfoque y giro
+{
+  const pI = JSON.parse(JSON.stringify(project)); pI.settings.fit = 'blur'; pI.video[0].rotate = 90;
+  const fcI = buildExport(pI, 'o.mp4', { images: [{ path: 'logo.png', start: 0, end: 11, x: 0.85, y: 0.12, w: 0.2, opacity: 0.8 }] }).args;
+  const g = fcI[fcI.indexOf('-filter_complex') + 1];
+  ok(fcI.includes('logo.png') && /overlay=x=[\d.]+-w\/2:y=[\d.]+-h\/2:enable='between\(t,0,11\)':shortest=1/.test(g) && g.includes('aa=0.8'), 'imagen encima: overlay con tiempo y opacidad');
+  ok(g.includes('boxblur') && (g.match(/split=2/g) || []).length === 3, 'encuadre desenfoque en cada clip');
+  ok(g.includes('transpose=1'), 'clip girado 90°');
+}
 // 6b) transicion crossfade entre clips
 const projT = JSON.parse(JSON.stringify(project));
 projT.video[2].transition = { type: 'crossfade', dur: 0.5 };

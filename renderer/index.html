@@ -209,8 +209,30 @@
       <section class="panel hidden" data-panel="text">
         <div class="panel-head"><h2>Texto</h2></div>
         <p class="muted small">Elige una plantilla: se añade en el cursor. Arrastra el texto en el visor para moverlo.</p>
+        <button id="btnAddImg" class="ghost add-img"><svg class="ic"><use href="#i-plus"/></svg> Imagen encima: logo, pegatina o foto…</button>
         <div id="txTemplates" class="templates"></div>
         <div id="textList" class="text-list"></div>
+        <div id="imgEditor" class="text-editor hidden">
+          <div class="img-ed-name" id="imName"></div>
+          <div class="two">
+            <label class="field"><span class="field-row">Inicio <button class="ghost tiny" id="imAtCursor" title="Que empiece donde está el cursor">↧ cursor</button></span><input id="imStart" type="text" value="0.0"></label>
+            <label class="field"><span class="field-row">Segundos <button class="ghost tiny" id="imAll" title="Que se vea durante todo el vídeo">todo</button></span><input id="imDur" type="text" value="3.0"></label>
+          </div>
+          <label class="field" title="También puedes arrastrarla en el visor">Posición · o arrástrala</label>
+          <div class="seg pos9" id="imPos">
+            <button data-x="0.15" data-y="0.12" title="Arriba a la izquierda">↖</button><button data-x="0.5" data-y="0.12" title="Arriba">↑</button><button data-x="0.85" data-y="0.12" title="Arriba a la derecha">↗</button>
+            <button data-x="0.5" data-y="0.5" title="Centro">●</button>
+            <button data-x="0.15" data-y="0.88" title="Abajo a la izquierda">↙</button><button data-x="0.5" data-y="0.88" title="Abajo">↓</button><button data-x="0.85" data-y="0.88" title="Abajo a la derecha">↘</button>
+          </div>
+          <div class="two">
+            <label class="field">Tamaño <input id="imSize" type="range" min="4" max="100" value="25"></label>
+            <label class="field">Opacidad <input id="imOpacity" type="range" min="10" max="100" value="100"></label>
+          </div>
+          <div class="row-actions">
+            <button id="imDelete" class="ghost small"><svg class="ic"><use href="#i-trash"/></svg> Eliminar</button>
+            <button id="imDone" class="primary small">Listo</button>
+          </div>
+        </div>
         <div id="textEditor" class="text-editor hidden">
           <textarea id="txText" rows="2" placeholder="Escribe el texto…"></textarea>
           <div class="two">

@@ -650,3 +650,9 @@ kbd { display: inline-block; min-width: 18px; text-align: center; padding: 1px 6
 .cap-hi { color: #ffd400 !important; display: inline-block; transform: scale(1.08); }
 .cap-hi { margin: 0 .08em; }
 .bg-blur { position: absolute; inset: 0; width: 100%; height: 100%; filter: blur(14px) brightness(.85); transform: scale(1.08); z-index: 0; pointer-events: none; }
+.img-item { position: absolute; transform: translate(-50%, -50%); cursor: move; user-select: none; max-width: none; }
+.img-item.sel { outline: 1.5px dashed var(--accent); outline-offset: 3px; }
+.add-img { width: 100%; justify-content: center; margin: 8px 0 4px; }
+.img-ed-name { font-weight: 600; margin-bottom: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.seg.pos9 { display: grid; grid-template-columns: repeat(7, 1fr); }
+.seg.pos9 button { padding: 6px 0; }

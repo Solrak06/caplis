@@ -257,7 +257,7 @@ function makeOverlayEl(item, kind) {
   const dur = ovDur(item, kind);
   el.className = `clip ov ${kind}` + (sel ? ' sel' : '');
   el.style.left = item.start * PPS + 'px'; el.style.width = Math.max(10, dur * PPS) + 'px';
-  const label = kind === 'text' ? item.text : (CAT && CAT.impacts[item.type] ? CAT.impacts[item.type].name : item.type);
+  const label = kind === 'text' ? (item.img ? '🖼 ' + ((state.media[item.img] || {}).name || 'imagen') : item.text) : (CAT && CAT.impacts[item.type] ? CAT.impacts[item.type].name : item.type);
   el.title = label + ' · ' + fmt(item.start);
   el.innerHTML = `<div class="label">${esc(label)}</div>` + (kind === 'text' ? '<div class="h l" title="Arrastra para cambiar cuándo empieza"></div><div class="h r" title="Arrastra para cambiar cuánto dura"></div>' : '');
   $$('.h', el).forEach((h) => h.addEventListener('mousedown', (e) => {
@@ -1503,7 +1503,7 @@ function autosave() { clearTimeout(autosaveT); autosaveT = setTimeout(() => { if
 // ---------- Archivos que faltan (movidos o borrados) ----------
 let missingMedia = [];
 async function checkMissingMedia() {
-  const used = new Set([...state.video, ...state.audioLanes.flat()].map((c) => c.mediaId));
+  const used = new Set([...state.video, ...state.audioLanes.flat()].map((c) => c.mediaId).concat((state.texts || []).filter((t) => t.img).map((t) => t.img)));
   missingMedia = await caplis.missingMedia([...used]);
   renderTracks();
   $('#missingBox')?.remove();
@@ -1531,6 +1531,7 @@ async function relinkMissing(pickedArg) {
     const old = state.media[oldP] || {};
     delete state.media[oldP]; state.media[info.path] = Object.assign(info, { isVoice: old.isVoice, isMusic: old.isMusic });
     for (const c of [...state.video, ...state.audioLanes.flat()]) if (c.mediaId === oldP) c.mediaId = info.path;
+    for (const t of state.texts || []) if (t.img === oldP) t.img = info.path;
     n++;
   }
   preview.dataset.src = ''; renderAll(); snapshot(); await checkMissingMedia();
@@ -1747,11 +1748,44 @@ function initTextPanel() {
   $('#txFont').innerHTML = ((CAT && CAT.fonts) || ['Arial']).map((f) => `<option value="${esc(f)}" style="font-family:'${esc(f)}'">${esc(f)}</option>`).join('');
   $('#txDone').onclick = () => { selText = null; $('#textEditor').classList.add('hidden'); renderTextList(); renderTextLayer(); };
   $('#txDelete').onclick = deleteText;
+  initImgEditor();
   const upd = () => { const t = currentText(); if (!t) return; captureTextEditor(t); renderTextList(); renderTextLayer(); renderTracks(); };
   ['txText', 'txStart', 'txDur', 'txSize', 'txAnim', 'txColor', 'txOutline', 'txFont', 'txBox', 'txBoxOn', 'txGlow'].forEach((id) => { $('#' + id).addEventListener('input', upd); $('#' + id).addEventListener('change', () => { upd(); snapshot(); }); });
   $('#txAnim').addEventListener('change', () => { const t = currentText(); if (t) { seek(t.start); if (!playing) { play(); setTimeout(() => { if (playing) pause(); }, 1300); } } });
 }
 function currentText() { return (state.texts || []).find((t) => t.id === selText); }
+async function addImageOverlay(pathArg) {
+  const files = pathArg ? [pathArg] : (await caplis.openMedia()) || []; const f = files[0]; if (!f) return;
+  let info; try { info = await importMedia(f); } catch (e) { toast('No se pudo abrir la imagen: ' + cleanErr(e), { err: true }); return; }
+  if (info.kind !== 'image') { toast('Elige una imagen (PNG, JPG…). Para vídeos usa Medios.', { err: true }); return; }
+  state.media[info.path] = state.media[info.path] || info;
+  state.texts = state.texts || [];
+  const start = Math.round(playT * 10) / 10, total = Math.max(videoDur(), start + 1);
+  const logo = /\.png$/i.test(f) || /logo|marca|watermark/i.test(info.name); // PNG con transparencia: suele ser un logo
+  const t = { id: uid(), img: info.path, text: '', start: logo ? 0 : start, end: logo ? total : start + 3, x: logo ? 0.85 : 0.5, y: logo ? 0.12 : 0.5, w: logo ? 0.18 : 0.4, opacity: 1 };
+  state.texts.push(t); renderMedia(); selectText(t.id); renderHeads(); renderTracks(); snapshot(); seek(Math.max(t.start, Math.min(playT, t.end - 0.1)));
+  toast(logo ? 'Logo puesto en la esquina durante todo el vídeo. Cámbialo en el panel o arrástralo en el visor.' : 'Imagen añadida en el cursor (3 s). Arrástrala en el visor para moverla.');
+}
+function fillImgEditor(t) {
+  $('#imgEditor').classList.remove('hidden'); setTimeout(() => $('#imgEditor').scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 30);
+  $('#imName').textContent = (state.media[t.img] || {}).name || 'Imagen';
+  $('#imStart').value = t.start.toFixed(1); $('#imDur').value = (t.end - t.start).toFixed(1);
+  $('#imSize').value = Math.round((t.w ?? 0.25) * 100); $('#imOpacity').value = Math.round((t.opacity ?? 1) * 100);
+  $$('#imPos button').forEach((b) => b.classList.toggle('on', Math.abs(+b.dataset.x - (t.x ?? 0.5)) < 0.04 && Math.abs(+b.dataset.y - (t.y ?? 0.5)) < 0.04));
+}
+function initImgEditor() {
+  $('#btnAddImg').onclick = () => addImageOverlay();
+  const upd = (snap) => { const t = currentText(); if (!t || !t.img) return;
+    const s = Math.max(0, parseFloat($('#imStart').value.replace(',', '.')) || 0), d = Math.max(0.3, parseFloat($('#imDur').value.replace(',', '.')) || 3);
+    t.start = s; t.end = s + d; t.w = +$('#imSize').value / 100; t.opacity = +$('#imOpacity').value / 100;
+    renderTextLayer(); renderTracks(); renderTextList(); if (snap) snapshot(); };
+  ['imStart', 'imDur', 'imSize', 'imOpacity'].forEach((id) => { $('#' + id).addEventListener('input', () => upd(false)); $('#' + id).addEventListener('change', () => upd(true)); });
+  $$('#imPos button').forEach((b) => b.onclick = () => { const t = currentText(); if (!t) return; t.x = +b.dataset.x; t.y = +b.dataset.y; fillImgEditor(t); renderTextLayer(); snapshot(); });
+  $('#imAtCursor').onclick = (e) => { e.preventDefault(); const t = currentText(); if (!t) return; const d = t.end - t.start; t.start = Math.round(playT * 10) / 10; t.end = t.start + d; fillImgEditor(t); renderTracks(); renderTextLayer(); snapshot(); };
+  $('#imAll').onclick = (e) => { e.preventDefault(); const t = currentText(); if (!t) return; t.start = 0; t.end = Math.max(0.5, videoDur()); fillImgEditor(t); renderTracks(); renderTextLayer(); snapshot(); };
+  $('#imDone').onclick = () => { selText = null; $('#imgEditor').classList.add('hidden'); renderTextList(); renderTextLayer(); renderTracks(); };
+  $('#imDelete').onclick = deleteText;
+}
 function addText(tpl = 'simple') {
   state.texts = state.texts || [];
   const p = TEMPLATES[tpl] || TEMPLATES.simple || { text: 'Texto', size: 64, x: 0.5, y: 0.5, color: 'ffffff', outline: '000000', anim: 'fade', dur: 3 };
@@ -1766,6 +1800,8 @@ function selectText(id) {
   selText = id; const t = currentText(); if (!t) return;
   state.sel = { kind: 'text', id };
   openTab('text');
+  if (t.img) { $('#textEditor').classList.add('hidden'); fillImgEditor(t); renderTextList(); renderTextLayer(); renderTracks(); return; }
+  $('#imgEditor').classList.add('hidden');
   $('#textEditor').classList.remove('hidden');
   $('#txText').value = t.text; $('#txStart').value = t.start.toFixed(1); $('#txDur').value = (t.end - t.start).toFixed(1);
   $('#txSize').value = t.size; $('#txAnim').value = t.anim || 'none'; $('#txColor').value = '#' + t.color; $('#txOutline').value = '#' + t.outline;
@@ -1783,13 +1819,13 @@ function captureTextEditor(t) {
   t.box = $('#txBoxOn').checked ? $('#txBox').value.replace('#', '') : undefined;
   t.glow = $('#txGlow').checked || undefined;
 }
-function deleteText() { if (!selText) return; state.texts = (state.texts || []).filter((t) => t.id !== selText); selText = null; if (state.sel && state.sel.kind === 'text') state.sel = null; $('#textEditor').classList.add('hidden'); renderTextList(); renderTextLayer(); renderHeads(); renderTracks(); snapshot(); }
+function deleteText() { if (!selText) return; state.texts = (state.texts || []).filter((t) => t.id !== selText); selText = null; if (state.sel && state.sel.kind === 'text') state.sel = null; $('#textEditor').classList.add('hidden'); $('#imgEditor').classList.add('hidden'); renderTextList(); renderTextLayer(); renderHeads(); renderTracks(); snapshot(); }
 function renderTextList() {
   const box = $('#textList'); if (!box) return; box.innerHTML = '';
   const list = [...(state.texts || [])].sort((a, b) => a.start - b.start);
   list.forEach((t) => {
     const row = document.createElement('div'); row.className = 'text-row' + (t.id === selText ? ' sel' : '');
-    row.innerHTML = `<span class="tr-txt">${esc(t.text || '(vacío)')}</span><span class="tr-time">${fmtShort(t.start)}</span>`;
+    row.innerHTML = `<span class="tr-txt">${t.img ? '🖼 ' + esc((state.media[t.img] || {}).name || 'imagen') : esc(t.text || '(vacío)')}</span><span class="tr-time">${fmtShort(t.start)}</span>`;
     row.onclick = () => { seek(t.start + 0.05); selectText(t.id); };
     box.append(row);
   });
@@ -1803,6 +1839,15 @@ function renderTextLayer() {
     if (t0.hidden || playT < t0.start || playT > t0.end) return;
     const t = still ? { ...t0, anim: 'none' } : t0;
     const src = t0.auto ? null : (state.texts || []).find((x) => x.id === t0.id);
+    if (t0.img) { // imagen encima: mismo tamaño, sitio y fundido que en el MP4
+      const m = state.media[t0.img] || {}; const st = $('#stage');
+      const im = document.createElement('img'); im.className = 'img-item' + (t0.id === selText ? ' sel' : ''); im.src = m.url || m.thumb || ''; im.draggable = false;
+      const fd = Math.min(0.3, (t0.end - t0.start) / 3), loc = playT - t0.start;
+      im.style.width = (st.clientWidth * (t0.w ?? 0.25)) + 'px'; im.style.left = ((t0.x ?? 0.5) * 100) + '%'; im.style.top = ((t0.y ?? 0.5) * 100) + '%';
+      im.style.opacity = String((t0.opacity ?? 1) * (still ? 1 : Math.min(clamp(loc / fd, 0, 1), clamp((t0.end - playT) / fd, 0, 1))));
+      if (src) im.onmousedown = (e) => startDragText(e, src, im);
+      layer.append(im); return;
+    }
     const el = document.createElement('div'); el.className = 'text-item' + (t.id === selText ? ' sel' : '') + (t0.auto ? ' auto' : '');
     const px = t.size * stageH / H;
     const local = playT - t.start, dur = t.end - t.start, ms = local * 1000;
@@ -2829,7 +2874,7 @@ function wire() {
   initBridge();
   showHome();
   // Gancho para pruebas automáticas (scripts/ y el conector): no lo usa la interfaz.
-  window.__noct = { state, relinkMissing, quickFromFiles, quickCreate, importFiles, appendMedia, seek, splitAtPlayhead, showHome, showEditor, openTab, renderAll, select, removeSilences, detachAudio, freezeFrame, duplicateSelected, clipDur, totalDur, exportProject: () => exportProject(), get playT() { return playT; } };
+  window.__noct = { addImageOverlay, state, relinkMissing, quickFromFiles, quickCreate, importFiles, appendMedia, seek, splitAtPlayhead, showHome, showEditor, openTab, renderAll, select, removeSilences, detachAudio, freezeFrame, duplicateSelected, clipDur, totalDur, exportProject: () => exportProject(), get playT() { return playT; } };
   await initEnhancePanel().catch(() => {});
   await initTtsPanel().catch((e) => toast('Narración: ' + e.message, { err: true }));
 })();
