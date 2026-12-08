@@ -164,9 +164,9 @@
           <label class="field">Motor <select id="enhMode"></select></label>
           <label class="field">Volumen final
             <select id="enhLoud">
-              <option value="-14">Alto · YouTube (-14 LUFS)</option>
-              <option value="-16" selected>Redes (-16 LUFS)</option>
-              <option value="-19">Suave · podcast (-19 LUFS)</option>
+              <option value="-14">Alto (como YouTube)</option>
+              <option value="-16" selected>Normal (redes)</option>
+              <option value="-19">Suave (podcast)</option>
             </select>
           </label>
         </details>
@@ -580,7 +580,7 @@
     <div class="modal-card">
       <h2>Descargar vídeo</h2>
       <p class="muted small" id="expSummary">Se unirá todo el montaje en un único MP4.</p>
-<p class="muted small">Al pulsar «Descargar MP4» eliges dónde guardarlo (te propone tu carpeta <b>Vídeos</b>). Al terminar, «Abrir carpeta» te lleva a él.</p>
+      <p class="muted small">Al pulsar «Descargar MP4» eliges dónde guardarlo (te propone tu carpeta <b>Vídeos</b>). Al terminar, «Abrir carpeta» te lleva a él.</p>
       <label class="field">Formato del vídeo</label>
       <div class="aspect-pick" id="expAspect"></div>
       <label class="field">Calidad</label>
@@ -590,7 +590,7 @@
       <input id="expQuality" type="hidden" value="normal">
       <label class="field">Volumen final <span class="muted small">(iguala el volumen al de YouTube, TikTok o Instagram)</span></label>
       <div class="seg" id="expMasterPick">
-        <button data-v="none" title="Sin tocar el volumen">Tal cual</button><button data-v="shorts" title="−14 LUFS: el estándar de YouTube, TikTok e Instagram">Redes</button><button data-v="fuerte" title="−12 LUFS: más alto">Fuerte</button><button data-v="suave" title="−16 LUFS: más bajo">Suave</button><button data-v="cine" title="−18 LUFS: con más dinámica, para películas">Cine</button>
+        <button data-v="none" title="Sin tocar el volumen">Tal cual</button><button data-v="shorts" title="El volumen que usan YouTube, TikTok e Instagram (recomendado para redes)">Redes</button><button data-v="fuerte" title="Un poco más alto que Redes">Fuerte</button><button data-v="suave" title="Un poco más bajo que Redes">Suave</button><button data-v="cine" title="Más bajo y con más diferencia entre lo suave y lo fuerte, para películas">Cine</button>
       </div>
       <input id="expMaster" type="hidden" value="none">
       <div class="modal-actions">
