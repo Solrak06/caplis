@@ -21,7 +21,7 @@ contextBridge.exposeInMainWorld('caplis', {
   highlights: (file, from, dur, target, motion) => ipcRenderer.invoke('media:highlights', { file, from, dur, target, motion }),
   makeProxy: (file) => ipcRenderer.invoke('media:proxy', file),
   exportFrame: (project, t) => ipcRenderer.invoke('export:frame', { project, t }),
-  openMedia: () => ipcRenderer.invoke('dialog:openMedia'),
+  openMedia: (o) => ipcRenderer.invoke('dialog:openMedia', o || {}),
   importMedia: (file) => ipcRenderer.invoke('media:import', file),
   pathForFile: (f) => webUtils.getPathForFile(f),
   enhanceAvailable: () => ipcRenderer.invoke('enhance:available'),

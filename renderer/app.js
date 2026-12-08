@@ -68,6 +68,7 @@ function fmt(t) {
 // Instante con décimas («0:01,5») y duración corta en segundos («1,5 s»): para avisos donde 0:01 confunde
 function fmtT(t) { t = isFinite(t) ? t : 0; if (t >= 3600) return fmtShort(t); const tt = Math.round(Math.max(0, t) * 10), S = Math.floor(tt / 10); return Math.floor(S / 60) + ':' + String(S % 60).padStart(2, '0') + ',' + (tt % 10); }
 function fmtDur(d) { d = isFinite(d) ? d : 0; return d < 60 ? String(Math.round(d * 10) / 10).replace('.', ',') + ' s' : fmtShort(d); }
+function fmtLen(d) { d = isFinite(d) ? d : 0; return d < 10 ? fmtDur(d) : fmtShort(Math.round(d)); } // duraciones: redondeadas (4,99 s no es «0:04»); fmtShort trunca y es para posiciones
 function fmtShort(t) {
   t = Math.max(0, t); const h = Math.floor(t / 3600), m = Math.floor(t % 3600 / 60), s = Math.floor(t % 60);
   return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s).padStart(2, '0');
@@ -125,7 +126,7 @@ function renderMedia() {
     const el = document.createElement('div'); el.className = 'media-item'; el.draggable = true; el.dataset.id = m.path;
     const ic = m.kind === 'audio' ? icon(m.isVoice ? 'mic' : 'sound') : icon('media');
     el.innerHTML = `<div class="thumb ${mediaClass(m)}" ${m.thumb ? `style="background-image:url('${m.thumb}')"` : ''}>${m.thumb ? '' : ic}</div>
-      <div class="dur">${m.kind === 'image' ? 'foto' : fmtShort(m.duration)}</div><button class="add" title="Añadir a la línea de tiempo">+</button>${m.kind === 'image' || m.kind === 'video' ? `<button class="ontop" title="${m.kind === 'video' ? 'Poner encima, en pequeño (tu cámara, una reacción)' : 'Poner encima del vídeo (logo, pegatina)'}">⧉</button>` : ''}
+      <div class="dur">${m.kind === 'image' ? 'foto' : fmtLen(m.duration)}</div><button class="add" title="Añadir a la línea de tiempo">+</button>${m.kind === 'image' || m.kind === 'video' ? `<button class="ontop" title="${m.kind === 'video' ? 'Poner encima, en pequeño (tu cámara, una reacción)' : 'Poner encima del vídeo (logo, pegatina)'}">⧉</button>` : ''}
       <div class="meta" title="${esc(m.name)}">${esc(m.name)}</div>`;
     el.addEventListener('dragstart', (e) => { e.dataTransfer.setData('text/media', m.path); });
     $('.add', el).onclick = () => appendMedia(m.path);
@@ -262,7 +263,7 @@ function makeClipEl(clip, kind, lane) {
   inner += `<div class="label">${esc(kind === 'video' ? (m.name || 'clip') : niceSoundName(m.name || 'audio'))}</div>`;
   if (!el.title) el.title = `${kind === 'video' ? (m.name || 'clip') : niceSoundName(m.name || 'audio')} · dura ${fmtDur(clipDur(clip))}` + (m.duration && (clip.in > 0.05 || clip.out < m.duration - 0.05) ? ` (trozo de ${fmtT(clip.in)} a ${fmtT(clip.out)} del original)` : '') + (kind === 'video' ? ' · arrástralo para moverlo; clic derecho para más' : ''); // los trozos cortos solo muestran «v…»
   if (badges.length && dur * PPS > 120) inner += `<div class="badge">${badges.join(' · ')}</div>`;
-  if (dur * PPS > 70) inner += `<div class="cdur">${dur < 10 ? fmtDur(dur) : fmtShort(Math.round(dur))}</div>`; // 1,9 s y no «0:01» (truncado)
+  if (dur * PPS > 70) inner += `<div class="cdur">${fmtLen(dur)}</div>`; // 1,9 s y no «0:01» (truncado)
   if (kind === 'audio') {
     if (clip.fadeIn > 0) inner += `<div class="fade" style="width:${clip.fadeIn * PPS}px"></div>`;
     if (clip.fadeOut > 0) inner += `<div class="fade out" style="right:0;width:${clip.fadeOut * PPS}px"></div>`;
@@ -584,7 +585,7 @@ function renderInspector() {
   box.innerHTML = `
     <div class="group">
       <div class="title">${esc(m.name || 'clip')}</div>
-      <span class="chip">${fmtShort(dur)}</span>${c.enhanced ? '<span class="chip ok">voz mejorada</span>' : ''}
+      <span class="chip">${fmtLen(dur)}</span>${c.enhanced ? '<span class="chip ok">voz mejorada</span>' : ''}
     </div>
     <div class="group">
       <div class="lbl">Herramientas rápidas</div>
@@ -702,7 +703,7 @@ function renderProjectInspector(box) {
       <div class="muted small fit-hint">${{ contain: 'Se ve entero, con barras negras si no encaja.', cover: 'Llena la pantalla recortando los bordes.', blur: 'Se ve entero y el hueco lleva el vídeo desenfocado.' }[state.settings.fit || 'contain'] || ''}</div>
     </div>
     <div class="group">
-      <div class="stat"><span>Duración</span><b>${fmtShort(totalDur())}</b></div>
+      <div class="stat"><span>Duración</span><b>${fmtLen(totalDur())}</b></div>
       <div class="stat"><span>Clips de vídeo</span><b>${state.video.length}</b></div>
       <div class="stat"><span>Clips de audio</span><b>${state.audioLanes.flat().length}</b></div>
       <div class="stat"><span>Textos</span><b>${nTexts}</b></div>
@@ -1251,7 +1252,7 @@ async function holdLastFrame(secs) {
       renderMedia();
     }
     fitMusicToVideo(prevEnd); renderAll(); setPlayhead(); snapshot();
-    toast(`El vídeo dura ahora ${fmtShort(videoDur())}: la última imagen se queda quieta hasta el final.`);
+    toast(`El vídeo dura ahora ${fmtLen(videoDur())}: la última imagen se queda quieta hasta el final.`);
   } catch (e) { toast('No se pudo alargar: ' + cleanErr(e), { err: true }); }
 }
 // Quitar silencios: trocea el clip y deja solo las partes con sonido (cortes tipo «jump cut»)
@@ -1506,7 +1507,7 @@ async function finishRecording() {
     const lane = freeLaneAt(REC.start, info.duration);
     const c = { id: uid(), mediaId: info.path, in: 0, out: info.duration, start: REC.start, volume: 1, fadeIn: 0.02, fadeOut: 0.05, role: 'voice' };
     state.audioLanes[lane].push(c); renderMedia(); renderAll(); snapshot(); select('audio', c.id, lane);
-    toast(`Voz grabada (${fmtShort(info.duration)}) en «Audio ${lane + 1}». Clic derecho → «Quitar silencios» o pestaña «Sin ruido» para limpiarla.`);
+    toast(`Voz grabada (${fmtLen(info.duration)}) en «Audio ${lane + 1}». Clic derecho → «Quitar silencios» o pestaña «Sin ruido» para limpiarla.`);
   } catch (e) { toast('No se pudo guardar la grabación: ' + cleanErr(e), { err: true }); }
 }
 
@@ -1876,7 +1877,7 @@ caplis.onProgress((d) => {
 function openExportDialog() {
   if (!state.video.length) { toast('Añade al menos un clip de vídeo.', { err: true }); return; }
   if (missingMedia.length) { toast('Antes de descargar, busca los archivos que faltan (aviso de arriba).', { err: true, action: { label: 'Buscarlos', fn: () => relinkMissing() } }); checkMissingMedia(); return; }
-  const parts = [fmtShort(totalDur()), aspectName() + ' · ' + state.settings.width + '×' + state.settings.height];
+  const parts = [fmtLen(totalDur()), aspectName() + ' · ' + state.settings.width + '×' + state.settings.height];
   { const all = state.texts || [], tx = all.filter((t) => !t.img).length, vo = all.filter((t) => t.img && (state.media[t.img] || {}).kind === 'video').length, im = all.length - tx - vo; if (tx) parts.push(tx + (tx === 1 ? ' texto' : ' textos')); if (im) parts.push(im + (im === 1 ? ' imagen' : ' imágenes')); if (vo) parts.push(vo + (vo === 1 ? ' vídeo encima' : ' vídeos encima')); }
   if (state.captions && state.captions.burn && (state.captions.items || []).length) parts.push('con subtítulos');
   $('#expSummary').textContent = parts.join(' · ');
@@ -1919,7 +1920,7 @@ async function approveToNoctplan() {
   } catch (e) { hideJob(); toast('Error al aprobar: ' + cleanErr(e), { err: true }); }
 }
 function showDone(file, secs) {
-  $('#doneInfo').textContent = `${file.split(/[\\/]/).pop()} · ${fmtShort(totalDur())} · ${aspectName()} · creado en ${Math.max(1, Math.round(secs))} s`;
+  $('#doneInfo').textContent = `${file.split(/[\\/]/).pop()} · ${fmtLen(totalDur())} · ${aspectName()} · creado en ${Math.max(1, Math.round(secs))} s`;
   $('#donePlay').onclick = () => caplis.openPath(file);
   $('#doneFolder').onclick = () => caplis.showInFolder(file);
   $('#doneClose').onclick = () => $('#doneDialog').classList.add('hidden');
@@ -2145,7 +2146,7 @@ function renderLibrary() {
   $$('#libFiltro button').forEach((b) => { b.classList.toggle('on', b.dataset.v === libFiltro); b.onclick = () => { libFiltro = b.dataset.v; renderLibrary(); }; });
   renderLibRoots();
   if (!libData.total && !fuera.length) { box.innerHTML = '<p class="muted small">No hay sonidos todavía. Pulsa «Añadir carpeta» y elige la carpeta donde guardas tu música o tus efectos.</p>'; return; }
-  if (libFiltro === 'musica' || (q && qw.includes('musica'))) box.insertAdjacentHTML('beforeend', '<p class="muted small lib-music-tip">Noctcut trae unas bases cortas que se repiten solas hasta el final. Para canciones completas, entra en uno de los enlaces de arriba, descarga el MP3 y pulsa «Importar música o sonido».</p>');
+  if (libFiltro === 'musica' || (q && qw.includes('musica'))) box.insertAdjacentHTML('beforeend', '<p class="muted small lib-music-tip">Noctcut trae unas bases cortas que se repiten solas hasta el final. ¿Ya tienes tu canción (MP3)? Pulsa «Importar música o sonido» o arrástrala a la línea de tiempo. ¿No tienes? Descárgala gratis de uno de los enlaces de arriba.</p>');
   $$('.lib-music-tip [data-url]', box).forEach((a) => a.onclick = () => caplis.openExternal(a.dataset.url));
   let shown = 0;
   const grupos = [...(fuera.length ? [{ name: 'De tus proyectos', items: fuera.map((u) => ({ path: u.path, name: `${u.uses[0].project} · ${u.name}`, folder: '' })) }] : []), ...libData.groups];
@@ -2189,7 +2190,7 @@ async function addLibraryAudio(p, at = null, folder = '', laneWanted = null) {
   if (music) fitMusicToVideo();
   renderAll(); snapshot();
   const short = music && videoDur() - (start + info.duration) > 1;
-  toast((music ? 'Música' : 'Sonido') + ' añadid' + (music ? 'a' : 'o') + ' en ' + fmtT(start) + (music ? (short ? `. Dura ${fmtShort(info.duration)} y tu vídeo ${fmtShort(videoDur())}.` : ' (baja sola cuando hay voz).') : '.'),
+  toast((music ? 'Música' : 'Sonido') + ' añadid' + (music ? 'a' : 'o') + ' en ' + fmtT(start) + (music ? (short ? `. Dura ${fmtLen(info.duration)} y tu vídeo ${fmtShort(videoDur())}.` : ' (baja sola cuando hay voz).') : '.'),
     short ? { action: { label: 'Repetirla hasta el final', fn: () => { loopMusic(clip, lane); renderAll(); snapshot(); } }, ms: 9000 }
       // álbum de fotos: cambiar de foto con el golpe de la música queda mucho mejor
       : music && state.video.filter((c) => (state.media[c.mediaId] || {}).kind === 'image').length >= 3 ? { action: { label: 'Cambiar de foto al ritmo', fn: () => cutsToBeat(clip) }, ms: 12000 } : {});
@@ -2201,7 +2202,7 @@ function renderLibRoots() {
   el.innerHTML = `<div class="lr-list">${mine.map((d) => `<span class="lr-chip" title="${esc(d)}">${esc(d.split(/[\/]/).pop())}<button data-rm="${esc(d)}" title="Quitar de la biblioteca (no borra nada)">×</button></span>`).join('')}
     <button id="libImportFile" class="primary small">＋ Importar música o sonido…</button><button id="libAddRoot" class="ghost small" title="Muestra aquí todos los audios de una carpeta tuya">＋ Añadir carpeta</button></div>
     <div class="lr-free muted small">Música gratis y legal: <a data-url="https://www.youtube.com/audiolibrary">Biblioteca de YouTube</a> · <a data-url="https://pixabay.com/music/">Pixabay Music</a> · <a data-url="https://freesound.org/">Freesound</a></div>`;
-  $('#libImportFile', el).onclick = async () => { const files = await caplis.openMedia(); for (const f of files || []) { if (/\.(mp3|wav|m4a|aac|flac|ogg|opus)$/i.test(f)) await addLibraryAudio(f); else toast('Eso no es un audio: impórtalo desde Medios.', { err: true }); } };
+  $('#libImportFile', el).onclick = async () => { const files = await caplis.openMedia({ audio: true }); for (const f of files || []) { if (/\.(mp3|wav|m4a|aac|flac|ogg|opus)$/i.test(f)) await addLibraryAudio(f); else toast('Eso no es un audio: impórtalo desde Medios.', { err: true }); } };
   $('#libAddRoot', el).onclick = async () => { const r = await caplis.audioAddRoot(); if (r) { libData = null; loadLibrary(); } };
   $$('[data-rm]', el).forEach((b) => b.onclick = async () => { await caplis.audioRemoveRoot(b.dataset.rm); libData = null; loadLibrary(); });
   $$('[data-url]', el).forEach((a) => a.onclick = () => caplis.openExternal(a.dataset.url));
@@ -2817,7 +2818,7 @@ function renderFxPanel() {
     const mt = fx.motion && (fx.motion.type || fx.motion) || 'none';
     const amt = (fx.motion && fx.motion.amount) ?? (CAT.motions[mt] && CAT.motions[mt].amount) ?? 0.15;
     box.innerHTML = `
-      <div class="target ok"><span class="muted small">Cambias el clip:</span> ${esc(m.name || 'clip')} · ${fmtShort(clipDur(c))} <span class="muted small">(para todos: botones «… en todos los clips»)</span></div>
+      <div class="target ok"><span class="muted small">Cambias el clip:</span> ${esc(m.name || 'clip')} · ${fmtDur(clipDur(c))} <span class="muted small">(para todos: botones «… en todos los clips»)</span></div>
       ${state.video.length > 1 ? '<div class="section-title">Transiciones</div><button id="fxTransAll" class="ghost wide" title="Pone un fundido suave en cada unión entre clips. Para otra transición: pulsa el ⇄ de la unión en la línea de tiempo">⇄ Fundido entre todos los clips</button><p class="muted small">Para otra (empuje, a negro…) o en una sola unión: pulsa el ⇄ entre dos clips en la línea de tiempo.</p>' : ''}
       <div class="section-title">Luz y color</div>
       <button id="fxAutoLight" class="ghost wide" title="Mide la luz y el color de este clip y lo corrige si está oscuro, quemado o apagado">✨ Arreglar luz y color (automático)</button>
@@ -3044,7 +3045,7 @@ let canalActual = SOLO ? 'otros' : Suite.CANAL_DEFECTO;
 function projectCard(p) {
   const el = document.createElement('div'); el.className = 'project-card';
   const when = new Date(p.modified).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' });
-  el.innerHTML = `<div class="pc-thumb" ${p.thumb ? `style="background-image:url('${p.thumb}')"` : ''}>${p.thumb ? '' : '◐'}<span class="pc-dur">${fmtShort(p.duration)}</span></div>
+  el.innerHTML = `<div class="pc-thumb" ${p.thumb ? `style="background-image:url('${p.thumb}')"` : ''}>${p.thumb ? '' : '◐'}<span class="pc-dur">${fmtLen(p.duration)}</span></div>
     <div class="pc-body"><div class="pc-name">${esc(p.name)}</div>
     <div class="pc-meta"><span>${when} · ${p.carousel ? `<b class="pc-car">Carrusel</b> · ${p.clips} diapositivas` : `${p.clips} ${p.clips === 1 ? 'clip' : 'clips'}${p.audioClips ? ' · ' + p.audioClips + (p.audioClips === 1 ? ' audio' : ' audios') : ''}`}${p.versions ? ` · <b class="pc-v">v${p.version || p.versions}</b>` : ''}${p.viralis ? ' · <b class="pc-vir">Noctguion</b>' : ''}</span><button class="pc-del" title="Eliminar proyecto">Eliminar</button></div></div>`;
   const open = async () => { const r = await caplis.openProjectFile(p.filePath); loadProjectObject(r.project, r.filePath); showEditor(); };

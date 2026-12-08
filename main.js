@@ -93,11 +93,12 @@ function createWindow() {
 const send = (ch, payload) => win && !win.isDestroyed() && win.webContents.send(ch, payload);
 const fileUrl = (p) => pathToFileURL(p).href;
 
-ipcMain.handle('dialog:openMedia', async () => {
+ipcMain.handle('dialog:openMedia', async (_e, o = {}) => {
   const r = await dialog.showOpenDialog(win, {
-    title: 'Importar medios',
+    title: (o && o.audio) ? 'Elige música o sonido (MP3, WAV…)' : 'Importar medios',
     properties: ['openFile', 'multiSelections'],
     filters: [
+      ...((o && o.audio) ? [{ name: 'Música y sonidos', extensions: ['mp3', 'wav', 'm4a', 'aac', 'flac', 'ogg', 'opus'] }] : []),
       { name: 'Medios', extensions: ['mp4', 'mov', 'mkv', 'webm', 'avi', 'm4v', 'mp3', 'wav', 'm4a', 'aac', 'flac', 'ogg', 'opus', 'png', 'jpg', 'jpeg', 'webp'] },
       { name: 'Todos', extensions: ['*'] },
     ],
