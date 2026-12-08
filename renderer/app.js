@@ -1994,7 +1994,7 @@ let libUso = {}, libFiltro = 'todas';
 const niceGroup = (n) => ({ musica: 'Música', interfaz: 'Interfaz (clics)', transiciones: 'Transiciones (whoosh)', golpes: 'Golpes', comedia: 'Comedia' })[n] || (n ? n[0].toUpperCase() + n.slice(1) : n);
 const ES_MUSICA = /(m[uú]sica|music|cancion|canci[oó]n|song|beat|track|loop|bgm|ost|tema|edit)/i;
 // nombre legible: «fs-118934-whoosh-boom-wav-1.wav» → «Whoosh boom»
-const niceSoundName = (n) => { const t = String(n || '').replace(/\.[^.]+$/, '').replace(/^(fs|freesound|mixkit|pixabay)[-_]\d+[-_]/i, '').replace(/[-_](wav|mp3|ogg|flac)([-_]\d+)?$/i, '').replace(/[-_]\d{3,}$/, '').replace(/[-_]+/g, ' ').trim(); return t ? t[0].toUpperCase() + t.slice(1) : n; };
+const niceSoundName = (n) => { const t = String(n || '').replace(/\.[^.]+$/, '').replace(/^(fs|freesound|mixkit|pixabay)[-_]\d+[-_]/i, '').replace(/[-_](wav|mp3|ogg|flac)([-_]\d+)?$/i, '').replace(/[-_]\d{3,}$/, '').replace(/\s*\((voz mejorada|limpia|mejorad)[^)]*\)/gi, '').replace(/[\s_-]+[0-9a-f]{10,}$/i, '').replace(/^Narracion\b(.*)$/, 'Narración: «$1…»').replace(/[-_]+/g, ' ').replace(/\s+/g, ' ').replace('« ', '«').trim(); return t ? t[0].toUpperCase() + t.slice(1) : n; };
 const esMusica = (it, g) => ES_MUSICA.test(g || '') || ES_MUSICA.test(it.name) || (libUso[it.path.toLowerCase()]?.uses || []).some((u) => u.role === 'music');
 function usoDe(it) { return (libUso[it.path.toLowerCase()] || {}).uses || []; }
 function pasaFiltro(it, g) {
