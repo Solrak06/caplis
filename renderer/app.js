@@ -65,6 +65,9 @@ function fmt(t) {
   const m = Math.floor(t / 60), s = Math.floor(t % 60), cs = Math.floor((t * 100) % 100);
   return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}.${String(cs).padStart(2, '0')}`;
 }
+// Instante con décimas («0:01,5») y duración corta en segundos («1,5 s»): para avisos donde 0:01 confunde
+function fmtT(t) { if (t >= 3600) return fmtShort(t); const tt = Math.round(Math.max(0, t) * 10), S = Math.floor(tt / 10); return Math.floor(S / 60) + ':' + String(S % 60).padStart(2, '0') + ',' + (tt % 10); }
+function fmtDur(d) { return d < 60 ? String(Math.round(d * 10) / 10).replace('.', ',') + ' s' : fmtShort(d); }
 function fmtShort(t) {
   t = Math.max(0, t); const h = Math.floor(t / 3600), m = Math.floor(t % 3600 / 60), s = Math.floor(t % 60);
   return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s).padStart(2, '0');
@@ -750,7 +753,7 @@ function setPlayhead() {
   // si al borrar el cursor queda más allá del final, se pone al final (en vez de un visor negro)
   if (!playing && totalDur() > 0 && playT > totalDur()) playT = totalDur();
   const t = playT, total = totalDur();
-  const tc = document.getElementById('txCurT'); if (tc) tc.textContent = fmtShort(t); // «se añade en el cursor (0:02)»
+  const tc = document.getElementById('txCurT'); if (tc) tc.textContent = fmtT(t); // «se añade en el cursor (0:02)»
   $('#playhead').style.left = t * PPS + 'px';
   $('#tc').textContent = fmt(t); $('#tcTotal').textContent = fmt(total);
   $('#scrubCur').textContent = fmtShort(t); $('#scrubTot').textContent = fmtShort(total);
@@ -1008,7 +1011,7 @@ function splitAtPlayhead() {
 function deleteSelected() {
   const s = state.sel; if (!s) { toast('Selecciona un clip para eliminarlo.'); return; }
   // qué se borra, para avisar (y poder deshacer) por si no era lo que se quería
-  const what = (() => { if (s.kind === 'text') { const t = (state.texts || []).find((x) => x.id === s.id); return t ? (t.img ? 'la imagen «' + ((state.media[t.img] || {}).name || '') + '»' : 'el texto «' + String(t.text).slice(0, 30) + '»') : 'el texto'; } if (s.kind === 'fx') return 'el efecto'; const c = s.kind === 'video' ? state.video.find((x) => x.id === s.id) : (state.audioLanes[s.lane] || []).find((x) => x.id === s.id); if (!c) return 'el clip'; const md = state.media[c.mediaId] || {}, nm = '«' + (md.name || 'clip') + '»'; const part = md.kind !== 'image' && md.duration && (c.in > 0.05 || c.out < md.duration - 0.05); return part ? `un trozo de ${fmtShort((c.out - c.in) / (c.speed || 1))} de ${nm}` : nm; })();
+  const what = (() => { if (s.kind === 'text') { const t = (state.texts || []).find((x) => x.id === s.id); return t ? (t.img ? 'la imagen «' + ((state.media[t.img] || {}).name || '') + '»' : 'el texto «' + String(t.text).slice(0, 30) + '»') : 'el texto'; } if (s.kind === 'fx') return 'el efecto'; const c = s.kind === 'video' ? state.video.find((x) => x.id === s.id) : (state.audioLanes[s.lane] || []).find((x) => x.id === s.id); if (!c) return 'el clip'; const md = state.media[c.mediaId] || {}, nm = '«' + (md.name || 'clip') + '»'; const part = md.kind !== 'image' && md.duration && (c.in > 0.05 || c.out < md.duration - 0.05); return part ? `un trozo de ${fmtDur((c.out - c.in) / (c.speed || 1))} de ${nm}` : nm; })();
   const told = () => toast('Eliminado ' + what + '.', { action: { label: 'Deshacer', fn: undo } });
   if (s.kind === 'video') {
     // Borrar un plano «en cadena»: lo que va después (voces, subtítulos, textos) se adelanta con el vídeo.
@@ -2148,7 +2151,7 @@ async function addLibraryAudio(p, at = null, folder = '', laneWanted = null) {
   if (music) fitMusicToVideo();
   renderAll(); snapshot();
   const short = music && videoDur() - (start + info.duration) > 1;
-  toast((music ? 'Música' : 'Sonido') + ' añadid' + (music ? 'a' : 'o') + ' en ' + fmtShort(start) + (music ? (short ? `. Dura ${fmtShort(info.duration)} y tu vídeo ${fmtShort(videoDur())}.` : ' (baja sola cuando hay voz).') : '.'),
+  toast((music ? 'Música' : 'Sonido') + ' añadid' + (music ? 'a' : 'o') + ' en ' + fmtT(start) + (music ? (short ? `. Dura ${fmtShort(info.duration)} y tu vídeo ${fmtShort(videoDur())}.` : ' (baja sola cuando hay voz).') : '.'),
     short ? { action: { label: 'Repetirla hasta el final', fn: () => { loopMusic(clip, lane); renderAll(); snapshot(); } }, ms: 9000 }
       // álbum de fotos: cambiar de foto con el golpe de la música queda mucho mejor
       : music && state.video.filter((c) => (state.media[c.mediaId] || {}).kind === 'image').length >= 3 ? { action: { label: 'Cambiar de foto al ritmo', fn: () => cutsToBeat(clip) }, ms: 12000 } : {});
@@ -2258,8 +2261,8 @@ function addText(tpl = 'simple') {
   setTimeout(() => { $('#textEditor').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); $('#txText').focus(); $('#txText').select(); }, 30);
   const wantEnd = wantEndScreen; wantEndScreen = false;
   if (atEnd && wantEnd) endScreen(t, p.dur); // vino de «Pantalla final» (Medios): sin preguntar
-  else if (atEnd) toast('Texto añadido en ' + fmtShort(start) + ', antes del final para que se vea. ¿Es una pantalla final («¡Suscríbete!»)?', { action: { label: 'Ponerlo después del vídeo (+' + p.dur + ' s)', fn: () => endScreen(t, p.dur) } });
-  else toast('Texto añadido en ' + fmtShort(start) + ': escribe el tuyo en el recuadro de la izquierda.');
+  else if (atEnd) toast('Texto añadido en ' + fmtT(start) + ', antes del final para que se vea. ¿Es una pantalla final («¡Suscríbete!»)?', { action: { label: 'Ponerlo después del vídeo (+' + p.dur + ' s)', fn: () => endScreen(t, p.dur) } });
+  else toast('Texto añadido en ' + fmtT(start) + ': escribe el tuyo en el recuadro de la izquierda.');
 }
 // Pantalla final: alarga el vídeo con la última imagen quieta y pone el texto ahí
 async function endScreen(t, d) {
