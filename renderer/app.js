@@ -1191,6 +1191,7 @@ function transitionsAll(type = 'fade') {
 // Alarga el final del vídeo `secs` segundos: congela su última imagen (o alarga la última foto).
 async function holdLastFrame(secs) {
   const last = state.video[state.video.length - 1]; if (!last) return;
+  const prevEnd = videoDur();
   const m = state.media[last.mediaId] || {};
   try {
     if (m.kind === 'image') last.out += secs * (last.speed || 1);
@@ -1203,7 +1204,7 @@ async function holdLastFrame(secs) {
       state.video.push({ id: uid(), mediaId: info.path, in: 0, out: +secs.toFixed(2), speed: 1, volume: 1, muted: false, fx: last.fx ? structuredClone(last.fx) : undefined, cropX: last.cropX, cropY: last.cropY, rotate: last.rotate, zoom: last.zoom, zoomX: last.zoomX, zoomY: last.zoomY });
       renderMedia();
     }
-    fitMusicToVideo(); renderAll(); setPlayhead(); snapshot();
+    fitMusicToVideo(prevEnd); renderAll(); setPlayhead(); snapshot();
     toast(`El vídeo dura ahora ${fmtShort(videoDur())}: la última imagen se queda quieta hasta el final.`);
   } catch (e) { toast('No se pudo alargar: ' + cleanErr(e), { err: true }); }
 }
@@ -1301,11 +1302,14 @@ function trimToCursor(side) {
   renderAll(); snapshot();
 }
 // Si el vídeo se ha acortado, la música de fondo que sobresale termina con él (con un fundido)
-function fitMusicToVideo() {
+function fitMusicToVideo(prevEnd) {
   const end = videoDur(); if (!(end > 0)) return;
   for (const lane of state.audioLanes) for (const c of lane) {
     if (roleOf(c) !== 'music') continue;
     const sp = c.speed || 1, len = (c.out - c.in) / sp;
+    // el vídeo se ha alargado (pantalla final, imagen quieta): la música que acababa con él sigue hasta el nuevo final si da
+    const md = (state.media[c.mediaId] || {}).duration;
+    if (prevEnd != null && end > prevEnd + 0.05 && Math.abs(c.start + len - prevEnd) < 0.3 && md > c.out + 0.05) { c.out = Math.min(md, c.in + (end - c.start) * sp); continue; }
     if (c.start + len > end + 0.05 && c.start < end - 0.5) { c.out = c.in + (end - c.start) * sp; c.fadeOut = Math.max(c.fadeOut || 0, Math.min(1.5, (end - c.start) / 3)); }
   }
 }
@@ -2746,11 +2750,11 @@ function renderFxPanel() {
     const amt = (fx.motion && fx.motion.amount) ?? (CAT.motions[mt] && CAT.motions[mt].amount) ?? 0.15;
     box.innerHTML = `
       <div class="target ok"><span class="muted small">Cambias el clip:</span> ${esc(m.name || 'clip')} · ${fmtShort(clipDur(c))} <span class="muted small">(abajo: «Aplicar a todos»)</span></div>
+      ${state.video.length > 1 ? '<div class="section-title">Transiciones</div><button id="fxTransAll" class="ghost wide" title="Pone un fundido suave en cada unión entre clips. Para otra transición: clic derecho en un clip → Transición">⇄ Fundido entre todos los clips</button><p class="muted small">Para otra (empuje, a negro…) o en una sola unión: clic derecho en el clip → Transición.</p>' : ''}
       <div class="section-title">Look</div>
       <div class="look-grid">${Object.entries(CAT.looks).map(([k, v]) => `<button data-look="${k}" class="${(fx.look || 'none') === k ? 'on' : ''}"><span class="lk-sw lk-${k}" style="filter:${FX.cssFilter({ look: k }, 80) || 'none'};${m.thumb ? `background:url('${m.thumb}') center/cover` : ''}"></span>${esc(v)}</button>`).join('')}</div>
       <div class="section-title">Ajustes</div>
       <button id="fxAutoLight" class="ghost wide" title="Mide la luz y el color de este clip y lo corrige si está oscuro, quemado o apagado">✨ Arreglar luz y color (automático)</button>
-      ${state.video.length > 1 ? '<button id="fxTransAll" class="ghost wide" title="Pone un fundido suave en cada unión entre clips. Para otra transición: clic derecho en un clip → Transición">⇄ Transiciones: fundido entre todos los clips</button>' : ''}
       ${Object.entries(CAT.adjust).map(([k, d]) => `<div class="row"><span>${esc(d.name)}</span><input type="range" data-adj="${k}" min="${d.min}" max="${d.max}" step="${d.step}" value="${fx[k] ?? d.def}"><span class="val" data-adjv="${k}">${fmtAdj(k, fx[k] ?? d.def)}</span></div>`).join('')}
       <div class="section-title">Movimiento</div>
       <select id="fxMotion" style="width:100%">${Object.entries(CAT.motions).map(([k, v]) => `<option value="${k}" ${k === mt ? 'selected' : ''}>${esc(v.name)}</option>`).join('')}</select>
@@ -2840,7 +2844,7 @@ async function renderVersions() {
     const who = v.author === 'claude' ? '<span class="who claude">Claude</span>' : v.author === 'viralis' ? '<span class="who claude">Noctguion</span>' : '<span class="who">Tú</span>';
     row.innerHTML = `<div class="ver-h"><b>v${v.v}</b>${who}<span class="muted small">${ago(v.ts)}</span>${isCur ? (changed ? '<span class="chip">has cambiado cosas después</span>' : '<span class="chip ok">actual</span>') : ''}</div>
       <div class="ver-msg">${esc(v.message || '(sin descripción)')}</div>
-      <div class="ver-a">${isCur ? (changed ? '<button class="ghost small vb-restore" title="Deshace todo lo que has cambiado desde que guardaste esta versión">Volver a esta</button>' : '') : `<button class="ghost small vb-view">${isView ? 'Viendo…' : 'Ver'}</button><button class="ghost small vb-restore">Restaurar</button>`}</div>`;
+      <div class="ver-a">${isCur ? (changed ? '<button class="ghost small vb-restore" title="Deshace todo lo que has cambiado desde que guardaste esta versión">Volver a esta</button>' : '') : `<button class="ghost small vb-view">${isView ? 'Viendo…' : 'Ver'}</button><button class="ghost small vb-restore">Volver a esta</button>`}</div>`;
     const bv = $('.vb-view', row); if (bv) bv.onclick = () => viewVersion(v.v);
     const br = $('.vb-restore', row); if (br) br.onclick = () => restoreVersion(v.v);
     box.append(row);
@@ -2879,7 +2883,7 @@ async function saveVersion() {
   if (msg == null) return;
   clearTimeout(autosaveT); const fp = await saveProject(true); if (!fp) return;
   const e = await caplis.versionsCommit(fp, exportProjectState(), msg || 'Versión guardada a mano');
-  if (e) { state.version = e.v; await saveProject(true); updateVersionChip(); toast(e.unchanged ? 'Sin cambios desde la última versión.' : `Versión ${e.v} guardada.`); renderVersions(); }
+  if (e) { state.version = e.v; await saveProject(true); updateVersionChip(); toast(e.unchanged ? 'Sin cambios desde la última versión.' : `Versión ${e.v} guardada${msg ? ` («${msg}»)` : ''}. Para volver a ella: pestaña Versiones → «Volver a esta».`); renderVersions(); }
 }
 // Pequeño diálogo de texto (sin prompt() del navegador).
 function askText(title, placeholder) {
