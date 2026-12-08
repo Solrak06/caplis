@@ -2204,7 +2204,7 @@ function textToPng(t, W, H) {
   const cv = document.createElement('canvas'), cx = cv.getContext('2d');
   const font = `${t.italic ? 'italic ' : ''}${t.bold === false || t.italic ? 400 : 700} ${size * fk}px '${t.font || 'Arial'}', Arial, 'Segoe UI Emoji', sans-serif`;
   cx.font = font;
-  const maxW = W - 80, lines = [];
+  const maxW = t.maxW || W - 80, lines = [];
   for (const para of String(t.text ?? '').split('\n')) {
     const words = para.split(/\s+/).filter(Boolean), total = cx.measureText(words.join(' ')).width;
     if (t.wrap || total <= maxW || words.length < 2) { lines.push(words.join(' ')); continue; }
@@ -2212,6 +2212,7 @@ function textToPng(t, W, H) {
     for (const w of words) { const nx = cur ? cur + ' ' + w : w; if (cur && cx.measureText(nx).width > target * 1.08) { lines.push(cur); cur = w; } else cur = nx; }
     if (cur) lines.push(cur);
   }
+  let wordN = 0;
   const lw = lines.map((l) => cx.measureText(l).width), pad = bord * 2 + (t.glow ? Math.round(size * 0.3) : 0);
   cv.width = Math.ceil(Math.max(...lw, 1) + pad * 2); cv.height = Math.ceil(lines.length * size + pad * 2);
   cx.font = font; cx.textBaseline = 'middle'; cx.lineJoin = 'round';
@@ -2224,7 +2225,12 @@ function textToPng(t, W, H) {
       if (t.glow) { cx.save(); cx.shadowColor = '#' + (t.outline || '000000'); cx.shadowBlur = size * 0.3; cx.fillStyle = '#' + (t.outline || '000000'); cx.fillText(l, ax, y); cx.restore(); }
       cx.strokeStyle = '#' + (t.outline || '000000'); cx.lineWidth = bord * 2; cx.strokeText(l, ax, y);
     }
-    cx.fillStyle = '#' + (t.color || 'ffffff'); cx.fillText(l, ax, y);
+    if (t.hiWord == null) { cx.fillStyle = '#' + (t.color || 'ffffff'); cx.fillText(l, ax, y); return; }
+    // «Resaltar palabra»: se pinta palabra a palabra, la que se dice en el color de resalte
+    const ws = l.split(' '); let xx = al === 'left' ? ax : al === 'right' ? ax - lw[i] : ax - lw[i] / 2;
+    cx.save(); cx.textAlign = 'left';
+    ws.forEach((w) => { cx.fillStyle = '#' + (wordN === t.hiWord ? (t.hiColor || 'ffd400') : (t.color || 'ffffff')); cx.fillText(w, xx, y); xx += cx.measureText(w + ' ').width; wordN++; });
+    cx.restore();
   });
   const wf = cv.width / W, x = t.x ?? 0.5;
   return { png: cv.toDataURL('image/png'), pngW: wf, textH: lines.length * size, pngX: al === 'left' ? x + wf / 2 - pad / W : al === 'right' ? x - wf / 2 + pad / W : x };
@@ -2234,14 +2240,24 @@ function bakeEmojiTexts(p) {
   p.texts = (p.texts || []).map((t) => (!t.img && !t.hidden && EMOJI.test(t.text || '') ? { ...t, ...textToPng(t, W, H) } : t));
   // subtítulos con emoji (estilo normal): igual, como imagen con el estilo de los subtítulos
   const cp = p.captions;
-  if (cp && cp.burn && cp.items && (cp.style || {}).mode !== 'palabra' && cp.items.some((c) => EMOJI.test(c.text || ''))) {
+  if (cp && cp.burn && cp.items && cp.items.some((c) => EMOJI.test(c.text || ''))) {
+    const pal = (cp.style || {}).mode === 'palabra';
     const s = { font: 'Arial', size: Math.round(H * 0.052), color: 'FFFFFF', outline: '000000', outlineW: Math.max(2, Math.round(H / 360)), pos: 'abajo', margin: Math.round(H * 0.06), ...(cp.style || {}) };
     const keep = [];
     for (const c of cp.items) {
       if (!EMOJI.test(c.text || '')) { keep.push(c); continue; }
       const t = { text: s.upper ? String(c.text).toUpperCase() : c.text, size: s.size * 1080 / H, font: s.font === 'Arial' ? undefined : s.font, color: s.color, outline: s.outline, bordPx: s.box ? Math.max(s.outlineW, Math.round(s.size * 0.18)) : s.outlineW, wrap: true, box: s.box ? s.outline : undefined, boxFill: s.box ? hexA(s.outline, 0.67) : undefined, bold: s.bold === 0 ? false : undefined };
-      const r = textToPng(t, W, H), y = s.pos === 'centro' ? H / 2 : s.pos === 'arriba' ? s.margin + r.textH / 2 : H - s.margin - r.textH / 2;
-      p.texts.push({ id: 'cap' + keep.length + '_' + c.start, text: c.text, start: c.start, end: c.end, x: 0.5, y: y / H, ...r });
+      t.wrap = false; t.maxW = W - 160; // parte las líneas como libass (márgenes de 80 px)
+      const place = (r) => (s.pos === 'centro' ? H / 2 : s.pos === 'arriba' ? s.margin + r.textH / 2 : H - s.margin - r.textH / 2) / H;
+      if (!pal) { const r = textToPng(t, W, H); p.texts.push({ id: 'cap' + keep.length + '_' + c.start, text: c.text, start: c.start, end: c.end, x: 0.5, y: place(r), ...r }); continue; }
+      // palabra a palabra, con los mismos tiempos que el .ass (subtitles.js: wordTimes)
+      const ws = String(c.text || '').split(/\s+/).filter(Boolean), tot = ws.reduce((a, w) => a + w.length + 1, 0) || 1;
+      let tt = c.start; const wt = ws.map((w, i) => { const st = c.words && c.words.length === ws.length ? Math.max(c.start, c.words[i].s) : tt; tt += (c.end - c.start) * (w.length + 1) / tot; return st; });
+      ws.forEach((w, i) => {
+        const a = i === 0 ? c.start : wt[i], b = i < ws.length - 1 ? wt[i + 1] : c.end; if (b - a < 0.01) return;
+        const r = textToPng({ ...t, hiWord: i, hiColor: s.highlight || 'FFD400' }, W, H);
+        p.texts.push({ id: 'cap' + c.start + '_' + i, text: c.text, start: a, end: b, x: 0.5, y: place(r), ...r });
+      });
     }
     p.captions = { ...cp, items: keep };
   }
