@@ -247,7 +247,7 @@ function makeClipEl(clip, kind, lane) {
     const sp = clip.speed || 1, full = (m.duration || (clip.out - clip.in)) / sp * PPS;
     inner += `<div class="wave" style="background-image:url('${m.wave}');background-size:${full.toFixed(1)}px 100%;background-position:${(-(clip.in || 0) / sp * PPS).toFixed(1)}px 0"></div>`;
   }
-  if (kind === 'video' && clip.transition && clip.transition.type) inner += `<div class="trans" style="width:${Math.max(6, clip.transition.dur * PPS)}px" title="Transición: ${esc((CAT && CAT.transitions && CAT.transitions[clip.transition.type]) || clip.transition.type)}"><span class="trans-ic">⇄</span></div>`;
+  if (kind === 'video' && clip.transition && clip.transition.type) inner += `<div class="trans" style="width:${Math.max(6, clip.transition.dur * PPS)}px"></div>`;
   const badges = [];
   if (clip.speed && clip.speed !== 1) badges.push(clip.speed + '×');
   if (clip.enhanced) badges.push('✦ mejorado');
@@ -266,6 +266,28 @@ function makeClipEl(clip, kind, lane) {
   el.innerHTML = inner;
   attachClipEvents(el, clip, kind, lane);
   return el;
+}
+
+// Botón en cada unión entre clips: elegir cómo pasa de uno a otro sin buscar el menú del clip.
+const JOIN_TYPES = [['', 'Corte (sin transición)'], ['fade', 'Fundido'], ['smoothleft', 'Empuje'], ['fadeblack', 'A negro']];
+function trName(c) { const t = c.transition && c.transition.type; return !t || t === 'none' ? 'Corte' : (CAT && CAT.transitions && CAT.transitions[t]) || t; }
+function makeJoinEl(prev, c) {
+  const has = !!(c.transition && c.transition.type && c.transition.type !== 'none');
+  const b = document.createElement('button'); b.className = 'join' + (has ? ' on' : '');
+  b.style.left = videoStart(c.id) * PPS + 'px'; b.textContent = '⇄';
+  const nm = (x) => (state.media[x.mediaId] || {}).name || 'clip';
+  b.title = `Paso de «${nm(prev)}» a «${nm(c)}»: ${trName(c)}. Clic para cambiarlo.`;
+  b.addEventListener('mousedown', (e) => e.stopPropagation());
+  b.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const cur = has ? (c.transition.type === 'crossfade' ? 'fade' : c.transition.type) : '';
+    const known = JOIN_TYPES.some(([v]) => v === cur);
+    const items = JOIN_TYPES.map(([v, l]) => ({ label: (v === cur ? '✓ ' : ' ') + l, action: () => { setTransition(c, v); if (v) toast(`${l} entre «${nm(prev)}» y «${nm(c)}». Ctrl+Z para quitarlo.`); } }));
+    if (has && !known) items.unshift({ label: '✓ ' + trName(c), action: () => {} });
+    items.push('-', { label: 'Más transiciones y duración…', title: 'Las 44 transiciones y cuánto dura', action: () => { select('video', c.id); setTimeout(() => { const s = $('#insTrans'); if (s) { s.scrollIntoView({ block: 'center' }); s.focus(); } }, 60); } });
+    const r = b.getBoundingClientRect(); ctxMenu(r.left, r.bottom + 4, items);
+  });
+  return b;
 }
 
 // Pistas de texto y efectos (encima del vídeo): barras que se arrastran para moverlas en el tiempo.
@@ -340,6 +362,7 @@ function renderTracks() {
   const vt = document.createElement('div'); vt.className = 'track main' + (state.video.length ? '' : ' empty'); vt.dataset.kind = 'video';
   vt.dataset.empty = 'Arrastra aquí tus vídeos o imágenes';
   state.video.forEach((c) => vt.append(makeClipEl(c, 'video')));
+  state.video.forEach((c, i) => { if (i) vt.append(makeJoinEl(state.video[i - 1], c)); });
   tr.append(vt);
   state.audioLanes.forEach((lane, i) => {
     const at = document.createElement('div'); at.className = 'track' + (lane.length ? '' : ' empty'); at.dataset.kind = 'audio'; at.dataset.lane = i;
@@ -1184,10 +1207,10 @@ function setTransition(c, type) {
 function transitionsAll(type = 'fade') {
   if (state.video.length < 2) { toast('Hace falta más de un clip para poner transiciones.'); return; }
   const list = state.video.slice(1).filter((c) => !c.transition || !c.transition.type || c.transition.type === 'none'); // respeta las que ya elegiste
-  if (!list.length) { toast('Todas las uniones ya tienen transición. Cámbiala en cada clip con clic derecho → Transición.'); return; }
+  if (!list.length) { toast('Todas las uniones ya tienen transición. Cámbiala con el botón ⇄ de cada unión en la línea de tiempo.'); return; }
   list.forEach((c) => { c.transition = { dur: 0.6, type }; });
   renderAll(); setPlayhead(); snapshot();
-  toast(`Fundido puesto en ${list.length > 1 ? 'las ' + list.length + ' uniones' : 'la unión'} entre clips (⇄ en la línea de tiempo). Cámbialo en cada clip con clic derecho → Transición. Ctrl+Z para quitarlo.`);
+  toast(`Fundido puesto en ${list.length > 1 ? 'las ' + list.length + ' uniones' : 'la unión'} entre clips. Para cambiar una, pulsa su ⇄ en la línea de tiempo. Ctrl+Z para quitarlo.`);
 }
 // Alarga el final del vídeo `secs` segundos: congela su última imagen (o alarga la última foto).
 async function holdLastFrame(secs) {
@@ -2744,7 +2767,7 @@ function renderFxPanel() {
   const box = $('#fxClipBox'); if (!box || !CAT) return;
   const c = state.sel && state.sel.kind === 'video' ? state.video.find((x) => x.id === state.sel.id) : null;
   if (!c) {
-    box.innerHTML = `<div class="target">Selecciona un clip de vídeo para darle look, ajustes y movimiento.${state.video.length ? ' <a id="fxPickCur">Usar el clip del cursor</a>' : ''}</div>${state.video.length > 1 ? '<div class="section-title">Transiciones</div><button id="fxTransAll" class="ghost wide" title="Pone un fundido suave en cada unión entre clips">⇄ Fundido entre todos los clips</button><p class="muted small">Para otra (empuje, a negro…) o en una sola unión: clic derecho en el clip → Transición.</p>' : ''}`;
+    box.innerHTML = `<div class="target">Selecciona un clip de vídeo para darle look, ajustes y movimiento.${state.video.length ? ' <a id="fxPickCur">Usar el clip del cursor</a>' : ''}</div>${state.video.length > 1 ? '<div class="section-title">Transiciones</div><button id="fxTransAll" class="ghost wide" title="Pone un fundido suave en cada unión entre clips">⇄ Fundido entre todos los clips</button><p class="muted small">Para otra (empuje, a negro…) o en una sola unión: pulsa el ⇄ entre dos clips en la línea de tiempo.</p>' : ''}`;
     if ($('#fxTransAll')) $('#fxTransAll').onclick = () => transitionsAll('fade');
     const a = $('#fxPickCur'); if (a) a.onclick = () => { const h = clipAt(playT) || (state.video[0] && { c: state.video[0] }); if (h) { select('video', h.c.id); renderFxPanel(); } };
   } else {
@@ -2754,7 +2777,7 @@ function renderFxPanel() {
     const amt = (fx.motion && fx.motion.amount) ?? (CAT.motions[mt] && CAT.motions[mt].amount) ?? 0.15;
     box.innerHTML = `
       <div class="target ok"><span class="muted small">Cambias el clip:</span> ${esc(m.name || 'clip')} · ${fmtShort(clipDur(c))} <span class="muted small">(abajo: «Aplicar a todos»)</span></div>
-      ${state.video.length > 1 ? '<div class="section-title">Transiciones</div><button id="fxTransAll" class="ghost wide" title="Pone un fundido suave en cada unión entre clips. Para otra transición: clic derecho en un clip → Transición">⇄ Fundido entre todos los clips</button><p class="muted small">Para otra (empuje, a negro…) o en una sola unión: clic derecho en el clip → Transición.</p>' : ''}
+      ${state.video.length > 1 ? '<div class="section-title">Transiciones</div><button id="fxTransAll" class="ghost wide" title="Pone un fundido suave en cada unión entre clips. Para otra transición: pulsa el ⇄ de la unión en la línea de tiempo">⇄ Fundido entre todos los clips</button><p class="muted small">Para otra (empuje, a negro…) o en una sola unión: pulsa el ⇄ entre dos clips en la línea de tiempo.</p>' : ''}
       <div class="section-title">Look</div>
       <div class="look-grid">${Object.entries(CAT.looks).map(([k, v]) => `<button data-look="${k}" class="${(fx.look || 'none') === k ? 'on' : ''}"><span class="lk-sw lk-${k}" style="filter:${FX.cssFilter({ look: k }, 80) || 'none'};${m.thumb ? `background:url('${m.thumb}') center/cover` : ''}"></span>${esc(v)}</button>`).join('')}</div>
       <div class="section-title">Ajustes</div>

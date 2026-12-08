@@ -677,7 +677,10 @@ kbd { display: inline-block; min-width: 18px; text-align: center; padding: 1px 6
 .emoji-row button { background: transparent; border: 0; padding: 2px 3px; font-size: 16px; line-height: 1; border-radius: 6px; cursor: pointer; transition: transform .12s ease, background .12s ease; }
 .emoji-row button:hover { background: #ffffff14; transform: scale(1.18); }
 .pip-layer .pip-key { pointer-events: auto; height: auto; }
-.clip .trans .trans-ic { position: absolute; left: 3px; bottom: 4px; width: 18px; height: 18px; border-radius: 50%; background: var(--accent); color: #fff; font-size: 11px; line-height: 18px; text-align: center; box-shadow: 0 1px 4px #0009; z-index: 3; }
+/* Unión entre clips: botón para elegir la transición */
+.track .join { position: absolute; top: 50%; width: 22px; height: 22px; margin: -11px 0 0 -11px; padding: 0; border-radius: 50%; z-index: 4; background: #1a1d26; border: 1.5px solid #5b6275; color: #c9cfdc; font-size: 11px; line-height: 19px; text-align: center; cursor: pointer; box-shadow: 0 1px 5px #000a; opacity: .8; transition: transform .12s, opacity .12s, background .12s; }
+.track .join:hover { opacity: 1; transform: scale(1.15); border-color: var(--accent); }
+.track .join.on { background: var(--accent); border-color: #fff4; color: #fff; opacity: 1; }
 /* portátiles pequeños (1366×768 al 125 %): la línea de tiempo cede algo de alto y las pestañas caben todas */
 @media (max-height: 720px) { .timeline-area { grid-template-rows: 44px var(--tl-h, 200px); } .tabs { gap: 1px; padding: 4px 6px; } .tabs button { min-height: 0; padding: 2px; gap: 1px; font-size: 9.5px; } .tabs button .ic { width: 16px; height: 16px; } }
 .target.err-note { border-color: #e0464f66; background: #e0464f12; color: var(--text); line-height: 1.5; }
