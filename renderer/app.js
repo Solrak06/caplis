@@ -1047,7 +1047,7 @@ async function splitScenes(c) {
   for (const t of [...times, c.out]) { parts.push({ ...structuredClone(c), id: parts.length ? uid() : c.id, in: a, out: t, transition: parts.length ? null : c.transition }); a = t; }
   state.video.splice(idx, 1, ...parts); void sp;
   renderAll(); setPlayhead(); snapshot();
-  toast(`Dividido en ${parts.length} clips, uno por plano. Borra los que sobren con Supr.`);
+  toast(`Dividido en ${parts.length} clips, uno por escena. Borra los que sobren con Supr.`);
 }
 // los trozos que vienen del mismo archivo (p. ej. tras cortar o resumir) tienen la misma luz: se arreglan juntos
 const sameSource = (c) => state.video.filter((x) => x.mediaId === c.mediaId);
@@ -3180,7 +3180,7 @@ async function importMedia(p) {
     try {
       showJob('Preparando la vista previa de ' + info.name + '…', false);
       info.url = await caplis.makeProxy(info.path); info.proxy = true;
-    } catch (e) { toast('Este vídeo no se puede previsualizar en este PC, pero se exportará bien.', { err: true }); }
+    } catch (e) { toast('Este vídeo no se puede ver en la vista previa de este PC, pero saldrá bien en el MP4.', { err: true }); }
     finally { hideJob(); }
   }
   return info;
@@ -3348,12 +3348,12 @@ function initCarouselPanel() {
   };
   $('#carExport').onclick = async () => {
     if (!state.carousel) return;
-    pause(); showJob('Exportando carrusel…', false);
+    pause(); showJob('Guardando las imágenes del carrusel…', false);
     try {
       const r = await caplis.carouselExport(exportProjectState(), segGet('#carFormat') || 'jpg', false);
       hideJob(); if (r.canceled) return;
       toast(`${r.count} imágenes ${r.size} listas`, { link: r.sheet || r.files[0], ms: 9000 });
-    } catch (e) { hideJob(); toast('Error al exportar: ' + cleanErr(e), { err: true }); }
+    } catch (e) { hideJob(); toast('No se pudieron guardar las imágenes: ' + cleanErr(e), { err: true }); }
   };
   // Re Pág / Av Pág: diapositiva anterior / siguiente
   document.addEventListener('keydown', (e) => {
