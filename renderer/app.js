@@ -1717,6 +1717,7 @@ function loadProjectObject(project, filePath, { keepView = false } = {}) {
     $('#styleBox').checked = !!st.box;
     $('#styleMode').value = st.mode || 'clasico'; $$('#styleModePick button').forEach((b) => b.classList.toggle('on', b.dataset.v === $('#styleMode').value));
     $('#styleUpper').checked = !!st.upper;
+    $('#styleHi').value = '#' + (st.highlight || 'ffd400'); $('#styleHiWrap').classList.toggle('hidden', !st.mode);
     $('#subBurn').checked = state.captions.burn !== false;
   }
   $('#textEditor').classList.add('hidden');
@@ -2052,7 +2053,7 @@ function initSubsPanel() {
   $('#btnTranscript').onclick = runTranscript;
   $$('#styleModePick button').forEach((b) => b.addEventListener('click', () => { $$('#styleModePick button').forEach((x) => x.classList.toggle('on', x === b)); $('#styleMode').value = b.dataset.v; if (b.dataset.v === 'palabra' && !$('#styleUpper').dataset.touched) $('#styleUpper').checked = true; captureStyle(); renderCaptionOverlay(); snapshot(); }));
   $('#styleUpper').addEventListener('change', (e) => { if (e.isTrusted) $('#styleUpper').dataset.touched = '1'; });
-  ['styleSize', 'stylePos', 'styleColor', 'styleOutline', 'styleBox', 'subBurn', 'styleUpper'].forEach((id) => {
+  ['styleSize', 'stylePos', 'styleColor', 'styleOutline', 'styleBox', 'subBurn', 'styleUpper', 'styleHi'].forEach((id) => {
     $('#' + id).addEventListener('input', () => { captureStyle(); setPlayhead(); });
     $('#' + id).addEventListener('change', () => { captureStyle(); setPlayhead(); snapshot(); });
   });
@@ -2089,8 +2090,10 @@ function captureStyle() {
     outlineW: Math.max(2, Math.round(state.settings.height / 360)),
     pos: $('#stylePos').value, color: $('#styleColor').value.replace('#', ''), outline: $('#styleOutline').value.replace('#', ''), box: $('#styleBox').checked ? 1 : 0,
     mode: $('#styleMode').value === 'palabra' ? 'palabra' : undefined, upper: $('#styleUpper').checked || undefined,
+    highlight: $('#styleMode').value === 'palabra' ? $('#styleHi').value.replace('#', '') : undefined,
   };
   state.captions.burn = $('#subBurn').checked;
+  $('#styleHiWrap').classList.toggle('hidden', $('#styleMode').value !== 'palabra');
 }
 // Una palabra suelta pegada a la frase anterior («fría.») se une a ella: se lee mejor.
 function mergeOrphans(segs) {
@@ -2180,7 +2183,7 @@ function renderCaptionOverlay() {
   const up = (t) => (st.upper ? t.toUpperCase() : t);
   if (st.mode === 'palabra') {
     const wt = capWordTimes(c); let cur = 0; wt.forEach((x, i) => { if (playT >= x.s) cur = i; });
-    tx.innerHTML = wt.map((x, i) => `<span class="${i === cur ? 'cap-hi' : ''}">${esc(up(x.w))}</span>`).join(' ');
+    tx.innerHTML = wt.map((x, i) => `<span class="${i === cur ? 'cap-hi' : ''}"${i === cur ? ` style="color:#${st.highlight || 'ffd400'}"` : ''}>${esc(up(x.w))}</span>`).join(' ');
   } else tx.textContent = up(c.text);
   ov.className = 'cap-overlay pos-' + (st.pos || 'abajo') + (st.box ? ' box' : '');
   const stageH = $('#stage').clientHeight || 400;
