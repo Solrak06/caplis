@@ -550,8 +550,8 @@ function renderInspector() {
       <div class="row" style="margin-top:8px" title="Izquierda / derecha"><span>Panorama</span><input type="range" id="insPan" min="-1" max="1" step="0.05" value="${(c.afx && c.afx.pan) || 0}"><span class="val" id="insPanV">${panLabel((c.afx && c.afx.pan) || 0)}</span></div>
     </div>
     <div class="group">
-      <div class="row"><span>Aparición</span><input type="range" id="insFin" min="0" max="5" step="0.1" value="${c.fadeIn || 0}"><span class="val" id="insFinV">${(c.fadeIn || 0).toFixed(1)}s</span></div>
-      <div class="row"><span>Desaparición</span><input type="range" id="insFout" min="0" max="5" step="0.1" value="${c.fadeOut || 0}"><span class="val" id="insFoutV">${(c.fadeOut || 0).toFixed(1)}s</span></div>
+      <div class="row" title="El sonido sube poco a poco al empezar (segundos)"><span>Aparición</span><input type="range" id="insFin" min="0" max="5" step="0.1" value="${c.fadeIn || 0}"><span class="val" id="insFinV">${(c.fadeIn || 0).toFixed(1)}s</span></div>
+      <div class="row" title="El sonido se apaga poco a poco al acabar (segundos). Para la música, 2–4 s queda natural"><span>Desaparición</span><input type="range" id="insFout" min="0" max="5" step="0.1" value="${c.fadeOut || 0}"><span class="val" id="insFoutV">${(c.fadeOut || 0).toFixed(1)}s</span></div>
     </div>`}
     <div class="group hint">${icon('cut')} <span class="kbd">S</span> dividir · <span class="kbd">Supr</span> eliminar · clic derecho en el clip: más opciones</div>`;
   $$('.quick-acts [data-act]', box).forEach((b) => b.onclick = () => ({
