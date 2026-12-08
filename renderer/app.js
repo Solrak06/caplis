@@ -1129,6 +1129,22 @@ async function freezeFrame() {
     renderMedia(); renderAll(); snapshot(); toast('Imagen congelada 2 s. Alarga o acorta el clip arrastrando su borde.');
   } catch (e) { toast('No se pudo congelar: ' + cleanErr(e), { err: true }); }
 }
+// Alarga el final del vídeo `secs` segundos: congela su última imagen (o alarga la última foto).
+async function holdLastFrame(secs) {
+  const last = state.video[state.video.length - 1]; if (!last) return;
+  const m = state.media[last.mediaId] || {};
+  try {
+    if (m.kind === 'image') last.out += secs * (last.speed || 1);
+    else {
+      const png = await caplis.grabFrame(m.path, Math.max(last.in, last.out - 0.05));
+      const info = await importMedia(png); state.media[info.path] = info;
+      state.video.push({ id: uid(), mediaId: info.path, in: 0, out: +secs.toFixed(2), speed: 1, volume: 1, muted: false, fx: last.fx ? structuredClone(last.fx) : undefined, cropX: last.cropX, cropY: last.cropY });
+      renderMedia();
+    }
+    fitMusicToVideo(); renderAll(); setPlayhead(); snapshot();
+    toast(`El vídeo dura ahora ${fmtShort(videoDur())}: la última imagen se queda quieta hasta el final.`);
+  } catch (e) { toast('No se pudo alargar: ' + cleanErr(e), { err: true }); }
+}
 // Quitar silencios: trocea el clip y deja solo las partes con sonido (cortes tipo «jump cut»)
 async function removeSilences(kind, c, lane) {
   const m = state.media[c.mediaId]; if (!m || !m.hasAudio) { toast('Este clip no tiene sonido.'); return; }
@@ -1464,7 +1480,9 @@ async function runTts() {
     const start = snapTime(playT); const lane = freeLaneAt(start, info.duration);
     state.audioLanes[lane].push({ id: uid(), mediaId: info.path, in: 0, out: info.duration, start, volume: 1, fadeIn: 0, fadeOut: 0, role: 'voice' });
     hideJob(); renderAll(); snapshot();
-    toast('Narración añadida en el cursor.', { link: p });
+    const over = start + info.duration - videoDur();
+    if (over > 0.3) toast(`Narración añadida. Dura más que el vídeo: sobran ${over.toFixed(1)} s de voz al final.`, { action: { label: 'Alargar el vídeo hasta que acabe la voz', fn: () => holdLastFrame(over + 0.3) }, ms: 14000 });
+    else toast('Narración añadida en el cursor.', { link: p });
   } catch (e) { hideJob(); toast('Error al narrar: ' + e.message, { err: true }); }
 }
 
@@ -3474,7 +3492,7 @@ function wire() {
   initBridge();
   showHome();
   // Gancho para pruebas automáticas (scripts/ y el conector): no lo usa la interfaz.
-  window.__noct = { addImageOverlay, slowHere, addLibraryAudio, autoLightClips, autoCropClips, highlightClip, clipToOverlay, bakeEmojiTexts, followReorder, setClipSpeed, rippleAfterTrim, rippleCut, cutCaptionLine, splitScenes, copySelected, pasteClip, state, relinkMissing, quickFromFiles, quickCreate, importFiles, appendMedia, seek, splitAtPlayhead, showHome, showEditor, openTab, renderAll, select, removeSilences, detachAudio, freezeFrame, duplicateSelected, clipDur, totalDur, exportProject: () => exportProject(), get playT() { return playT; } };
+  window.__noct = { addImageOverlay, slowHere, addLibraryAudio, holdLastFrame, autoLightClips, autoCropClips, highlightClip, clipToOverlay, bakeEmojiTexts, followReorder, setClipSpeed, rippleAfterTrim, rippleCut, cutCaptionLine, splitScenes, copySelected, pasteClip, state, relinkMissing, quickFromFiles, quickCreate, importFiles, appendMedia, seek, splitAtPlayhead, showHome, showEditor, openTab, renderAll, select, removeSilences, detachAudio, freezeFrame, duplicateSelected, clipDur, totalDur, exportProject: () => exportProject(), get playT() { return playT; } };
   await initEnhancePanel().catch(() => {});
   await initTtsPanel().catch((e) => toast('Narración: ' + e.message, { err: true }));
 })();
