@@ -2147,7 +2147,7 @@ function renderTextLayer() {
       layer.append(im); return;
     }
     const el = document.createElement('div'); el.className = 'text-item' + (t.id === selText ? ' sel' : '') + (t0.auto ? ' auto' : '');
-    const fk = fontK(t.font), px = t.size * stageH / H * fk;
+    const fk = fontK(t.font), px = t.size * stageH / 1080 * fk; // el tamaño va en «píxeles de 1080 de alto», como en el MP4 (subtitles.js: size·H/1080)
     el.style.lineHeight = (1 / fk).toFixed(3);
     const local = playT - t.start, dur = t.end - t.start, ms = local * 1000;
     let text = t.text;

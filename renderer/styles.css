@@ -681,3 +681,4 @@ kbd { display: inline-block; min-width: 18px; text-align: center; padding: 1px 6
 /* portátiles pequeños (1366×768 al 125 %): la línea de tiempo cede algo de alto y las pestañas caben todas */
 @media (max-height: 720px) { .timeline-area { grid-template-rows: 44px var(--tl-h, 200px); } .tabs { gap: 1px; padding: 4px 6px; } .tabs button { min-height: 0; padding: 2px; gap: 1px; font-size: 9.5px; } .tabs button .ic { width: 16px; height: 16px; } }
 .target.err-note { border-color: #e0464f66; background: #e0464f12; color: var(--text); line-height: 1.5; }
+.cap-overlay span { text-wrap: balance; } /* como libass con WrapStyle 0: líneas repartidas */
