@@ -1058,10 +1058,12 @@ function rippleCut(t0, t1) {
   }
   state.video = parts;
   const shift = (t) => (t >= t1 ? t - d : t > t0 ? t0 : t);
+  const linked = new Set((state.texts || []).map((t) => t.audioId).filter(Boolean));
   state.audioLanes = state.audioLanes.map((lane) => {
     const out = [];
     for (const c of lane) {
       const sp = c.speed || 1, s = c.start, e = c.start + (c.out - c.in) / sp;
+      if (linked.has(c.id)) { out.push(c); continue; } // sonido de un vídeo encima: lo recoloca syncPipAudio
       if (roleOf(c) === 'music') { out.push(s >= t1 ? { ...c, start: s - d } : s > t0 ? { ...c, start: t0 } : c); continue; }
       if (e <= t0 + 1e-3) { out.push(c); continue; }
       if (s >= t1 - 1e-3) { out.push({ ...c, start: s - d }); continue; }
