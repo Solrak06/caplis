@@ -38,7 +38,12 @@ Pulsa **F1** dentro del programa para ver la guía y todos los atajos.
 - **Clic derecho en un clip**: dividir, duplicar (Ctrl+D), velocidad 0,5×–3×, separar el audio, **quitar silencios**
   (corta solo las pausas), congelar imagen, mejorar voz.
 - **Subtítulos automáticos** de todo el montaje, sincronizados aunque hayas recortado; se corrigen en una lista y
-  salen grabados en el MP4.
+  salen grabados en el MP4. Estilo **«Resaltar palabra»** (la palabra que se dice se ilumina, como en Reels/TikTok)
+  y líneas cortas automáticas en vertical. También se guardan como `.srt`.
+- **Imagen encima**: logo, marca de agua o pegatina sobre el vídeo (un PNG se coloca solo en la esquina todo el vídeo).
+- **Encuadre «Desenfoque»**: un vídeo horizontal en un Reel se ve entero con su propio fondo difuminado.
+- **Cortes al ritmo** de la música, **repetir música** hasta el final y bajarla sola cuando hablas.
+- **Girar** clips grabados de lado; los vídeos del móvil (HEVC, girados) y ProRes se abren sin más.
 - **Grabar voz** con el micrófono mientras ves el vídeo (Narrar → Grabar).
 - **27 sonidos y músicas propios** incluidos (whooshes, golpes, risas, bases), más tus propias carpetas. Enlaces a música
   gratis (Biblioteca de audio de YouTube, Pixabay, Freesound).
