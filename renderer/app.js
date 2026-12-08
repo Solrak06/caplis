@@ -2032,7 +2032,9 @@ async function addLibraryAudio(p, at = null, folder = '', laneWanted = null) {
   renderAll(); snapshot();
   const short = music && videoDur() - (start + info.duration) > 1;
   toast((music ? 'Música' : 'Sonido') + ' añadid' + (music ? 'a' : 'o') + ' en ' + fmtShort(start) + (music ? (short ? `. Dura ${fmtShort(info.duration)} y tu vídeo ${fmtShort(videoDur())}.` : ' (baja sola cuando hay voz).') : '.'),
-    short ? { action: { label: 'Repetirla hasta el final', fn: () => { loopMusic(clip, lane); renderAll(); snapshot(); } }, ms: 9000 } : {});
+    short ? { action: { label: 'Repetirla hasta el final', fn: () => { loopMusic(clip, lane); renderAll(); snapshot(); } }, ms: 9000 }
+      // álbum de fotos: cambiar de foto con el golpe de la música queda mucho mejor
+      : music && state.video.filter((c) => (state.media[c.mediaId] || {}).kind === 'image').length >= 3 ? { action: { label: 'Cambiar de foto al ritmo', fn: () => cutsToBeat(clip) }, ms: 12000 } : {});
 }
 // Carpetas de la biblioteca: el pack incluido y las del usuario
 function renderLibRoots() {
@@ -3458,7 +3460,7 @@ function wire() {
   initBridge();
   showHome();
   // Gancho para pruebas automáticas (scripts/ y el conector): no lo usa la interfaz.
-  window.__noct = { addImageOverlay, slowHere, autoLightClips, autoCropClips, highlightClip, clipToOverlay, bakeEmojiTexts, followReorder, setClipSpeed, rippleAfterTrim, rippleCut, cutCaptionLine, splitScenes, copySelected, pasteClip, state, relinkMissing, quickFromFiles, quickCreate, importFiles, appendMedia, seek, splitAtPlayhead, showHome, showEditor, openTab, renderAll, select, removeSilences, detachAudio, freezeFrame, duplicateSelected, clipDur, totalDur, exportProject: () => exportProject(), get playT() { return playT; } };
+  window.__noct = { addImageOverlay, slowHere, addLibraryAudio, autoLightClips, autoCropClips, highlightClip, clipToOverlay, bakeEmojiTexts, followReorder, setClipSpeed, rippleAfterTrim, rippleCut, cutCaptionLine, splitScenes, copySelected, pasteClip, state, relinkMissing, quickFromFiles, quickCreate, importFiles, appendMedia, seek, splitAtPlayhead, showHome, showEditor, openTab, renderAll, select, removeSilences, detachAudio, freezeFrame, duplicateSelected, clipDur, totalDur, exportProject: () => exportProject(), get playT() { return playT; } };
   await initEnhancePanel().catch(() => {});
   await initTtsPanel().catch((e) => toast('Narración: ' + e.message, { err: true }));
 })();
