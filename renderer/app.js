@@ -490,11 +490,14 @@ function followReorder(before) {
   if (state.captions && state.captions.items) {
     state.captions.items = state.captions.items.map((c) => { const d = map(c.start) - c.start; return d ? { ...c, start: c.start + d, end: c.end + d, words: c.words && c.words.map((w) => ({ ...w, s: w.s + d, e: w.e + d })) } : c; }).sort((a, b) => a.start - b.start);
   }
-  for (const x of state.texts || []) if (!x.clip) { const d = map(x.start) - x.start; x.start += d; x.end += d; }
+  let movedTexts = 0;
+  for (const x of state.texts || []) if (!x.clip && x.start >= 0.05) { const d = map(x.start) - x.start; if (Math.abs(d) > 0.01) movedTexts++; x.start += d; x.end += d; } // un título al empezar (0:00) se queda al empezar
   for (const f of state.fx || []) f.start = map(f.start);
+  return movedTexts;
 }
 function startReorder(e, clip) {
   const startX = e.clientX; let moved = false; const spans0 = SH ? SH.clipSpans(state.video) : {};
+  const joins0 = state.video.map((c) => c.transition || null); // la transición es de la unión, no del clip: «fundido entre todos» sigue igual tras reordenar
   const move = (ev) => {
     if (Math.abs(ev.clientX - startX) < 6 && !moved) return; moved = true;
     const idx = state.video.findIndex((c) => c.id === clip.id);
@@ -503,7 +506,7 @@ function startReorder(e, clip) {
     let target = centers.findIndex((c) => mouseT < c); if (target === -1) target = state.video.length - 1;
     if (target !== idx && target >= 0) { const [x] = state.video.splice(idx, 1); state.video.splice(target, 0, x); renderTracks(); }
   };
-  const up = () => { document.removeEventListener('mousemove', move); document.removeEventListener('mouseup', up); if (moved) { followReorder(spans0); renderAll(); snapshot(); } };
+  const up = () => { document.removeEventListener('mousemove', move); document.removeEventListener('mouseup', up); if (moved) { state.video.forEach((c, i) => { c.transition = i ? joins0[i] && { ...joins0[i] } : null; }); const mt = followReorder(spans0); renderAll(); snapshot(); if (mt) toast(`${mt === 1 ? 'Un texto se ha movido' : mt + ' textos se han movido'} con su clip. Ctrl+Z para deshacer.`); } };
   document.addEventListener('mousemove', move); document.addEventListener('mouseup', up);
 }
 
@@ -637,7 +640,7 @@ function renderInspector() {
     const setDur = (x, d) => speedRipple(x, () => { x.out = x.in + d * (x.speed || 1); });
     const val = () => Math.max(0.5, Math.min(60, parseFloat($('#insImgDur').value) || 4));
     $('#insImgDur').addEventListener('change', () => { const d = val(); $('#insImgDur').value = d; setDur(c, d); renderAll(); setPlayhead(); snapshot(); });
-    if ($('#insImgAll')) $('#insImgAll').onclick = () => { const d = val(), fotos = state.video.filter((x) => (state.media[x.mediaId] || {}).kind === 'image'); fotos.forEach((x) => setDur(x, d)); renderAll(); setPlayhead(); snapshot(); toast(`Las ${fotos.length} fotos duran ahora ${d} s cada una. Ctrl+Z para deshacer.`); };
+    if ($('#insImgAll')) $('#insImgAll').onclick = () => { const d = val(), fotos = state.video.filter((x) => (state.media[x.mediaId] || {}).kind === 'image'); fotos.forEach((x) => setDur(x, d)); renderAll(); setPlayhead(); snapshot(); const ov = state.video.some((x, i) => i && x.transition && x.transition.type && x.transition.type !== 'none'); toast(`Las ${fotos.length} fotos duran ahora ${String(d).replace('.', ',')} s cada una${ov ? ` (el vídeo dura ${fmtT(videoDur())}: en cada fundido dos fotos se ven a la vez)` : ''}. Ctrl+Z para deshacer.`); };
   }
   if (isV && $('#insSpeed')) { let sp0 = c.speed || 1; $('#insSpeed').addEventListener('pointerdown', () => { sp0 = c.speed || 1; });
     $('#insSpeed').addEventListener('change', () => { const v = c.speed || 1; c.speed = sp0; speedRipple(c, () => { c.speed = v; }); sp0 = v; renderAll(); snapshot(); }); }
@@ -662,7 +665,7 @@ function renderInspector() {
     $('#insPan').oninput = (e) => { setAfx((c.afx && c.afx.preset) || 'none', +e.target.value); $('#insPanV').textContent = panLabel(+e.target.value); setPlayhead(); };
     $('#insPan').onchange = () => snapshot();
   }
-  if ($('#insFx')) $('#insFx').onclick = () => { openTab('fx'); renderFxPanel(); };
+  if ($('#insFx')) $('#insFx').onclick = () => { openTab('fx'); renderFxPanel(); if (m.kind === 'image') setTimeout(() => { const mo = $('#fxMotion'); if (mo) mo.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 60); }; // en fotos lo que se busca es el movimiento
   if ($('#insTrans')) {
     $('#insTrans').value = (c.transition && c.transition.type) || 'none';
     if (c.transition && c.transition.type === 'crossfade') $('#insTrans').value = 'fade';
@@ -2788,11 +2791,12 @@ function renderFxPanel() {
       ${Object.entries(CAT.adjust).map(([k, d]) => `<div class="row"><span>${esc(d.name)}</span><input type="range" data-adj="${k}" min="${d.min}" max="${d.max}" step="${d.step}" value="${fx[k] ?? d.def}"><span class="val" data-adjv="${k}">${fmtAdj(k, fx[k] ?? d.def)}</span></div>`).join('')}
       <div class="section-title">Movimiento</div>
       <select id="fxMotion" style="width:100%">${Object.entries(CAT.motions).map(([k, v]) => `<option value="${k}" ${k === mt ? 'selected' : ''}>${esc(v.name)}</option>`).join('')}</select>
+      ${state.video.length > 1 ? '<button id="fxMotionAll" class="ghost small wide" style="margin-top:6px" title="Pone este mismo movimiento en todos los clips (útil con fotos)">Este movimiento en todos los clips</button>' : ''}
       <div class="row" style="margin-top:6px"><span>Intensidad</span><input type="range" id="fxAmt" min="0.02" max="0.5" step="0.01" value="${amt}"><span class="val" id="fxAmtV">${Math.round(amt * 100)}%</span></div>
       <div class="row"><span>Aparece de negro</span><input type="range" id="fxFin" min="0" max="2" step="0.1" value="${fx.fadeIn || 0}"><span class="val" id="fxFinV">${(fx.fadeIn || 0).toFixed(1).replace('.', ',')} s</span></div>
       <div class="row"><span>Se funde a negro</span><input type="range" id="fxFout" min="0" max="2" step="0.1" value="${fx.fadeOut || 0}"><span class="val" id="fxFoutV">${(fx.fadeOut || 0).toFixed(1).replace('.', ',')} s</span></div>
       <div class="row-actions"><button id="fxAll" class="ghost small" title="Copia look y ajustes (sin movimiento) a todos los clips">Aplicar a todos</button><button id="fxReset" class="ghost small">Quitar efectos</button></div>`;
-    const commit = () => { renderTracks(); setPlayhead(); snapshot(); };
+    const commit = () => { renderTracks(); setPlayhead(); snapshot(); renderInspector(); }; // el inspector resume los efectos del clip
     const setFx = (patch) => { const n = { ...(c.fx || {}), ...patch }; for (const k of Object.keys(n)) if (n[k] == null || (CAT.adjust[k] && n[k] === CAT.adjust[k].def) || (k === 'look' && n[k] === 'none') || (k === 'motion' && (n[k] === 'none' || n[k].type === 'none'))) delete n[k]; c.fx = Object.keys(n).length ? n : undefined; };
     $('#fxAutoLight').onclick = () => autoLightClips(sameSource(c));
     if ($('#fxTransAll')) $('#fxTransAll').onclick = () => transitionsAll('fade');
@@ -2816,6 +2820,11 @@ function renderFxPanel() {
     $('#fxFin').onchange = commit; $('#fxFout').onchange = commit;
     $('#fxAll').onclick = () => { const src = { ...(c.fx || {}) }; delete src.motion; delete src.fadeIn; delete src.fadeOut; state.video.forEach((x) => { if (x === c) return; const n = { ...(x.fx || {}) }; for (const k of ['look', ...Object.keys(CAT.adjust)]) delete n[k]; Object.assign(n, src); x.fx = Object.keys(n).length ? n : undefined; }); commit(); toast('Look y ajustes copiados a todos los clips.'); };
     $('#fxReset').onclick = () => { c.fx = undefined; commit(); renderFxPanel(); };
+    if ($('#fxMotionAll')) $('#fxMotionAll').onclick = () => {
+      const mo = c.fx && c.fx.motion ? structuredClone(c.fx.motion) : null;
+      state.video.forEach((x) => { if (x === c) return; const n = { ...(x.fx || {}) }; if (mo) n.motion = structuredClone(mo); else delete n.motion; x.fx = Object.keys(n).length ? n : undefined; });
+      commit(); const t = mo && (mo.type || mo); toast(`${t && CAT.motions[t] ? 'Movimiento «' + CAT.motions[t].name + '»' : 'Sin movimiento'} en los ${state.video.length} clips. Ctrl+Z para deshacer.`);
+    };
   }
   // Impactos
   const grid = $('#fxImpacts');
