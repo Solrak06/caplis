@@ -658,3 +658,6 @@ kbd { display: inline-block; min-width: 18px; text-align: center; padding: 1px 6
 .seg.pos9 button { padding: 6px 0; }
 .media-item .ontop { position: absolute; left: 31px; top: 5px; width: 22px; height: 22px; padding: 0; font-size: 13px; opacity: 0; background: #000a; color: #fff; border: 1px solid #fff3; border-radius: 6px; }
 .media-item:hover .ontop { opacity: 1; }
+.lane-add { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); z-index: 2; padding: 5px 12px; font-size: 12px; border-radius: 6px; background: var(--accent); color: var(--accent-ink); border: 0; cursor: pointer; }
+.track.empty.has-add::after { left: 140px; }
+.fit-hint { margin-top: 6px; }

@@ -191,7 +191,7 @@ const ovHeight = (n) => n * OV_ROW + 4;
 function renderHeads() {
   const h = $('#tlHeads'); h.innerHTML = '';
   const ov = hasOverlayTracks();
-  if (ov.text) { const d = document.createElement('div'); d.className = 'tl-head thin'; d.style.height = ovHeight(ovRows(state.texts, 'text').n) + 'px'; d.innerHTML = `${icon('text')}<span>Texto</span>`; h.append(d); }
+  if (ov.text) { const d = document.createElement('div'); d.className = 'tl-head thin'; d.style.height = ovHeight(ovRows(state.texts, 'text').n) + 'px'; d.innerHTML = `${icon('text')}<span>${(state.texts || []).some((t) => t.img) ? 'Texto e imagen' : 'Texto'}</span>`; h.append(d); }
   if (ov.fx) { const d = document.createElement('div'); d.className = 'tl-head thin'; d.style.height = ovHeight(ovRows(state.fx, 'fx').n) + 'px'; d.innerHTML = `${icon('fx')}<span>Efectos</span>`; h.append(d); }
   if (ov.subs) { const d = document.createElement('div'); d.className = 'tl-head thin'; d.style.height = ovHeight(1) + 'px'; d.innerHTML = `${icon('cc')}<span>Subtítulos</span>`; h.append(d); }
   const main = document.createElement('div'); main.className = 'tl-head main'; main.innerHTML = `${icon('media')}<span>Vídeo</span>`; h.append(main);
@@ -324,6 +324,10 @@ function renderTracks() {
   state.audioLanes.forEach((lane, i) => {
     const at = document.createElement('div'); at.className = 'track' + (lane.length ? '' : ' empty'); at.dataset.kind = 'audio'; at.dataset.lane = i;
     at.dataset.empty = 'Arrastra aquí música, voz o efectos';
+    if (!lane.length && i === 0 && !state.audioLanes.flat().length && state.video.length) { // atajo a la música para quien no sabe dónde está
+      const b = document.createElement('button'); b.className = 'lane-add'; b.textContent = '♪ Añadir música';
+      b.onclick = (e) => { e.stopPropagation(); openTab('sounds'); }; at.append(b); at.classList.add('has-add'); at.dataset.empty = 'o arrastra aquí música, voz o efectos';
+    }
     lane.forEach((c) => at.append(makeClipEl(c, 'audio', i)));
     tr.append(at);
   });
@@ -544,7 +548,8 @@ function renderProjectInspector(box) {
       <div class="lbl">Formato</div>
       <div class="aspect-pick" id="prjAspect">${ASPECTS.map(([v, a, s]) => { const [w, h] = v.split('x'); return `<button data-v="${v}"><span class="ar" style="aspect-ratio:${w}/${h}"></span>${a}<small>${s}</small></button>`; }).join('')}</div>
       <div class="lbl">Encuadre del vídeo</div>
-      <div class="seg" id="prjFit"><button data-v="contain" title="Se ve entero, con barras negras si no encaja">Entero</button><button data-v="cover" title="Llena la pantalla recortando los bordes">Llenar</button><button data-v="blur" title="Se ve entero y el hueco se rellena con el mismo vÃ­deo desenfocado (tÃ­pico en Reels)">Desenfoque</button></div>
+      <div class="seg" id="prjFit"><button data-v="contain" title="Se ve entero, con barras negras si no encaja">Entero</button><button data-v="cover" title="Llena la pantalla recortando los bordes">Llenar</button><button data-v="blur" title="Se ve entero y el hueco se rellena con el mismo vídeo desenfocado (típico en Reels)">Desenfoque</button></div>
+      <div class="muted small fit-hint">${{ contain: 'Se ve entero, con barras negras si no encaja.', cover: 'Llena la pantalla recortando los bordes.', blur: 'Se ve entero y el hueco lleva el vídeo desenfocado.' }[state.settings.fit || 'contain'] || ''}</div>
     </div>
     <div class="group">
       <div class="stat"><span>Duración</span><b>${fmtShort(totalDur())}</b></div>
@@ -591,7 +596,7 @@ function setAspect(v) {
 // ---------- Reproducción ----------
 const preview = $('#preview');
 let activeClipId = null;
-// Fondo desenfocado (encuadre Â«DesenfoqueÂ»): se pinta el fotograma actual en un lienzo pequeÃ±o, el CSS lo difumina.
+// Fondo desenfocado (encuadre «Desenfoque»): se pinta el fotograma actual en un lienzo pequeño, el CSS lo difumina.
 const bgImgs = {};
 function drawBgBlur(hit) {
   const cv = $('#bgBlur'); if (!cv) return;
@@ -602,7 +607,7 @@ function drawBgBlur(hit) {
   if (!src) return;
   const W = state.settings.width, H = state.settings.height; cv.width = 96; cv.height = Math.max(1, Math.round(96 * H / W));
   const k = Math.max(cv.width / sw, cv.height / sh), dw = sw * k, dh = sh * k;
-  try { cv.getContext('2d').drawImage(src, (cv.width - dw) / 2, (cv.height - dh) / 2, dw, dh); } catch { /* fotograma aÃºn no listo */ }
+  try { cv.getContext('2d').drawImage(src, (cv.width - dw) / 2, (cv.height - dh) / 2, dw, dh); } catch { /* fotograma aún no listo */ }
 }
 function setPlayhead() {
   const t = playT, total = totalDur();
@@ -2387,7 +2392,7 @@ async function quickFromFiles(paths) {
   if (visual) autoFitIfNeeded(visual);
   renderMedia(); renderAll(); snapshot(); requestAnimationFrame(() => zoomFit());
   const nv = state.video.length, na = state.audioLanes.flat().length;
-  toast(`Listo: ${nv ? nv + (nv === 1 ? ' plano' : ' planos') : ''}${nv && na ? ' y ' : ''}${na ? na + ' audio' + (na > 1 ? 's' : '') : ''} en la línea de tiempo. Pulsa Espacio para verlo.`);
+  toast(`Listo: ${nv ? nv + (nv === 1 ? ' clip' : ' clips') : ''}${nv && na ? ' y ' : ''}${na ? na + ' audio' + (na > 1 ? 's' : '') : ''} en la línea de tiempo. Pulsa Espacio para verlo.`);
 }
 function jobProgress(label, p) { $('#job').classList.remove('hidden'); $('#jobLabel').textContent = label; $('#jobBar').style.width = Math.round((p || 0) * 100) + '%'; }
 
