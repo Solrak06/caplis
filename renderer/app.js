@@ -229,7 +229,10 @@ function makeClipEl(clip, kind, lane) {
   el.style.left = left * PPS + 'px'; el.style.width = Math.max(8, dur * PPS) + 'px';
   let inner = '';
   if (m.thumb && kind === 'video') inner += `<div class="strip" style="background-image:url('${m.thumb}')"></div>`;
-  if (m.wave) inner += `<div class="wave" style="background-image:url('${m.wave}')"></div>`;
+  if (m.wave) { // la onda del archivo entero, colocada para que se vea solo el tramo que usa el clip
+    const sp = clip.speed || 1, full = (m.duration || (clip.out - clip.in)) / sp * PPS;
+    inner += `<div class="wave" style="background-image:url('${m.wave}');background-size:${full.toFixed(1)}px 100%;background-position:${(-(clip.in || 0) / sp * PPS).toFixed(1)}px 0"></div>`;
+  }
   if (kind === 'video' && clip.transition && clip.transition.type) inner += `<div class="trans" style="width:${Math.max(6, clip.transition.dur * PPS)}px" title="Transición"></div>`;
   const badges = [];
   if (clip.speed && clip.speed !== 1) badges.push(clip.speed + '×');
@@ -1006,6 +1009,52 @@ async function removeSilences(kind, c, lane) {
   if (kind === 'video') fitMusicToVideo();
   renderAll(); snapshot();
   toast(`Quitados ${removed.toFixed(1)} s de silencio en ${keep.length - 1 || 1} cortes. Ctrl+Z para deshacer.`);
+}
+// Corte en cadena de un tramo [t0, t1] de la línea de tiempo: sale del vídeo y de las voces/efectos, y todo lo
+// que viene después (audios, subtítulos, textos, efectos) se adelanta. La música sigue de corrido.
+function rippleCut(t0, t1) {
+  const d = t1 - t0; if (!(d > 0.05)) return 0;
+  const parts = [];
+  for (const it of videoLayout().items) {
+    const c = it.c, sp = c.speed || 1, s = it.start, e = it.start + it.d;
+    if (e <= t0 + 1e-3 || s >= t1 - 1e-3) { parts.push(c); continue; }
+    const a = c.in + Math.max(0, t0 - s) * sp, b = c.in + Math.min(it.d, t1 - s) * sp;
+    if (a - c.in > 0.04) parts.push({ ...c, out: a });
+    if (c.out - b > 0.04) parts.push({ ...structuredClone(c), id: a - c.in > 0.04 ? uid() : c.id, in: b, transition: a - c.in > 0.04 ? null : c.transition });
+  }
+  state.video = parts;
+  const shift = (t) => (t >= t1 ? t - d : t > t0 ? t0 : t);
+  state.audioLanes = state.audioLanes.map((lane) => {
+    const out = [];
+    for (const c of lane) {
+      const sp = c.speed || 1, s = c.start, e = c.start + (c.out - c.in) / sp;
+      if (roleOf(c) === 'music') { out.push(s >= t1 ? { ...c, start: s - d } : s > t0 ? { ...c, start: t0 } : c); continue; }
+      if (e <= t0 + 1e-3) { out.push(c); continue; }
+      if (s >= t1 - 1e-3) { out.push({ ...c, start: s - d }); continue; }
+      const a = c.in + Math.max(0, t0 - s) * sp, b = Math.min(c.out, c.in + (t1 - s) * sp);
+      const before = t0 - s > 0.04, after = e - t1 > 0.04;
+      if (before) out.push({ ...c, out: a, fadeOut: 0 });
+      if (after) out.push({ ...structuredClone(c), id: before ? uid() : c.id, in: b, start: t0, fadeIn: 0 });
+    }
+    return out;
+  });
+  if (state.captions && state.captions.items) {
+    state.captions.items = state.captions.items.filter((c) => !(c.start >= t0 - 0.02 && c.end <= t1 + 0.02)).map((c) => ({ ...c, start: shift(c.start), end: shift(c.end), words: c.words && c.words.map((w) => ({ ...w, s: shift(w.s), e: shift(w.e) })) })).filter((c) => c.end - c.start > 0.05);
+  }
+  for (const t of state.texts || []) { const len = t.end - t.start; t.start = shift(t.start); t.end = Math.max(t.start + Math.min(len, 0.5), shift(t.end)); }
+  for (const f of state.fx || []) f.start = shift(f.start);
+  if (state.beats) state.beats = null;
+  fitMusicToVideo();
+  return d;
+}
+function cutCaptionLine(i) {
+  const c = state.captions && state.captions.items[i]; if (!c) return;
+  const caps = state.captions.items, prev = caps[i - 1], next = caps[i + 1];
+  // se corta un poco antes y después para no dejar media palabra, sin pisar la frase vecina
+  const t0 = Math.max(prev ? prev.end : 0, c.start - 0.08), t1 = Math.min(next ? next.start : Infinity, c.end + 0.12);
+  const d = rippleCut(t0, t1); if (!d) return;
+  seek(Math.max(0, t0 - 0.5)); renderAll(); renderSubList(); setPlayhead(); snapshot();
+  toast(`Frase quitada del vídeo (${d.toFixed(1)} s). Ctrl+Z para deshacer.`);
 }
 // Q / W: quitar del clip bajo el cursor todo lo de antes (Q) o lo de después (W), sin dejar hueco
 function trimToCursor(side) {
@@ -2058,8 +2107,9 @@ function renderSubList() {
   box.innerHTML = '';
   items.forEach((c, i) => {
     const row = document.createElement('div'); row.className = 'sub-row'; row.dataset.i = i;
-    row.innerHTML = `<span class="st" title="Ir aquí">${fmtShort(c.start)}</span><textarea rows="1">${esc(c.text)}</textarea>`;
+    row.innerHTML = `<span class="st" title="Ir aquí">${fmtShort(c.start)}</span><textarea rows="1">${esc(c.text)}</textarea><button class="cut-line" title="Quitar esta frase del vídeo (corta la imagen y la voz)">✂</button>`;
     $('.st', row).onclick = () => seek(c.start + 0.01);
+    $('.cut-line', row).onclick = () => cutCaptionLine(i);
     const ta = $('textarea', row); ta.oninput = () => { c.text = ta.value; ta.style.height = 'auto'; ta.style.height = ta.scrollHeight + 'px'; renderCaptionOverlay(); };
     ta.onchange = () => snapshot();
     box.append(row);
@@ -2938,7 +2988,7 @@ function wire() {
   initBridge();
   showHome();
   // Gancho para pruebas automáticas (scripts/ y el conector): no lo usa la interfaz.
-  window.__noct = { addImageOverlay, splitScenes, copySelected, pasteClip, state, relinkMissing, quickFromFiles, quickCreate, importFiles, appendMedia, seek, splitAtPlayhead, showHome, showEditor, openTab, renderAll, select, removeSilences, detachAudio, freezeFrame, duplicateSelected, clipDur, totalDur, exportProject: () => exportProject(), get playT() { return playT; } };
+  window.__noct = { addImageOverlay, rippleCut, cutCaptionLine, splitScenes, copySelected, pasteClip, state, relinkMissing, quickFromFiles, quickCreate, importFiles, appendMedia, seek, splitAtPlayhead, showHome, showEditor, openTab, renderAll, select, removeSilences, detachAudio, freezeFrame, duplicateSelected, clipDur, totalDur, exportProject: () => exportProject(), get playT() { return playT; } };
   await initEnhancePanel().catch(() => {});
   await initTtsPanel().catch((e) => toast('Narración: ' + e.message, { err: true }));
 })();
