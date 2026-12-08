@@ -1353,7 +1353,7 @@ async function finishRecording() {
     const lane = freeLaneAt(REC.start, info.duration);
     const c = { id: uid(), mediaId: info.path, in: 0, out: info.duration, start: REC.start, volume: 1, fadeIn: 0.02, fadeOut: 0.05, role: 'voice' };
     state.audioLanes[lane].push(c); renderMedia(); renderAll(); snapshot(); select('audio', c.id, lane);
-    toast(`Voz grabada (${fmtShort(info.duration)}) en «Audio ${lane + 1}». Clic derecho → «Quitar silencios» o pestaña Mejorar para limpiarla.`);
+    toast(`Voz grabada (${fmtShort(info.duration)}) en «Audio ${lane + 1}». Clic derecho → «Quitar silencios» o pestaña «Sin ruido» para limpiarla.`);
   } catch (e) { toast('No se pudo guardar la grabación: ' + cleanErr(e), { err: true }); }
 }
 

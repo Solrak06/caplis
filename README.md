@@ -28,7 +28,7 @@ Opcional, también desde **Tu equipo**, con un clic cada uno:
 2. **Corta**: pon el cursor y pulsa **S** (o clic derecho → «Dividir aquí»). Arrastra los bordes de un clip para
    recortarlo; arrastra el clip para cambiarlo de sitio.
 3. **Añade** desde las pestañas de la izquierda: Sonidos (música y efectos), Texto, Subtítulos, Narrar (graba tu voz o
-   usa una voz automática), Efectos y Mejorar (limpia el ruido de la voz).
+   usa una voz automática), Efectos y Sin ruido (limpia el ruido de la voz).
 4. **Descargar MP4**: elige formato y calidad. Los vídeos van a `Vídeos\Noctcut`.
 
 Pulsa **F1** dentro del programa para ver la guía y todos los atajos.
