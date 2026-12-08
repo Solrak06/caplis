@@ -407,9 +407,34 @@ function attachClipEvents(el, clip, kind, lane) {
       else clip.out = clamp(outO + d, clip.in + 0.1, max);
       renderTracks(); renderInspector();
     };
-    const up = () => { document.removeEventListener('mousemove', move); document.removeEventListener('mouseup', up); renderRuler(); snapshot(); };
+    const up = () => {
+      document.removeEventListener('mousemove', move); document.removeEventListener('mouseup', up);
+      if (kind === 'video') rippleAfterTrim(clip, inO, outO);
+      renderRuler(); snapshot();
+    };
     document.addEventListener('mousemove', move); document.addEventListener('mouseup', up);
   }));
+}
+// Tras recortar un clip de vídeo por su borde, lo que va detrás (voces, subtítulos, textos, efectos) se mueve con él.
+function rippleAfterTrim(clip, inO, outO) {
+  const sp = clip.speed || 1, inN = clip.in, outN = clip.out;
+  if (Math.abs(inN - inO) < 1e-3 && Math.abs(outN - outO) < 1e-3) return;
+  const idx = state.video.indexOf(clip), next = state.video[idx + 1];
+  if ((clip.transition && clip.transition.type && idx > 0) || (next && next.transition && next.transition.type)) return;
+  clip.in = inO; clip.out = outO; const S = videoStart(clip.id);
+  const grow = (t, d) => { // abre un hueco de d segundos en t (al alargar)
+    for (const lane of state.audioLanes) for (const c of lane) if (roleOf(c) !== 'music' && c.start >= t - 1e-3) c.start += d;
+    if (state.captions && state.captions.items) for (const c of state.captions.items) if (c.start >= t - 1e-3) { c.start += d; c.end += d; if (c.words) c.words = c.words.map((w) => ({ ...w, s: w.s + d, e: w.e + d })); }
+    for (const x of state.texts || []) if (!x.clip && x.start >= t - 1e-3) { x.start += d; x.end += d; }
+    for (const f of state.fx || []) if (f.start >= t - 1e-3) f.start += d;
+  };
+  const C = () => state.video.find((c) => c.id === clip.id); // rippleCut cambia los objetos: siempre por id
+  if (inN > inO) rippleCut(S, S + (inN - inO) / sp); // recortado por delante
+  else if (inN < inO) { C().in = inN; grow(S, (inO - inN) / sp); }
+  const S2 = videoStart(clip.id), endO = S2 + (outO - inN) / sp, endN = S2 + (outN - inN) / sp;
+  if (outN < outO) rippleCut(endN, endO);
+  else if (outN > outO) grow(endO, endN - endO);
+  const cur = C(); if (cur) { cur.in = inN; cur.out = outN; }
 }
 
 // Reordenar clips de vídeo arrastrando.
@@ -2999,7 +3024,7 @@ function wire() {
   initBridge();
   showHome();
   // Gancho para pruebas automáticas (scripts/ y el conector): no lo usa la interfaz.
-  window.__noct = { addImageOverlay, rippleCut, cutCaptionLine, splitScenes, copySelected, pasteClip, state, relinkMissing, quickFromFiles, quickCreate, importFiles, appendMedia, seek, splitAtPlayhead, showHome, showEditor, openTab, renderAll, select, removeSilences, detachAudio, freezeFrame, duplicateSelected, clipDur, totalDur, exportProject: () => exportProject(), get playT() { return playT; } };
+  window.__noct = { addImageOverlay, rippleAfterTrim, rippleCut, cutCaptionLine, splitScenes, copySelected, pasteClip, state, relinkMissing, quickFromFiles, quickCreate, importFiles, appendMedia, seek, splitAtPlayhead, showHome, showEditor, openTab, renderAll, select, removeSilences, detachAudio, freezeFrame, duplicateSelected, clipDur, totalDur, exportProject: () => exportProject(), get playT() { return playT; } };
   await initEnhancePanel().catch(() => {});
   await initTtsPanel().catch((e) => toast('Narración: ' + e.message, { err: true }));
 })();
