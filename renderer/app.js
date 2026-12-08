@@ -901,6 +901,32 @@ function duplicateSelected() {
   else { const lane = state.audioLanes[s.lane]; const c = lane && lane.find((x) => x.id === s.id); if (!c) return; const n = { ...structuredClone(c), id: uid(), start: c.start + (c.out - c.in) }; const l = freeLaneAt(n.start, n.out - n.in); state.audioLanes[l].push(n); select('audio', n.id, l); }
   renderAll(); snapshot(); toast('Duplicado.');
 }
+// Copiar y pegar (Ctrl+C / Ctrl+V): el clip, texto o imagen seleccionado se pega en el cursor; sirve entre proyectos.
+let clipBoard = null;
+function copySelected() {
+  const s = state.sel; if (!s) { toast('Selecciona un clip para copiarlo.'); return; }
+  let item = null;
+  if (s.kind === 'video') item = state.video.find((c) => c.id === s.id);
+  else if (s.kind === 'text') item = (state.texts || []).find((x) => x.id === s.id);
+  else if (s.kind === 'audio') item = state.audioLanes.flat().find((c) => c.id === s.id);
+  if (!item) return;
+  const mid = item.mediaId || item.img;
+  clipBoard = { kind: s.kind, item: structuredClone(item), media: mid && state.media[mid] ? structuredClone(state.media[mid]) : null };
+  toast('Copiado. Ctrl+V lo pega donde esté el cursor.');
+}
+function pasteClip() {
+  if (!clipBoard) { toast('Primero copia algo (Ctrl+C).'); return; }
+  const { kind, item, media } = clipBoard; const n = { ...structuredClone(item), id: uid() };
+  if (media && !state.media[media.path]) state.media[media.path] = structuredClone(media);
+  const at = Math.round(playT * 10) / 10;
+  if (kind === 'video') {
+    n.transition = null;
+    const L = videoLayout(); const cur = L.items.find((x) => playT >= x.start && playT < x.start + x.d);
+    const i = cur ? state.video.indexOf(cur.c) + 1 : state.video.length; state.video.splice(i, 0, n); select('video', n.id);
+  } else if (kind === 'text') { const d = n.end - n.start; n.start = at; n.end = at + d; state.texts = state.texts || []; state.texts.push(n); renderTextLayer(); selectText(n.id); }
+  else { n.start = at; const l = freeLaneAt(at, (n.out - n.in) / (n.speed || 1)); state.audioLanes[l].push(n); select('audio', n.id, l); }
+  renderMedia(); renderAll(); snapshot(); toast('Pegado.');
+}
 // El sonido de un clip de vídeo pasa a su propia pista de audio (para moverlo, recortarlo o ponerle efecto aparte)
 function detachAudio(c) {
   const m = state.media[c.mediaId]; if (!m || !m.hasAudio) return;
@@ -2844,6 +2870,8 @@ function wire() {
       return;
     }
     if (inEditor && e.ctrlKey && e.key.toLowerCase() === 'd') { e.preventDefault(); duplicateSelected(); return; }
+  if (inEditor && e.ctrlKey && !e.shiftKey && e.key.toLowerCase() === 'c' && !window.getSelection().toString()) { e.preventDefault(); copySelected(); return; }
+  if (inEditor && e.ctrlKey && !e.shiftKey && e.key.toLowerCase() === 'v') { e.preventDefault(); pasteClip(); return; }
     if (!inEditor || e.ctrlKey || e.altKey) return;
     const k = e.key.toLowerCase();
     if ((e.code === 'Space' || k === 'k') && REC.rec) { e.preventDefault(); REC.rec.stop(); }
@@ -2882,7 +2910,7 @@ function wire() {
   initBridge();
   showHome();
   // Gancho para pruebas automáticas (scripts/ y el conector): no lo usa la interfaz.
-  window.__noct = { addImageOverlay, state, relinkMissing, quickFromFiles, quickCreate, importFiles, appendMedia, seek, splitAtPlayhead, showHome, showEditor, openTab, renderAll, select, removeSilences, detachAudio, freezeFrame, duplicateSelected, clipDur, totalDur, exportProject: () => exportProject(), get playT() { return playT; } };
+  window.__noct = { addImageOverlay, copySelected, pasteClip, state, relinkMissing, quickFromFiles, quickCreate, importFiles, appendMedia, seek, splitAtPlayhead, showHome, showEditor, openTab, renderAll, select, removeSilences, detachAudio, freezeFrame, duplicateSelected, clipDur, totalDur, exportProject: () => exportProject(), get playT() { return playT; } };
   await initEnhancePanel().catch(() => {});
   await initTtsPanel().catch((e) => toast('Narración: ' + e.message, { err: true }));
 })();
