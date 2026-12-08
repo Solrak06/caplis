@@ -1223,6 +1223,7 @@ function clipContextMenu(e, clip, kind, lane) {
     if (m.hasAudio) items.push({ label: 'Separar audio', action: () => detachAudio(clip), disabled: !!clip.muted, title: clip.muted ? 'El clip ya está en silencio' : 'Pasa el sonido a una pista de audio' });
     if (m.hasAudio) items.push({ label: 'Quitar silencios (cortes automáticos)', action: () => removeSilences('video', clip) });
     if (m.kind === 'video') items.push({ label: 'Congelar imagen aquí (2 s)', action: () => { seek(tAt); freezeFrame(); } });
+    items.push({ label: 'Guardar esta imagen (miniatura)', action: () => { seek(tAt); exportFrameAtCursor(); }, title: 'Guarda como PNG el fotograma que hay aquí, con textos y look, para usarlo de miniatura' });
     if (m.kind === 'video' && m.hasAudio && (clip.out - clip.in) / (clip.speed || 1) > 45) items.push({ label: 'Resumen automático (lo mejor, 30 s)', action: () => highlightClip(clip, 30), title: 'Se queda con los momentos de más energía (risas, gritos, acción) y quita el resto' });
     if (m.kind === 'video' && state.video.length > 1) items.push({ label: 'Poner encima, en pequeño (tu cámara)', action: () => clipToOverlay(clip), title: 'Saca este clip de la pista y lo pone en un recuadro sobre el resto del vídeo' });
     if (m.kind === 'video' && clip.out - clip.in > 3) items.push({ label: 'Dividir por escenas (cada cambio de plano)', action: () => splitScenes(clip) });
@@ -3215,6 +3216,8 @@ function wire() {
   $('#expCancel').onclick = () => $('#exportDialog').classList.add('hidden');
   $('#expGo').onclick = doExport;
   $('#expFrame').onclick = () => { $('#exportDialog').classList.add('hidden'); exportFrameAtCursor(); };
+  // clic derecho en el visor: guardar la imagen que se ve (miniatura)
+  $('#stage').addEventListener('contextmenu', (e) => { if (!state.video.length) return; e.preventDefault(); ctxMenu(e.clientX, e.clientY, [{ label: 'Guardar esta imagen (miniatura)', action: exportFrameAtCursor, title: 'PNG del fotograma del cursor, con textos y look' }]); });
   segPick('#expQualityPick', '#expQuality'); segPick('#expMasterPick', '#expMaster');
   $$('.modal').forEach((m) => m.addEventListener('mousedown', (e) => { if (e.target === m) m.classList.add('hidden'); }));
 
