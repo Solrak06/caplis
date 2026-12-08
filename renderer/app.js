@@ -1972,7 +1972,7 @@ function renderFxPanel() {
     const mt = fx.motion && (fx.motion.type || fx.motion) || 'none';
     const amt = (fx.motion && fx.motion.amount) ?? (CAT.motions[mt] && CAT.motions[mt].amount) ?? 0.15;
     box.innerHTML = `
-      <div class="target ok">${esc(m.name || 'clip')} · ${fmtShort(clipDur(c))}</div>
+      <div class="target ok"><span class="muted small">Cambias el clip:</span> ${esc(m.name || 'clip')} · ${fmtShort(clipDur(c))} <span class="muted small">(abajo: «Aplicar a todos»)</span></div>
       <div class="section-title">Look</div>
       <div class="look-grid">${Object.entries(CAT.looks).map(([k, v]) => `<button data-look="${k}" class="${(fx.look || 'none') === k ? 'on' : ''}"><span class="lk-sw lk-${k}" style="filter:${FX.cssFilter({ look: k }, 80) || 'none'};${m.thumb ? `background:url('${m.thumb}') center/cover` : ''}"></span>${esc(v)}</button>`).join('')}</div>
       <div class="section-title">Ajustes</div>
