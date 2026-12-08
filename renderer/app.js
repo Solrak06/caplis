@@ -1919,6 +1919,14 @@ function initTextPanel() {
   $('#txDelete').onclick = deleteText;
   initImgEditor();
   const upd = () => { const t = currentText(); if (!t) return; captureTextEditor(t); renderTextList(); renderTextLayer(); renderTracks(); };
+  $('#txEmoji').innerHTML = ['🔥', '😂', '😱', '👀', '❤️', '✨', '💀', '👇', '✅', '❌', '🎉', '💯', '🤯', '😍'].map((e) => `<button type="button">${e}</button>`).join('');
+  $('#txEmoji').onclick = (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    const ta = $('#txText'), a = ta.selectionStart ?? ta.value.length, z = ta.selectionEnd ?? a;
+    const pre = ta.value.slice(0, a), ins = (pre && !/\s$/.test(pre) ? ' ' : '') + b.textContent;
+    ta.value = pre + ins + ta.value.slice(z); ta.selectionStart = ta.selectionEnd = a + ins.length;
+    ta.dispatchEvent(new Event('input')); ta.dispatchEvent(new Event('change')); ta.focus();
+  };
   ['txText', 'txStart', 'txDur', 'txSize', 'txAnim', 'txColor', 'txOutline', 'txFont', 'txBox', 'txBoxOn', 'txGlow'].forEach((id) => { $('#' + id).addEventListener('input', upd); $('#' + id).addEventListener('change', () => { upd(); snapshot(); }); });
   $('#txAnim').addEventListener('change', () => { const t = currentText(); if (t) { seek(t.start); if (!playing) { play(); setTimeout(() => { if (playing) pause(); }, 1300); } } });
 }

@@ -673,3 +673,6 @@ kbd { display: inline-block; min-width: 18px; text-align: center; padding: 1px 6
 .pg-search { margin-left: auto; width: 220px; padding: 6px 12px; border-radius: 999px; background: var(--panel2, #1a1a1f); border: 1px solid #ffffff1a; color: inherit; font: inherit; font-size: 13px; }
 .pg-search + .pg-new { margin-left: 8px; }
 .text-layer .text-item { width: max-content; text-wrap: balance; } /* sin esto, centrado en x=50% solo tenía medio ancho y partía líneas que en el MP4 caben */
+.emoji-row { display: flex; flex-wrap: wrap; gap: 2px; margin: 6px 0 4px; }
+.emoji-row button { background: transparent; border: 0; padding: 3px 4px; font-size: 17px; line-height: 1; border-radius: 6px; cursor: pointer; transition: transform .12s ease, background .12s ease; }
+.emoji-row button:hover { background: #ffffff14; transform: scale(1.18); }
