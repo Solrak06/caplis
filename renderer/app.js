@@ -1420,7 +1420,7 @@ function openExportDialog() {
   if (!state.video.length) { toast('Añade al menos un clip de vídeo.', { err: true }); return; }
   if (missingMedia.length) { toast('Antes de descargar, busca los archivos que faltan (aviso de arriba).', { err: true, action: { label: 'Buscarlos', fn: () => relinkMissing() } }); checkMissingMedia(); return; }
   const parts = [fmtShort(totalDur()), aspectName() + ' · ' + state.settings.width + '×' + state.settings.height];
-  if ((state.texts || []).length) parts.push(state.texts.length + ' textos');
+  { const tx = (state.texts || []).filter((t) => !t.img).length, im = (state.texts || []).length - tx; if (tx) parts.push(tx + (tx === 1 ? ' texto' : ' textos')); if (im) parts.push(im + (im === 1 ? ' imagen' : ' imágenes')); }
   if (state.captions && state.captions.burn && (state.captions.items || []).length) parts.push('con subtítulos');
   $('#expSummary').textContent = parts.join(' · ');
   const cur = `${state.settings.width}x${state.settings.height}`;
@@ -1844,7 +1844,8 @@ function renderTextLayer() {
       const im = document.createElement('img'); im.className = 'img-item' + (t0.id === selText ? ' sel' : ''); im.src = m.url || m.thumb || ''; im.draggable = false;
       const fd = Math.min(0.3, (t0.end - t0.start) / 3), loc = playT - t0.start;
       im.style.width = (st.clientWidth * (t0.w ?? 0.25)) + 'px'; im.style.left = ((t0.x ?? 0.5) * 100) + '%'; im.style.top = ((t0.y ?? 0.5) * 100) + '%';
-      im.style.opacity = String((t0.opacity ?? 1) * (still ? 1 : Math.min(clamp(loc / fd, 0, 1), clamp((t0.end - playT) / fd, 0, 1))));
+      const fin = t0.start > 0.05 ? clamp(loc / fd, 0, 1) : 1, fout = t0.end < videoDur() - 0.05 ? clamp((t0.end - playT) / fd, 0, 1) : 1;
+      im.style.opacity = String((t0.opacity ?? 1) * (still ? 1 : Math.min(fin, fout)));
       if (src) im.onmousedown = (e) => startDragText(e, src, im);
       layer.append(im); return;
     }
