@@ -176,6 +176,10 @@ for (const f of [tmpMu, tmpVo]) try { fsx.unlinkSync(f); } catch {}
 const AL = require(path.join(root, 'lib', 'autolight.js'));
 const dark = AL.suggest({ mean: 60, low: 10, high: 110, sat: 40 }), fine = AL.suggest({ mean: 125, low: 30, high: 215, sat: 90 });
 ok(dark.brightness > 0.1 && dark.contrast > 1.2 && fine.brightness === 0 && fine.contrast === 1 && fine.saturation === 1 && !fine.what.length, `arreglar luz: corrige lo oscuro y deja lo normal (${JSON.stringify([dark.brightness, dark.contrast])})`);
+// 15) subtítulos: tiempos bien redondeados (nunca «,1000») y llaves que no rompen el estilo
+const srtR = subsMod.toSrt([{ start: 1.9996, end: 59.9999, text: 'a' }]);
+const assR = subsMod.toAss([{ start: 0, end: 1, text: 'hola {tú}\nadiós' }], { upper: 1 }, {});
+ok(/00:00:02,000 --> 00:01:00,000/.test(srtR) && /HOLA TÚ\\NADIÓS/.test(assR), 'subtítulos: tiempos redondeados, llaves fuera y saltos en MAYÚSCULAS');
 
 console.log('\n' + (fail ? `FALLOS: ${fail}` : 'TODO OK'));
 process.exit(fail ? 1 : 0);
