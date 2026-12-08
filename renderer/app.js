@@ -2233,7 +2233,8 @@ function addText(tpl = 'simple') {
   state.texts.push(t); selectText(t.id); renderHeads(); renderTracks(); snapshot();
   seek(start + Math.min(0.6, (t.end - t.start) / 2)); // que se vea ya en el visor (la animación de entrada empieza invisible)
   setTimeout(() => { $('#textEditor').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); $('#txText').focus(); $('#txText').select(); }, 30);
-  if (atEnd && wantEndScreen) { wantEndScreen = false; endScreen(t, p.dur); } // vino de «Pantalla final» (Medios): sin preguntar
+  const wantEnd = wantEndScreen; wantEndScreen = false;
+  if (atEnd && wantEnd) endScreen(t, p.dur); // vino de «Pantalla final» (Medios): sin preguntar
   else if (atEnd) toast('Texto añadido en ' + fmtShort(start) + ', antes del final para que se vea. ¿Es una pantalla final («¡Suscríbete!»)?', { action: { label: 'Ponerlo después del vídeo (+' + p.dur + ' s)', fn: () => endScreen(t, p.dur) } });
   else toast('Texto añadido en ' + fmtShort(start) + ': escribe el tuyo en el recuadro de la izquierda.');
 }
