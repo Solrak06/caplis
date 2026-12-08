@@ -166,12 +166,12 @@ function autoFitIfNeeded(m) {
   if (projV === mediaV) {
     if (!cropMatters(m)) return;
     state.settings.fit = 'blur'; applyFit(); // misma orientación, otra proporción (fotos 4:3): sin barras negras
-    toast('Lo que no tiene la forma del vídeo se ve entero, con su propia imagen desenfocada detrás (sin barras negras).', { action: { label: 'Llenar recortando', fn: () => { state.settings.fit = 'cover'; applyFit(); renderInspector(); setPlayhead(); snapshot(); } } });
+    toast('Encuadre puesto en «Desenfoque»: lo que no tiene la forma del vídeo se ve entero, con su propia imagen desenfocada detrás (sin barras negras).', { action: { label: 'Mejor llenar recortando', fn: () => { state.settings.fit = 'cover'; applyFit(); renderInspector(); setPlayhead(); snapshot(); } } });
     return;
   }
   if (mediaV) {
     state.settings.fit = 'blur'; applyFit();
-    toast('Tu vídeo vertical se ve entero y los lados se rellenan con él mismo desenfocado.', { action: { label: 'Llenar recortando', fn: () => { state.settings.fit = 'cover'; applyFit(); renderInspector(); setPlayhead(); snapshot(); } } });
+    toast('Encuadre puesto en «Desenfoque»: tu vídeo vertical se ve entero y los lados se rellenan con él mismo desenfocado.', { action: { label: 'Mejor llenar recortando', fn: () => { state.settings.fit = 'cover'; applyFit(); renderInspector(); setPlayhead(); snapshot(); } } });
   } else {
     state.settings.fit = 'cover'; applyFit();
     const vids = () => state.video.filter((c) => { const mm = state.media[c.mediaId]; return mm && mm.kind === 'video' && cropMatters(mm); });
@@ -1803,7 +1803,7 @@ function nyShowResults(missing = 0) {
     el.innerHTML = `<div class="n">${k + 1}</div><div class="body"><div class="tx"></div><div class="meta"></div><div class="iss"></div></div>
       <div class="acts"><button class="ny-btn b-play">▶</button><button class="ny-btn b-rec">Regrabar</button><button class="ny-btn b-clone" title="Rehace este tramo con tu voz clonada (VoiceStudio, local)">Voz clonada</button></div>`;
     el.querySelector('.tx').textContent = p.text;
-    el.querySelector('.meta').textContent = `${p.emo || ''} · ${p.match != null ? 'se entiende ' + Math.round(p.match * 100) + ' %' : ''}${p.tempo && p.tempo > 1.001 ? ` · acelerada ×${p.tempo.toFixed(2)}` : ''}${p.cloned ? ' · VOZ CLONADA' : ''}`;
+    el.querySelector('.meta').textContent = `${p.emo || ''} · ${p.match != null ? 'se entiende ' + Math.round(p.match * 100) + ' %' : ''}${p.tempo && p.tempo > 1.001 ? ` · acelerada ×${p.tempo.toFixed(2).replace('.', ',')}` : ''}${p.cloned ? ' · VOZ CLONADA' : ''}`;
     el.querySelector('.iss').textContent = (p.issues || []).join(' · ');
     el.querySelector('.b-play').onclick = () => { nyStopAudio(); NY.audio = new Audio(fileUrl(p.final)); NY.audio.play().catch(() => {}); };
     el.querySelector('.b-rec').onclick = () => { NY.i = k; $('#nyResults').classList.add('hidden'); $('#nyRec').classList.remove('hidden'); nyShow(); nyAviso('Regraba este tramo y vuelve a pulsar «Terminar y montar».'); };
@@ -2964,13 +2964,13 @@ async function saveVersion() {
   if (e) { state.version = e.v; await saveProject(true); updateVersionChip(); toast(e.unchanged ? 'Sin cambios desde la última versión.' : `Versión ${e.v} guardada${msg ? ` («${msg}»)` : ''}. Para volver a ella: pestaña Versiones → «Volver a esta».`); renderVersions(); }
 }
 // Pequeño diálogo de texto (sin prompt() del navegador).
-function askText(title, placeholder) {
+function askText(title, placeholder, value = '', okLabel = 'Guardar') {
   return new Promise((resolve) => {
     const m = document.createElement('div'); m.className = 'modal';
-    m.innerHTML = `<div class="modal-card"><h2>${esc(title)}</h2><input type="text" class="ask-in" style="width:100%" placeholder="${esc(placeholder || '')}"><div class="modal-actions"><button class="ghost ask-no">Cancelar</button><button class="primary ask-ok">Guardar</button></div></div>`;
+    m.innerHTML = `<div class="modal-card"><h2>${esc(title)}</h2><input type="text" class="ask-in" style="width:100%" placeholder="${esc(placeholder || '')}" value="${esc(value || '')}"><div class="modal-actions"><button class="ghost ask-no">Cancelar</button><button class="primary ask-ok">${esc(okLabel)}</button></div></div>`;
     document.body.append(m);
     const done = (v) => { m.remove(); resolve(v); };
-    const inp = $('.ask-in', m); setTimeout(() => inp.focus(), 30);
+    const inp = $('.ask-in', m); setTimeout(() => { inp.focus(); inp.select(); }, 30);
     inp.onkeydown = (e) => { if (e.key === 'Enter') done(inp.value.trim()); if (e.key === 'Escape') done(null); };
     $('.ask-ok', m).onclick = () => done(inp.value.trim()); $('.ask-no', m).onclick = () => done(null);
   });
@@ -3056,12 +3056,20 @@ function projectCard(p) {
   const del = async () => { if (await askConfirm('¿Eliminar «' + p.name + '»?', 'Tus vídeos y audios no se borran, solo el proyecto.', 'Eliminar proyecto', true)) { await caplis.deleteProject(p.filePath); renderProjects(); } };
   const dup = async () => { // copia para probar otra versión sin tocar la original
     const r = await caplis.openProjectFile(p.filePath); const name = (r.project.name || p.name) + ' (copia)';
-    await caplis.saveProjectAs({ ...r.project, name }, name, null, false); await renderProjects(); toast(`Copia creada: «${name}».`);
+    const np = await caplis.saveProjectAs({ ...r.project, name }, name, null, false); await renderProjects();
+    toast(`Copia creada: «${name}» (la primera de la lista).`, { action: [{ label: 'Cambiarle el nombre', fn: () => rename({ name, filePath: np }) }, { label: 'Abrirla', fn: async () => { const o = await caplis.openProjectFile(np); loadProjectObject(o.project, o.filePath); showEditor(); } }], ms: 12000 });
+  };
+  const rename = async (q = p) => { // sin abrir el proyecto
+    const nn = await askText('Nuevo nombre para «' + q.name + '»', 'Nombre del proyecto', q.name, 'Cambiar nombre'); if (!nn || nn === q.name) return;
+    const r = await caplis.openProjectFile(q.filePath);
+    const np = await caplis.saveProjectAs({ ...r.project, name: nn }, nn, q.filePath, true);
+    if (np && np !== q.filePath) await caplis.deleteProject(q.filePath);
+    await renderProjects(); toast(`Ahora se llama «${nn}».`);
   };
   el.onclick = open;
-  el.oncontextmenu = (e) => { e.preventDefault(); ctxMenu(e.clientX, e.clientY, [{ label: 'Abrir', action: open }, { label: 'Duplicar', action: dup }, '-', { label: 'Eliminar…', action: del }]); };
+  el.oncontextmenu = (e) => { e.preventDefault(); ctxMenu(e.clientX, e.clientY, [{ label: 'Abrir', action: open }, { label: 'Cambiar nombre…', action: () => rename() }, { label: 'Duplicar', action: dup }, '-', { label: 'Eliminar…', action: del, danger: true }]); };
   $('.pc-del', el).onclick = (e) => { e.stopPropagation(); del(); };
-  el.title = 'Clic para abrir · clic derecho: duplicar o eliminar';
+  el.title = 'Clic para abrir · clic derecho: cambiar nombre, duplicar o eliminar';
   return el;
 }
 // Avisos (28/11/2026): un proyecto nuevo o una versión nueva que aún no has visto → círculo en su canal de la barra.
