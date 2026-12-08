@@ -1141,7 +1141,7 @@ async function autoCropClips(list) {
   if (!done) { toast('Solo funciona con vídeos (en las fotos mueve el encuadre a mano).'); return; }
   renderInspector(); setPlayhead(); snapshot();
   if (failed) return;
-  toast(moved ? `Encuadre puesto donde hay acción (${moved} de ${done} clip${done > 1 ? 's' : ''}). Puedes afinarlo con «Encuadre».` : 'La acción ya estaba en el centro: el encuadre se queda centrado.');
+  toast(moved ? `Encuadre puesto donde hay acción (${moved} de ${done} clip${done > 1 ? 's' : ''}). Puedes afinarlo con «Encuadre».` : 'Revisado: la acción ya está en el centro, así que no hacía falta mover nada. Si quieres otro, cámbialo en «Encuadre».');
 }
 // Resumen automático: de un clip largo se queda con sus momentos de más energía de sonido (≈target s) y quita el
 // resto con el corte en cadena (subtítulos, voces y textos siguen cuadrando). Ctrl+Z lo deshace.
