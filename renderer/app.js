@@ -2134,6 +2134,7 @@ function addText(tpl = 'simple') {
   const tot = totalDur(), start = Math.round((tot > 0.5 && playT > tot - 0.5 ? Math.max(0, tot - p.dur) : playT) * 10) / 10;
   const t = { id: uid(), text: p.text, start, end: start + p.dur, x: p.x, y: p.y, size: p.size, color: p.color, outline: p.outline, anim: p.anim, italic: !!p.italic };
   for (const k of ['font', 'box', 'glow']) if (p[k] != null) t[k] = p[k];
+  keepInFrame(t);
   state.texts.push(t); selectText(t.id); renderHeads(); renderTracks(); snapshot();
   seek(start + Math.min(0.6, (t.end - t.start) / 2)); // que se vea ya en el visor (la animación de entrada empieza invisible)
   setTimeout(() => { $('#textEditor').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); $('#txText').focus(); $('#txText').select(); }, 30);
@@ -2161,6 +2162,14 @@ function captureTextEditor(t) {
   t.font = $('#txFont').value === 'Arial' ? undefined : $('#txFont').value;
   t.box = $('#txBoxOn').checked ? $('#txBox').value.replace('#', '') : undefined;
   t.glow = $('#txGlow').checked || undefined;
+  keepInFrame(t);
+}
+// Un texto descentrado (p. ej. el rótulo inferior) no se sale por el lado: en vertical el mismo texto ocupa mucho más.
+function keepInFrame(t) {
+  if (t.img || Math.abs((t.x ?? 0.5) - 0.5) < 0.01) return;
+  const { width: W, height: H } = state.settings, longest = Math.max(...String(t.text || '').split('\n').map((l) => [...l].length));
+  const w = Math.min(0.92, longest * (t.size || 64) * H / 1080 * 0.55 / W);
+  t.x = Math.round(Math.min(Math.max(t.x, w / 2 + 0.04), 1 - w / 2 - 0.04) * 1000) / 1000;
 }
 function deleteText() { if (!selText) return; state.texts = (state.texts || []).filter((t) => t.id !== selText); selText = null; if (state.sel && state.sel.kind === 'text') state.sel = null; $('#textEditor').classList.add('hidden'); $('#imgEditor').classList.add('hidden'); renderTextList(); renderTextLayer(); renderHeads(); renderTracks(); snapshot(); }
 function renderTextList() {
