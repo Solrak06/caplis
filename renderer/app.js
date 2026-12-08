@@ -1146,6 +1146,18 @@ function suggestHashtags() {
   const vert = state.settings.height > state.settings.width;
   return [...words, ...(vert ? ['#reels', '#tiktok'] : ['#youtube'])];
 }
+// Transición de entrada de un clip (con el anterior); '' = corte seco
+function setTransition(c, type) {
+  if (!type) c.transition = null; else c.transition = { dur: (c.transition && c.transition.dur) || 0.6, ...(c.transition || {}), type };
+  renderAll(); setPlayhead(); snapshot();
+  if (type) seek(Math.max(0, videoStart(c.id) - 0.4));
+}
+function transitionsAll(type = 'fade') {
+  const list = state.video.slice(1); if (!list.length) { toast('Hace falta más de un clip para poner transiciones.'); return; }
+  list.forEach((c) => { c.transition = { dur: 0.6, type }; });
+  renderAll(); setPlayhead(); snapshot();
+  toast(`Fundido puesto en ${list.length > 1 ? 'las ' + list.length + ' uniones' : 'la unión'} entre clips (⇄ en la línea de tiempo). Cámbialo en cada clip con clic derecho → Transición. Ctrl+Z para quitarlo.`);
+}
 // Alarga el final del vídeo `secs` segundos: congela su última imagen (o alarga la última foto).
 async function holdLastFrame(secs) {
   const last = state.video[state.video.length - 1]; if (!last) return;
@@ -1348,6 +1360,7 @@ function clipContextMenu(e, clip, kind, lane) {
   if (clipBoard) items.push({ label: 'Pegar en el cursor', kbd: 'Ctrl+V', action: pasteClip });
   if (kind === 'video') {
     items.push('-'); // grupos: tiempo · sonido · imagen y automático
+    if (state.video.indexOf(clip) > 0) items.push({ label: 'Transición', title: 'Cómo entra este clip después del anterior', row: [['', 'Corte'], ['fade', 'Fundido'], ['smoothleft', 'Empuje'], ['zoomin', 'Zoom']].map(([v, l]) => ({ label: l, on: ((clip.transition && clip.transition.type) || '') === v || (v === 'fade' && clip.transition && clip.transition.type === 'crossfade'), action: () => setTransition(clip, v) })) });
     items.push({ label: 'Velocidad', row: [0.5, 1, 1.5, 2, 3].map((v) => ({ label: v + '×', on: (clip.speed || 1) === v, action: () => setClipSpeed(clip, v) })) });
     if (m.kind === 'video') items.push({ label: 'Cámara lenta aquí (1 s)', action: () => slowHere(clip, tAt), title: 'Ralentiza a la mitad el segundo que empieza en el cursor' });
     if (m.kind === 'video') items.push({ label: 'Congelar imagen aquí (2 s)', action: () => { seek(tAt); freezeFrame(); } });
@@ -2018,7 +2031,10 @@ function pasaFiltro(it, g) {
 }
 function renderLibrary() {
   if (!libData) return;
-  const q = ($('#libSearch').value || '').toLowerCase();
+  // búsqueda por palabras, sin acentos, también en la carpeta: «musica suave» encuentra música/ambiente suave
+  const fold = (x) => String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const qw = fold($('#libSearch').value).split(/\s+/).filter(Boolean), q = qw.length > 0;
+  const hit = (it, g) => { const hay = fold(`${it.name} ${it.folder || ''} ${g}`); return qw.every((w) => hay.includes(w) || (w === 'musica' && /music|bucle|loop/.test(hay))); };
   const box = $('#libGroups'); box.innerHTML = '';
   const enLib = new Set(libData.groups.flatMap((g) => g.items.map((it) => it.path.toLowerCase())));
   const fuera = Object.values(libUso).filter((u) => !enLib.has(u.path.toLowerCase()));
@@ -2030,7 +2046,7 @@ function renderLibrary() {
   let shown = 0;
   const grupos = [...(fuera.length ? [{ name: 'De tus proyectos', items: fuera.map((u) => ({ path: u.path, name: `${u.uses[0].project} · ${u.name}`, folder: '' })) }] : []), ...libData.groups];
   grupos.forEach((g, gi) => {
-    const items = g.items.filter((it) => (!q || it.name.toLowerCase().includes(q)) && pasaFiltro(it, g.name));
+    const items = g.items.filter((it) => (!q || hit(it, g.name)) && pasaFiltro(it, g.name));
     if (!items.length) return; shown += items.length;
     const det = document.createElement('details'); det.className = 'lib-group'; if (q || gi === 0) det.open = true;
     det.innerHTML = `<summary>${esc(niceGroup(g.name))}<span class="lg-count">${items.length}</span></summary>`;
@@ -2520,6 +2536,7 @@ async function runTranscribe() {
     state.captions = state.captions || {};
     state.captions.items = mergeOrphans(res.segments || []);
     subsEmptyNote = !state.captions.items.length;
+  if (subsEmptyNote) setTimeout(() => { const n = $('#subList .err-note'); if (n) n.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 80);
     captureStyle();
     $('#subStyle').classList.remove('hidden');
     renderSubList(); renderAll(); snapshot();
@@ -2586,7 +2603,8 @@ function renderSubList() {
   box.innerHTML = '';
   // si la última vez no salió ninguna frase, decirlo aquí (el aviso flotante se va solo y se pierde)
   if (!items.length && subsEmptyNote) {
-    box.innerHTML = `<div class="target err-note"><b>No he oído ninguna frase.</b> Comprueba que el vídeo tiene a alguien hablando (y que no está en silencio). Si habla en otro idioma, elige <i>Detectar</i> en Idioma; si se oye mal, prueba <i>Precisión: Alta</i> y vuelve a pulsar <i>Generar subtítulos</i>.</div>`;
+    box.innerHTML = `<div class="target err-note"><b>No he oído ninguna frase.</b> Comprueba que el vídeo tiene a alguien hablando (y que no está en silencio). Si habla en otro idioma, elige <i>Detectar</i> en Idioma; si se oye mal, prueba <i>Precisión: Alta</i> y vuelve a pulsar <i>Generar subtítulos</i>. Si el vídeo no tiene voz, puedes ponerle una con <a data-goto="tts">Narrar</a> o escribir títulos en <a data-goto="text">Texto</a>.</div>`;
+    $$('[data-goto]', box).forEach((a) => a.onclick = () => openTab(a.dataset.goto));
     return;
   }
   items.forEach((c, i) => {
@@ -2660,6 +2678,7 @@ function renderFxPanel() {
       <div class="look-grid">${Object.entries(CAT.looks).map(([k, v]) => `<button data-look="${k}" class="${(fx.look || 'none') === k ? 'on' : ''}"><span class="lk-sw lk-${k}" style="filter:${FX.cssFilter({ look: k }, 80) || 'none'};${m.thumb ? `background:url('${m.thumb}') center/cover` : ''}"></span>${esc(v)}</button>`).join('')}</div>
       <div class="section-title">Ajustes</div>
       <button id="fxAutoLight" class="ghost wide" title="Mide la luz y el color de este clip y lo corrige si está oscuro, quemado o apagado">✨ Arreglar luz y color (automático)</button>
+      ${state.video.length > 1 ? '<button id="fxTransAll" class="ghost wide" title="Pone un fundido suave en cada unión entre clips. Para otra transición: clic derecho en un clip → Transición">⇄ Transiciones: fundido entre todos los clips</button>' : ''}
       ${Object.entries(CAT.adjust).map(([k, d]) => `<div class="row"><span>${esc(d.name)}</span><input type="range" data-adj="${k}" min="${d.min}" max="${d.max}" step="${d.step}" value="${fx[k] ?? d.def}"><span class="val" data-adjv="${k}">${fmtAdj(k, fx[k] ?? d.def)}</span></div>`).join('')}
       <div class="section-title">Movimiento</div>
       <select id="fxMotion" style="width:100%">${Object.entries(CAT.motions).map(([k, v]) => `<option value="${k}" ${k === mt ? 'selected' : ''}>${esc(v.name)}</option>`).join('')}</select>
@@ -2670,6 +2689,7 @@ function renderFxPanel() {
     const commit = () => { renderTracks(); setPlayhead(); snapshot(); };
     const setFx = (patch) => { const n = { ...(c.fx || {}), ...patch }; for (const k of Object.keys(n)) if (n[k] == null || (CAT.adjust[k] && n[k] === CAT.adjust[k].def) || (k === 'look' && n[k] === 'none') || (k === 'motion' && (n[k] === 'none' || n[k].type === 'none'))) delete n[k]; c.fx = Object.keys(n).length ? n : undefined; };
     $('#fxAutoLight').onclick = () => autoLightClips(sameSource(c));
+    if ($('#fxTransAll')) $('#fxTransAll').onclick = () => transitionsAll('fade');
     $$('[data-look]', box).forEach((b) => b.onclick = () => { if (hoverClip) { hoverClip.fx = hoverFx; hoverClip = null; hoverFx = null; } setFx({ look: b.dataset.look }); commit(); renderFxPanel(); });
     // pasar el ratón por un look lo prueba en el visor sin aplicarlo
     $$('[data-look]', box).forEach((b) => {
