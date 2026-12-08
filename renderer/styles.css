@@ -666,3 +666,7 @@ kbd { display: inline-block; min-width: 18px; text-align: center; padding: 1px 6
 .sub-row .cut-line:hover { color: var(--accent); }
 .sub-row { grid-template-columns: 46px 1fr auto; }
 .clip .wave { background-repeat: no-repeat; }
+.pip-layer { z-index: 3; }
+.pip-layer .pip { pointer-events: auto; border-radius: 6px; box-shadow: 0 4px 18px #0008; }
+.img-item { pointer-events: auto; }
+.stage .pip-layer video.pip { inset: auto; height: auto; object-fit: contain; }

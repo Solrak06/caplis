@@ -73,6 +73,8 @@ ok(fc.includes('atempo'), 'aplica atempo al clip a 2x');
   ok(fcI.includes('logo.png') && /overlay=x=[\d.]+-w\/2:y=[\d.]+-h\/2:enable='between\(t,0,11\)':shortest=1/.test(g) && g.includes('aa=0.8'), 'imagen encima: overlay con tiempo y opacidad');
   ok(g.includes('boxblur') && (g.match(/split=2/g) || []).length === 3, 'encuadre desenfoque en cada clip');
   ok(g.includes('transpose=1'), 'clip girado 90°');
+  const gv = buildExport(project, 'o.mp4', { images: [{ path: 'cam.mp4', video: true, in: 2, start: 1, end: 4, x: 0.8, y: 0.8, w: 0.3 }] }).args; const gvf = gv[gv.indexOf('-filter_complex') + 1];
+  ok(gv.includes('cam.mp4') && gvf.includes('setpts=PTS-STARTPTS+1/TB') && gvf.includes('eof_action=pass') && gv[gv.indexOf('cam.mp4') - 4] === '2', 'vídeo encima: recortado, desplazado y sin cortar el montaje');
   const pZ = JSON.parse(JSON.stringify(project)); pZ.video[0].zoom = 2; pZ.video[0].zoomX = 0.2;
   const gz = buildExport(pZ, 'o.mp4', {}).args; ok(/scale=3840:2160,crop=1920:1080:\(iw-1920\)\*0\.2/.test(gz[gz.indexOf('-filter_complex') + 1]), 'zoom fijo del clip');
 }

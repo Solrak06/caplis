@@ -72,6 +72,7 @@ function fmtShort(t) {
 
 // ---------- Historial ----------
 function snapshot(noSave) {
+  syncPipAudio();
   // los textos pegados a un plano (t.clip) lo siguen al reordenar/recortar; si se borra el plano, se van con él
   if (SH && SH.followClips(state, lastSpans)) { renderTextLayer(); if (typeof renderTextList === 'function') renderTextList(); }
   lastSpans = SH ? SH.clipSpans(state.video) : {};
@@ -121,7 +122,7 @@ function renderMedia() {
     const el = document.createElement('div'); el.className = 'media-item'; el.draggable = true; el.dataset.id = m.path;
     const ic = m.kind === 'audio' ? icon(m.isVoice ? 'mic' : 'sound') : icon('media');
     el.innerHTML = `<div class="thumb ${mediaClass(m)}" ${m.thumb ? `style="background-image:url('${m.thumb}')"` : ''}>${m.thumb ? '' : ic}</div>
-      <div class="dur">${fmtShort(m.duration)}</div><button class="add" title="Añadir a la línea de tiempo">+</button>${m.kind === 'image' ? '<button class="ontop" title="Poner encima del vídeo (logo, pegatina)">⧉</button>' : ''}
+      <div class="dur">${fmtShort(m.duration)}</div><button class="add" title="Añadir a la línea de tiempo">+</button>${m.kind === 'image' || m.kind === 'video' ? `<button class="ontop" title="${m.kind === 'video' ? 'Poner encima, en pequeño (tu cámara, una reacción)' : 'Poner encima del vídeo (logo, pegatina)'}">⧉</button>` : ''}
       <div class="meta" title="${esc(m.name)}">${esc(m.name)}</div>`;
     el.addEventListener('dragstart', (e) => { e.dataTransfer.setData('text/media', m.path); });
     $('.add', el).onclick = () => appendMedia(m.path);
@@ -261,7 +262,7 @@ function makeOverlayEl(item, kind) {
   const dur = ovDur(item, kind);
   el.className = `clip ov ${kind}` + (sel ? ' sel' : '');
   el.style.left = item.start * PPS + 'px'; el.style.width = Math.max(10, dur * PPS) + 'px';
-  const label = kind === 'text' ? (item.img ? '🖼 ' + ((state.media[item.img] || {}).name || 'imagen') : item.text) : (CAT && CAT.impacts[item.type] ? CAT.impacts[item.type].name : item.type);
+  const label = kind === 'text' ? (item.img ? ((state.media[item.img] || {}).kind === 'video' ? '🎥 ' : '🖼 ') + ((state.media[item.img] || {}).name || 'imagen') : item.text) : (CAT && CAT.impacts[item.type] ? CAT.impacts[item.type].name : item.type);
   el.title = label + ' · ' + fmt(item.start);
   el.innerHTML = `<div class="label">${esc(label)}</div>` + (kind === 'text' ? '<div class="h l" title="Arrastra para cambiar cuándo empieza"></div><div class="h r" title="Arrastra para cambiar cuánto dura"></div>' : '');
   $$('.h', el).forEach((h) => h.addEventListener('mousedown', (e) => {
@@ -652,7 +653,7 @@ function setPlayhead() {
   $('#scrubCur').textContent = fmtShort(t); $('#scrubTot').textContent = fmtShort(total);
   const pct = clamp(t / total, 0, 1) * 100;
   $('#scrubFill').style.width = pct + '%'; $('#scrubKnob').style.left = pct + '%';
-  renderCaptionOverlay(); renderTextLayer();
+  renderCaptionOverlay(); renderTextLayer(); renderPip();
   const hit = clipAt(t);
   $('#stageEmpty').classList.toggle('hidden', state.video.length > 0);
   previewEffects(t, hit);
@@ -1904,10 +1905,18 @@ function currentText() { return (state.texts || []).find((t) => t.id === selText
 async function addImageOverlay(pathArg) {
   const files = pathArg ? [pathArg] : (await caplis.openMedia()) || []; const f = files[0]; if (!f) return;
   let info; try { info = await importMedia(f); } catch (e) { toast('No se pudo abrir la imagen: ' + cleanErr(e), { err: true }); return; }
-  if (info.kind !== 'image') { toast('Elige una imagen (PNG, JPG…). Para vídeos usa Medios.', { err: true }); return; }
+  if (info.kind === 'audio') { toast('Elige una imagen o un vídeo. La música va en Sonidos.', { err: true }); return; }
   state.media[info.path] = state.media[info.path] || info;
   state.texts = state.texts || [];
   const start = Math.round(playT * 10) / 10, total = Math.max(videoDur(), start + 1);
+  if (info.kind === 'video') { // vídeo encima: abajo a la derecha, como una cámara; su sonido a una pista de voz
+    const len = Math.max(0.5, Math.min(info.duration || 5, total - start > 0.5 ? total - start : info.duration || 5));
+    const t = { id: uid(), img: info.path, text: '', in: 0, start, end: start + len, x: 0.78, y: 0.76, w: 0.36, opacity: 1 };
+    if (info.hasAudio) { const lane = freeLaneAt(start, len); const a = { id: uid(), mediaId: info.path, in: 0, out: len, start, volume: 1, fadeIn: 0, fadeOut: 0, role: 'voice' }; state.audioLanes[lane].push(a); t.audioId = a.id; }
+    state.texts.push(t); renderMedia(); selectText(t.id); renderHeads(); renderTracks(); snapshot(); seek(start + 0.05);
+    toast('Vídeo puesto encima (abajo a la derecha)' + (info.hasAudio ? '; su sonido va en una pista de audio.' : '.') + ' Arrástralo en el visor para moverlo.');
+    return;
+  }
   const logo = /\.png$/i.test(f) || /logo|marca|watermark/i.test(info.name); // PNG con transparencia: suele ser un logo
   const t = { id: uid(), img: info.path, text: '', start: logo ? 0 : start, end: logo ? total : start + 3, x: logo ? 0.85 : 0.5, y: logo ? 0.12 : 0.5, w: logo ? 0.18 : 0.4, opacity: 1 };
   state.texts.push(t); renderMedia(); selectText(t.id); renderHeads(); renderTracks(); snapshot(); seek(Math.max(t.start, Math.min(playT, t.end - 0.1)));
@@ -1915,7 +1924,7 @@ async function addImageOverlay(pathArg) {
 }
 function fillImgEditor(t) {
   $('#imgEditor').classList.remove('hidden'); setTimeout(() => $('#imgEditor').scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 30);
-  $('#imName').textContent = (state.media[t.img] || {}).name || 'Imagen';
+  const mm = state.media[t.img] || {}; $('#imName').textContent = (mm.kind === 'video' ? '🎥 ' : '') + (mm.name || 'Imagen');
   $('#imStart').value = t.start.toFixed(1); $('#imDur').value = (t.end - t.start).toFixed(1);
   $('#imSize').value = Math.round((t.w ?? 0.25) * 100); $('#imOpacity').value = Math.round((t.opacity ?? 1) * 100);
   $$('#imPos button').forEach((b) => b.classList.toggle('on', Math.abs(+b.dataset.x - (t.x ?? 0.5)) < 0.04 && Math.abs(+b.dataset.y - (t.y ?? 0.5)) < 0.04));
@@ -1972,7 +1981,7 @@ function renderTextList() {
   const list = [...(state.texts || [])].sort((a, b) => a.start - b.start);
   list.forEach((t) => {
     const row = document.createElement('div'); row.className = 'text-row' + (t.id === selText ? ' sel' : '');
-    row.innerHTML = `<span class="tr-txt">${t.img ? '🖼 ' + esc((state.media[t.img] || {}).name || 'imagen') : esc(t.text || '(vacío)')}</span><span class="tr-time">${fmtShort(t.start)}</span>`;
+    row.innerHTML = `<span class="tr-txt">${t.img ? ((state.media[t.img] || {}).kind === 'video' ? '🎥 ' : '🖼 ') + esc((state.media[t.img] || {}).name || 'imagen') : esc(t.text || '(vacío)')}</span><span class="tr-time">${fmtShort(t.start)}</span>`;
     row.onclick = () => { seek(t.start + 0.05); selectText(t.id); };
     box.append(row);
   });
@@ -1986,6 +1995,7 @@ function renderTextLayer() {
     if (t0.hidden || playT < t0.start || playT > t0.end) return;
     const t = still ? { ...t0, anim: 'none' } : t0;
     const src = t0.auto ? null : (state.texts || []).find((x) => x.id === t0.id);
+    if (t0.img && (state.media[t0.img] || {}).kind === 'video') return; // los vídeos encima van en su capa (renderPip)
     if (t0.img) { // imagen encima: mismo tamaño, sitio y fundido que en el MP4
       const m = state.media[t0.img] || {}; const st = $('#stage');
       const im = document.createElement('img'); im.className = 'img-item' + (t0.id === selText ? ' sel' : ''); im.src = m.url || m.thumb || ''; im.draggable = false;
@@ -2037,6 +2047,39 @@ function renderTextLayer() {
     if (src) el.onmousedown = (e) => startDragText(e, src, el);
     layer.append(el);
   });
+}
+// Vídeos encima (facecam, reacción): elementos <video> fijos en su capa, sincronizados con el cursor y sin sonido
+// (su sonido es un clip de audio aparte, que snapshot mantiene alineado: syncPipAudio).
+const pipEls = new Map();
+function renderPip() {
+  const layer = $('#pipLayer'); if (!layer) return;
+  const st = $('#stage'), list = (state.texts || []).filter((t) => t.img && (state.media[t.img] || {}).kind === 'video' && !t.hidden);
+  const ids = new Set(list.map((t) => t.id));
+  for (const [id, v] of pipEls) if (!ids.has(id)) { v.pause(); v.remove(); pipEls.delete(id); }
+  for (const t of list) {
+    const m = state.media[t.img] || {};
+    let v = pipEls.get(t.id);
+    if (!v) { v = document.createElement('video'); v.className = 'img-item pip'; v.muted = true; v.playsInline = true; v.preload = 'auto'; layer.append(v); pipEls.set(t.id, v); }
+    if (v.dataset.src !== m.url) { v.src = m.url || ''; v.dataset.src = m.url || ''; }
+    const on = playT >= t.start && playT <= t.end;
+    v.style.display = on ? '' : 'none';
+    v.classList.toggle('sel', t.id === selText);
+    v.style.width = (st.clientWidth * (t.w ?? 0.35)) + 'px'; v.style.left = ((t.x ?? 0.5) * 100) + '%'; v.style.top = ((t.y ?? 0.5) * 100) + '%';
+    const fd = Math.min(0.3, (t.end - t.start) / 3), fin = t.start > 0.05 ? clamp((playT - t.start) / fd, 0, 1) : 1, fout = t.end < videoDur() - 0.05 ? clamp((t.end - playT) / fd, 0, 1) : 1;
+    v.style.opacity = String((t.opacity ?? 1) * Math.min(fin, fout));
+    v.onmousedown = (e) => startDragText(e, t, v);
+    if (!on) { if (!v.paused) v.pause(); continue; }
+    const want = (t.in || 0) + (playT - t.start);
+    if (Math.abs(v.currentTime - want) > (playing ? 0.3 : 0.04)) v.currentTime = want;
+    if (playing && v.paused) v.play().catch(() => {}); else if (!playing && !v.paused) v.pause();
+  }
+}
+function syncPipAudio() {
+  for (const t of state.texts || []) {
+    if (!t.audioId) continue;
+    const c = state.audioLanes.flat().find((x) => x.id === t.audioId); if (!c) { delete t.audioId; continue; }
+    c.start = t.start; c.in = t.in || 0; c.out = c.in + (t.end - t.start);
+  }
 }
 function startDragText(e, t, el) {
   e.preventDefault(); e.stopPropagation(); selectText(t.id);
