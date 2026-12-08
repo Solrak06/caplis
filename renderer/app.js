@@ -500,6 +500,12 @@ function fxSummary(fx) {
   return p.length ? p.map((x) => `<span class="chip">${esc(x)}</span>`).join('') : '<span class="muted small">Natural, sin movimiento</span>';
 }
 document.addEventListener('click', (e) => { if (e.target && e.target.id === 'txCarGo') openTab('carousel'); });
+// Narrar: cuánto durará la voz (≈2,6 palabras por segundo) comparado con lo que queda de vídeo desde el cursor
+document.addEventListener('input', (e) => {
+  if (!e.target || e.target.id !== 'ttsText') return;
+  const w = e.target.value.trim().split(/\s+/).filter(Boolean).length, est = w / 2.6 / (+($('#ttsSpeed') || {}).value || 1), left = Math.max(0, videoDur() - playT);
+  $('#ttsEst').textContent = !w ? '' : `Durará unos ${Math.max(1, Math.round(est))} s${state.video.length ? (est > left + 0.5 ? ` · desde el cursor quedan ${Math.round(left)} s de vídeo: sobrará voz` : ` · cabe en el vídeo (quedan ${Math.round(left)} s)`) : ''}.`;
+});
 function openTab(name) { const b = $(`.tabs button[data-tab="${name}"]`); if (b && !b.classList.contains('active')) b.click(); }
 const ASPECTS = [['1920x1080', '16:9', 'YouTube'], ['1080x1920', '9:16', 'Reels · TikTok'], ['1080x1080', '1:1', 'Cuadrado'], ['1080x1350', '4:5', 'Instagram']];
 function renderInspector() {
