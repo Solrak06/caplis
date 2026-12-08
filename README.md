@@ -70,14 +70,16 @@ Pulsa **F1** dentro del programa para ver la guía y todos los atajos.
 - **Encuadre «Desenfoque»**: un vídeo que no encaja se ve entero con su propio fondo difuminado (o «Llenar» recortando).
 - **Volumen final «Redes»**: iguala el volumen al que usan YouTube, TikTok e Instagram.
 - **Carruseles de fotos** para Instagram/TikTok y textos de publicación (título, descripción, hashtags), con
-  **hashtags sugeridos** a partir de lo que se dice en el vídeo.
+  **hashtags sugeridos** a partir de lo que se dice en el vídeo. «Preparar carpeta para subir» junta el MP4, la portada y
+  el texto para copiar y pegar (Noctcut no sube nada por ti). «Revisar el montaje» da consejos para redes.
 - **Girar** clips grabados de lado; los vídeos del móvil (HEVC, girados) y ProRes se abren sin más.
 - **Versiones**: todo se guarda solo mientras editas; «Guardar versión» deja un punto al que volver.
 
 ## Dónde se guarda todo
 
 - Proyectos: `Documentos\Noctcut\Proyectos` (archivos `.caplis`).
-- Vídeos descargados: `Vídeos\Noctcut`. Grabaciones de voz y fotogramas, en subcarpetas de ahí.
+- Vídeos descargados: donde elijas al guardar (te propone tu carpeta `Vídeos`). Grabaciones de voz y fotogramas, en
+  subcarpetas de `Vídeos\Noctcut`.
 - Ajustes: carpeta de datos de la app (`%APPDATA%\Noctcut`).
 
 ## Para desarrolladores
