@@ -6,6 +6,12 @@
   "main": "main.js",
   "private": true,
   "license": "MIT",
+  "author": "Solrak06",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Solrak06/caplis.git"
+  },
+  "homepage": "https://github.com/Solrak06/caplis#readme",
   "scripts": {
     "start": "electron .",
     "check": "node scripts/selftest.mjs && node scripts/selftest-fx.mjs && node scripts/selftest-carousel.mjs",
