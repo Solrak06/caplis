@@ -483,6 +483,9 @@ function renderInspector() {
     </div>
     ${isV ? `<div class="group">
       <div class="row"><span>Velocidad</span><input type="range" id="insSpeed" min="0.25" max="4" step="0.05" value="${c.speed || 1}"><span class="val" id="insSpeedV">${(c.speed || 1).toFixed(2)}×</span></div>
+      <div class="row" title="Acercar la imagen (por ejemplo a una cara o un detalle)"><span>Zoom</span><input type="range" id="insZoom" min="1" max="3" step="0.05" value="${c.zoom || 1}"><span class="val" id="insZoomV">${Math.round((c.zoom || 1) * 100)}%</span></div>
+      ${(c.zoom || 1) > 1 ? `<div class="row" title="Hacia dónde se acerca"><span>↔ Centro</span><input type="range" id="insZoomX" min="0" max="1" step="0.01" value="${c.zoomX ?? 0.5}"><span class="val" id="insZoomXV">${Math.round((c.zoomX ?? 0.5) * 100)}%</span></div>
+      <div class="row" title="Hacia dónde se acerca"><span>↕ Centro</span><input type="range" id="insZoomY" min="0" max="1" step="0.01" value="${c.zoomY ?? 0.5}"><span class="val" id="insZoomYV">${Math.round((c.zoomY ?? 0.5) * 100)}%</span></div>` : ''}
       ${state.settings.fit === 'cover' ? `<div class="row" title="Qué parte del vídeo se ve al recortar"><span>Encuadre</span><input type="range" id="insCropX" min="0" max="1" step="0.01" value="${c.cropX ?? 0.5}"><span class="val" id="insCropXV">${Math.round((c.cropX ?? 0.5) * 100)}%</span></div>` : ''}
     </div>
     ${idx > 0 ? `<div class="group">
@@ -514,6 +517,10 @@ function renderInspector() {
   if (isV) {
     bind('insSpeed', 'insSpeedV', (v) => c.speed = v, (v) => v.toFixed(2) + '×');
     bind('insCropX', 'insCropXV', (v) => c.cropX = v, (v) => Math.round(v * 100) + '%', true);
+    bind('insZoom', 'insZoomV', (v) => { c.zoom = v > 1.001 ? v : undefined; }, (v) => Math.round(v * 100) + '%', true);
+    if ($('#insZoom')) $('#insZoom').addEventListener('change', () => renderInspector()); // aparecen/desaparecen los controles de centro
+    bind('insZoomX', 'insZoomXV', (v) => c.zoomX = v, (v) => Math.round(v * 100) + '%', true);
+    bind('insZoomY', 'insZoomYV', (v) => c.zoomY = v, (v) => Math.round(v * 100) + '%', true);
   } else {
     bind('insFin', 'insFinV', (v) => c.fadeIn = v, (v) => v.toFixed(1) + 's');
     bind('insFout', 'insFoutV', (v) => c.fadeOut = v, (v) => v.toFixed(1) + 's');
@@ -650,7 +657,8 @@ function clipVisual(c, local, d, stageH) {
   return {
     filter: FX.cssFilter(c.fx, stageH, state.settings.height),
     opacity: FX.clipFadeOpacity(c.fx, local, d),
-    scale: mt ? mt.scale : 1, origin: mt ? `${(mt.ox * 100).toFixed(2)}% ${(mt.oy * 100).toFixed(2)}%` : '50% 50%',
+    scale: (mt ? mt.scale : 1) * (c.zoom || 1),
+    origin: mt ? `${(mt.ox * 100).toFixed(2)}% ${(mt.oy * 100).toFixed(2)}%` : `${((c.zoomX ?? 0.5) * 100).toFixed(2)}% ${((c.zoomY ?? 0.5) * 100).toFixed(2)}%`,
     pos: `${(c.cropX ?? 0.5) * 100}% ${(c.cropY ?? 0.5) * 100}%`,
     rot: c.rotate || 0,
   };
