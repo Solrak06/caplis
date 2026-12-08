@@ -500,6 +500,17 @@ function fxSummary(fx) {
   return p.length ? p.map((x) => `<span class="chip">${esc(x)}</span>`).join('') : '<span class="muted small">Natural, sin movimiento</span>';
 }
 document.addEventListener('click', (e) => { if (e.target && e.target.id === 'txCarGo') openTab('carousel'); });
+// Clic en el número de un deslizador (100 %, 1,00×…) para escribir el valor exacto
+document.addEventListener('click', (e) => {
+  const v = e.target && e.target.closest && e.target.closest('.row .val'); if (!v || v.querySelector('input')) return;
+  const r = v.previousElementSibling; if (!r || r.type !== 'range') return;
+  const pct = /%/.test(v.textContent), k = pct ? 100 : 1, old = v.textContent;
+  const inp = document.createElement('input'); inp.type = 'number'; inp.className = 'val-edit'; inp.step = 'any';
+  inp.value = Math.round(+r.value * k * 100) / 100; v.textContent = ''; v.append(inp); inp.focus(); inp.select();
+  const done = (ok) => { const x = parseFloat(String(inp.value).replace(',', '.')); v.textContent = old; if (ok && isFinite(x)) { r.value = Math.min(+r.max, Math.max(+r.min, x / k)); r.dispatchEvent(new Event('input', { bubbles: true })); r.dispatchEvent(new Event('change', { bubbles: true })); } };
+  inp.onkeydown = (ev) => { ev.stopPropagation(); if (ev.key === 'Enter') { inp.onblur = null; done(true); } if (ev.key === 'Escape') { inp.onblur = null; done(false); } };
+  inp.onblur = () => done(true);
+});
 // Narrar: cuánto durará la voz (≈2,6 palabras por segundo) comparado con lo que queda de vídeo desde el cursor
 document.addEventListener('input', (e) => {
   if (!e.target || (e.target.id !== 'ttsText' && e.target.id !== 'ttsSpeed')) return;
