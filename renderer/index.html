@@ -95,7 +95,7 @@
         <div class="qs-drop-ic"><svg class="ic"><use href="#i-down"/></svg></div>
         <div>
           <b>Suelta aquí tus vídeos y fotos</b>
-          <span class="muted">Se crea un proyecto con el formato del primer vídeo y se colocan en orden en la línea de tiempo.</span>
+          <span class="muted">Se crea un proyecto con la forma de tus vídeos (horizontal o vertical) y se colocan en orden en la línea de tiempo.</span>
         </div>
         <button id="qsPick" class="primary">Elegir archivos…</button>
       </div>
@@ -191,7 +191,7 @@
         <label class="field">Voz <select id="ttsVoice"></select></label>
         <div class="two">
           <label class="field">Motor <select id="ttsEngine"></select></label>
-          <label class="field">Velocidad <span id="ttsSpeedLbl" class="inline-val">1.00×</span>
+          <label class="field">Velocidad <span id="ttsSpeedLbl" class="inline-val">1,00×</span>
             <input id="ttsSpeed" type="range" min="0.7" max="1.3" step="0.05" value="1"></label>
         </div>
         <div id="ttsVsOpts" class="hidden">
@@ -391,8 +391,8 @@
         <label class="field"><span class="field-row">Hashtags <span><button class="ghost tiny" id="pubSuggestTags" title="Propone hashtags con las palabras que más se repiten en tus subtítulos y textos">✨ Sugerir</button> <button class="ghost tiny" id="pubCopyTags">Copiar</button></span></span>
           <input id="pubTags" type="text" spellcheck="false" placeholder="#viaje #amigos #verano"></label>
         <div class="two">
-          <label class="field">Portada (s) <input id="pubCover" type="text" value="0.4"></label>
-          <label class="field">&nbsp;<button id="pubCoverHere" class="ghost small" title="Usa el instante del cursor como portada">Usar cursor</button></label>
+          <label class="field" title="La imagen de la portada sale de este segundo del vídeo">Portada: segundo <input id="pubCover" type="text" value="0,4"></label>
+          <label class="field">&nbsp;<button id="pubCoverHere" class="ghost small" title="La portada será la imagen donde está el cursor (la línea blanca)">Usar el cursor</button></label>
         </div>
         <div id="pubExtra" class="pub-extra"></div>
         <button id="pubImport" class="ghost wide only-suite" title="Cargar el publicacion.json que deja Noctguion">Importar publicacion.json…</button>

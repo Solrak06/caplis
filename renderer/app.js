@@ -539,8 +539,8 @@ document.addEventListener('click', (e) => {
   let k = /%/.test(v.textContent) ? 100 : 1;
   if (rv && isFinite(shown) && shown) k = Math.abs(shown / rv) > 10 ? 100 : 1; else if (+r.max <= 1 && +r.min >= -1) k = 100;
   const old = v.textContent;
-  const inp = document.createElement('input'); inp.type = 'number'; inp.className = 'val-edit'; inp.step = 'any';
-  inp.value = Math.round(+r.value * k * 100) / 100; v.textContent = ''; v.append(inp); inp.focus(); inp.select();
+  const inp = document.createElement('input'); inp.type = 'text'; inp.inputMode = 'decimal'; inp.className = 'val-edit'; // texto: así vale escribir «1,5» o «1.5»
+  inp.value = String(Math.round(+r.value * k * 100) / 100).replace('.', ','); v.textContent = ''; v.append(inp); inp.focus(); inp.select();
   const done = (ok) => { const x = parseFloat(String(inp.value).replace(',', '.')); v.textContent = old; if (ok && isFinite(x)) { r.value = Math.min(+r.max, Math.max(+r.min, x / k)); r.dispatchEvent(new Event('input', { bubbles: true })); r.dispatchEvent(new Event('change', { bubbles: true })); } };
   inp.onkeydown = (ev) => { ev.stopPropagation(); if (ev.key === 'Enter') { inp.onblur = null; done(true); } if (ev.key === 'Escape') { inp.onblur = null; done(false); } };
   inp.onblur = () => done(true);
@@ -595,7 +595,7 @@ function renderInspector() {
       ${m.hasAudio || !isV ? `<label class="check"><input type="checkbox" id="insMute" ${c.muted ? 'checked' : ''}> Silenciar</label>` : ''}
     </div>
     ${isV ? `<div class="group">
-      ${m.kind === 'image' ? `<div class="row" title="Cuántos segundos se ve esta foto"><span>Duración</span><input type="number" id="insImgDur" min="0.5" max="60" step="0.5" value="${+clipDur(c).toFixed(1)}" style="width:72px"><span class="muted small">segundos</span></div>${state.video.filter((x) => (state.media[x.mediaId] || {}).kind === 'image').length > 1 ? '<div class="row"><span></span><button class="ghost small" id="insImgAll" title="Pone esta misma duración a todas las fotos del vídeo">Igual en todas las fotos</button></div>' : ''}` : `<div class="row"><span>Velocidad</span><input type="range" id="insSpeed" min="0.25" max="4" step="0.05" value="${c.speed || 1}"><span class="val" id="insSpeedV">${(c.speed || 1).toFixed(2)}×</span></div>`}
+      ${m.kind === 'image' ? `<div class="row" title="Cuántos segundos se ve esta foto"><span>Duración</span><input type="number" id="insImgDur" min="0.5" max="60" step="0.5" value="${+clipDur(c).toFixed(1)}" style="width:72px"><span class="muted small">segundos</span></div>${state.video.filter((x) => (state.media[x.mediaId] || {}).kind === 'image').length > 1 ? '<div class="row"><span></span><button class="ghost small" id="insImgAll" title="Pone esta misma duración a todas las fotos del vídeo">Igual en todas las fotos</button></div>' : ''}` : `<div class="row"><span>Velocidad</span><input type="range" id="insSpeed" min="0.25" max="4" step="0.05" value="${c.speed || 1}"><span class="val" id="insSpeedV">${(c.speed || 1).toFixed(2).replace('.', ',')}×</span></div>`}
       <div class="row" title="Acercar la imagen (por ejemplo a una cara o un detalle)"><span>Zoom</span><input type="range" id="insZoom" min="1" max="3" step="0.05" value="${c.zoom || 1}"><span class="val" id="insZoomV">${Math.round((c.zoom || 1) * 100)}%</span></div>
       ${(c.zoom || 1) > 1 ? `<div class="row" title="Hacia dónde se acerca"><span>↔ Centro</span><input type="range" id="insZoomX" min="0" max="1" step="0.01" value="${c.zoomX ?? 0.5}"><span class="val" id="insZoomXV">${Math.round((c.zoomX ?? 0.5) * 100)}%</span></div>
       <div class="row" title="Hacia dónde se acerca"><span>↕ Centro</span><input type="range" id="insZoomY" min="0" max="1" step="0.01" value="${c.zoomY ?? 0.5}"><span class="val" id="insZoomYV">${Math.round((c.zoomY ?? 0.5) * 100)}%</span></div>` : ''}
@@ -605,7 +605,7 @@ function renderInspector() {
     ${idx > 0 ? `<div class="group">
       <div class="lbl">Transición de entrada</div>
       <select id="insTrans" style="width:100%">${Object.entries((CAT && CAT.transitions) || { none: 'Corte' }).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('')}</select>
-      <div class="row" style="margin-top:8px"><span>Duración</span><input type="range" id="insTransDur" min="0.2" max="2" step="0.1" value="${(c.transition && c.transition.dur) || 0.6}"><span class="val" id="insTransDurV">${((c.transition && c.transition.dur) || 0.6).toFixed(1)}s</span></div>
+      <div class="row" style="margin-top:8px"><span>Duración</span><input type="range" id="insTransDur" min="0.2" max="2" step="0.1" value="${(c.transition && c.transition.dur) || 0.6}"><span class="val" id="insTransDurV">${((c.transition && c.transition.dur) || 0.6).toFixed(1).replace('.', ',')} s</span></div>
     </div>` : ''}
     <div class="group">
       <div class="lbl">Efectos del clip</div>
@@ -617,8 +617,8 @@ function renderInspector() {
       <div class="row" style="margin-top:8px" title="Izquierda / derecha"><span>Panorama</span><input type="range" id="insPan" min="-1" max="1" step="0.05" value="${(c.afx && c.afx.pan) || 0}"><span class="val" id="insPanV">${panLabel((c.afx && c.afx.pan) || 0)}</span></div>
     </div>
     <div class="group">
-      <div class="row" title="El sonido sube poco a poco al empezar (segundos)"><span>Fundido al empezar</span><input type="range" id="insFin" min="0" max="5" step="0.1" value="${c.fadeIn || 0}"><span class="val" id="insFinV">${(c.fadeIn || 0).toFixed(1)}s</span></div>
-      <div class="row" title="El sonido se apaga poco a poco al acabar (segundos). Para la música, 2–4 s queda natural"><span>Fundido al final</span><input type="range" id="insFout" min="0" max="5" step="0.1" value="${c.fadeOut || 0}"><span class="val" id="insFoutV">${(c.fadeOut || 0).toFixed(1)}s</span></div>
+      <div class="row" title="El sonido sube poco a poco al empezar (segundos)"><span>Fundido al empezar</span><input type="range" id="insFin" min="0" max="5" step="0.1" value="${c.fadeIn || 0}"><span class="val" id="insFinV">${(c.fadeIn || 0).toFixed(1).replace('.', ',')} s</span></div>
+      <div class="row" title="El sonido se apaga poco a poco al acabar (segundos). Para la música, 2–4 s queda natural"><span>Fundido al final</span><input type="range" id="insFout" min="0" max="5" step="0.1" value="${c.fadeOut || 0}"><span class="val" id="insFoutV">${(c.fadeOut || 0).toFixed(1).replace('.', ',')} s</span></div>
     </div>`}
     <div class="group hint">${icon('cut')} <span class="kbd">S</span> dividir · <span class="kbd">Supr</span> eliminar · clic derecho en el clip: más opciones</div>`;
   $$('.quick-acts [data-act]', box).forEach((b) => b.onclick = () => ({
@@ -629,7 +629,7 @@ function renderInspector() {
   bind('insVol', 'insVolV', (v) => c.volume = v, (v) => Math.round(v * 100) + '%', true);
   if ($('#insMute')) $('#insMute').onchange = (e) => { c.muted = e.target.checked; renderTracks(); setPlayhead(); snapshot(); };
   if (isV) {
-    bind('insSpeed', 'insSpeedV', (v) => c.speed = v, (v) => v.toFixed(2) + '×');
+    bind('insSpeed', 'insSpeedV', (v) => c.speed = v, (v) => v.toFixed(2).replace('.', ',') + '×');
   if (isV && $('#insImgDur')) {
     const setDur = (x, d) => speedRipple(x, () => { x.out = x.in + d * (x.speed || 1); });
     const val = () => Math.max(0.5, Math.min(60, parseFloat($('#insImgDur').value) || 4));
@@ -646,8 +646,8 @@ function renderInspector() {
     bind('insZoomX', 'insZoomXV', (v) => c.zoomX = v, (v) => Math.round(v * 100) + '%', true);
     bind('insZoomY', 'insZoomYV', (v) => c.zoomY = v, (v) => Math.round(v * 100) + '%', true);
   } else {
-    bind('insFin', 'insFinV', (v) => c.fadeIn = v, (v) => v.toFixed(1) + 's');
-    bind('insFout', 'insFoutV', (v) => c.fadeOut = v, (v) => v.toFixed(1) + 's');
+    bind('insFin', 'insFinV', (v) => c.fadeIn = v, (v) => v.toFixed(1).replace('.', ',') + ' s');
+    bind('insFout', 'insFoutV', (v) => c.fadeOut = v, (v) => v.toFixed(1).replace('.', ',') + ' s');
     $$('#insRole button').forEach((b) => {
       b.classList.toggle('on', b.dataset.v === role);
       b.onclick = () => { c.role = b.dataset.v; if (c.role === 'music' && c.ducking == null) c.ducking = true; renderTracks(); renderInspector(); snapshot(); };
@@ -664,7 +664,7 @@ function renderInspector() {
     $('#insTrans').value = (c.transition && c.transition.type) || 'none';
     if (c.transition && c.transition.type === 'crossfade') $('#insTrans').value = 'fade';
     $('#insTrans').onchange = (e) => { if (e.target.value === 'none') c.transition = null; else { c.transition = c.transition || { dur: 0.6 }; c.transition.type = e.target.value; } renderTracks(); renderRuler(); snapshot(); if (c.transition) seek(Math.max(0, videoStart(c.id) - 0.4)); };
-    bind('insTransDur', 'insTransDurV', (v) => { if (c.transition) c.transition.dur = v; }, (v) => v.toFixed(1) + 's');
+    bind('insTransDur', 'insTransDurV', (v) => { if (c.transition) c.transition.dur = v; }, (v) => v.toFixed(1).replace('.', ',') + ' s');
   }
 }
 function renderProjectInspector(box) {
@@ -1263,7 +1263,7 @@ async function removeSilences(kind, c, lane) {
   }
   if (kind === 'video') fitMusicToVideo();
   renderAll(); snapshot();
-  toast(`Quitados ${removed.toFixed(1)} s de silencio en ${keep.length - 1 || 1} cortes. Ctrl+Z para deshacer.`);
+  toast(`Quitados ${removed.toFixed(1).replace('.', ',')} s de silencio en ${keep.length - 1 || 1} cortes. Ctrl+Z para deshacer.`);
 }
 // Corte en cadena de un tramo [t0, t1] de la línea de tiempo: sale del vídeo y de las voces/efectos, y todo lo
 // que viene después (audios, subtítulos, textos, efectos) se adelanta. La música sigue de corrido.
@@ -1311,7 +1311,7 @@ function cutCaptionLine(i) {
   const t0 = Math.max(prev ? prev.end : 0, c.start - 0.08), t1 = Math.min(next ? next.start : Infinity, c.end + 0.12);
   const d = rippleCut(t0, t1); if (!d) return;
   seek(Math.max(0, t0 - 0.5)); renderAll(); renderSubList(); setPlayhead(); snapshot();
-  toast(`Frase quitada del vídeo (${d.toFixed(1)} s). Ctrl+Z para deshacer.`);
+  toast(`Frase quitada del vídeo (${d.toFixed(1).replace('.', ',')} s). Ctrl+Z para deshacer.`);
 }
 // Q / W: quitar del clip bajo el cursor todo lo de antes (Q) o lo de después (W), sin dejar hueco
 function trimToCursor(side) {
@@ -1537,7 +1537,7 @@ async function initTtsPanel() {
   syncTtsOpts();
   if (engines.length) await loadVoices();
   $('#ttsText').addEventListener('input', (e) => $('#ttsCount').textContent = e.target.value.length);
-  $('#ttsSpeed').addEventListener('input', (e) => $('#ttsSpeedLbl').textContent = (+e.target.value).toFixed(2) + '×');
+  $('#ttsSpeed').addEventListener('input', (e) => $('#ttsSpeedLbl').textContent = (+e.target.value).toFixed(2).replace('.', ',') + '×');
 }
 function syncTtsOpts() {
   const isVs = $('#ttsEngine').value === 'voicestudio';
@@ -1572,7 +1572,7 @@ async function runTts() {
     state.audioLanes[lane].push({ id: uid(), mediaId: info.path, in: 0, out: info.duration, start, volume: 1, fadeIn: 0, fadeOut: 0, role: 'voice' });
     hideJob(); renderAll(); snapshot();
     const over = start + info.duration - videoDur();
-    if (over > 0.3 && state.video.length) toast(`Narración añadida. Dura más que el vídeo: sobran ${over.toFixed(1)} s de voz al final.`, { action: { label: 'Alargar el vídeo hasta que acabe la voz', fn: () => holdLastFrame(over + 0.3) }, ms: 14000 });
+    if (over > 0.3 && state.video.length) toast(`Narración añadida. Dura más que el vídeo: sobran ${over.toFixed(1).replace('.', ',')} s de voz al final.`, { action: { label: 'Alargar el vídeo hasta que acabe la voz', fn: () => holdLastFrame(over + 0.3) }, ms: 14000 });
     else toast('Narración añadida en el cursor.', { link: p });
   } catch (e) { hideJob(); toast('Error al narrar: ' + e.message, { err: true }); }
 }
@@ -1630,7 +1630,7 @@ async function nyMic() {
     if (!NY.ctx) return;
     const db = 20 * Math.log10(NY.level + 1e-6); // -60..0 dB -> 0..100 %
     $('#nyMeterBar').style.width = Math.max(0, Math.min(100, (db + 60) / 60 * 100)) + '%';
-    if (NY.rec) $('#nyEstado').textContent = `● GRABANDO  ${((performance.now() - NY.t0) / 1000).toFixed(1)} s`;
+    if (NY.rec) $('#nyEstado').textContent = `● GRABANDO  ${((performance.now() - NY.t0) / 1000).toFixed(1).replace('.', ',')} s`;
     requestAnimationFrame(tick);
   };
   tick();
@@ -1651,8 +1651,8 @@ function nyShow() {
   $('#nyComo').textContent = p.como || '';
   $('#nyTexto').textContent = p.text;
   const slot = (p.end ?? 0) - (p.start ?? 0);
-  let tl = `En el vídeo: <b>${fmtShort(p.start || 0)} – ${fmtShort(p.end || 0)}</b> · hueco de <b>${slot.toFixed(1)} s</b>`;
-  if (p.takeDur) tl += ` · tu toma: <b class="${p.takeDur > slot + 0.6 ? 'warn' : ''}">${p.takeDur.toFixed(1)} s</b>${p.takeDur > slot + 0.6 ? ' (larga: intenta leer un poco más rápido)' : ''}`;
+  let tl = `En el vídeo: <b>${fmtShort(p.start || 0)} – ${fmtShort(p.end || 0)}</b> · hueco de <b>${slot.toFixed(1).replace('.', ',')} s</b>`;
+  if (p.takeDur) tl += ` · tu toma: <b class="${p.takeDur > slot + 0.6 ? 'warn' : ''}">${p.takeDur.toFixed(1).replace('.', ',')} s</b>${p.takeDur > slot + 0.6 ? ' (larga: intenta leer un poco más rápido)' : ''}`;
   $('#nyTiempo').innerHTML = tl;
   const st = $('#nyEstado');
   st.className = 'ny-estado ' + (p.take ? 'ok' : '');
@@ -1710,8 +1710,8 @@ async function nyToggle() {
   const slot = (p.end ?? 0) - (p.start ?? 0);
   if (peak > 0.985) nyAviso('Guardado, pero ha SATURADO: aléjate un poco del micro y repítelo si suena roto.', 'err');
   else if (peak < 0.08) nyAviso('Guardado, pero muy flojo: acércate al micro o habla un poco más alto.', 'err');
-  else if (slot > 0 && secs > slot + 1.5) nyAviso(`Guardado (${secs.toFixed(1)} s). Es bastante más largo que el hueco (${slot.toFixed(1)} s): se quitarán los silencios y se acelerará un poco; si no cabe, repítelo más ágil.`, 'err');
-  else nyAviso(`✔ Guardado (${secs.toFixed(1)} s). ENTER para el siguiente, P para escucharlo.`, 'ok');
+  else if (slot > 0 && secs > slot + 1.5) nyAviso(`Guardado (${secs.toFixed(1).replace('.', ',')} s). Es bastante más largo que el hueco (${slot.toFixed(1).replace('.', ',')} s): se quitarán los silencios y se acelerará un poco; si no cabe, repítelo más ágil.`, 'err');
+  else nyAviso(`✔ Guardado (${secs.toFixed(1).replace('.', ',')} s). ENTER para el siguiente, P para escucharlo.`, 'ok');
   nyShow();
 }
 function nyStopAudio() { if (NY.audio) { NY.audio.pause(); NY.audio = null; } const v = $('#nyVideo'); v.pause(); NY.watchEnd = null; }
@@ -2100,7 +2100,7 @@ function renderLibrary() {
   const enLib = new Set(libData.groups.flatMap((g) => g.items.map((it) => it.path.toLowerCase())));
   const fuera = Object.values(libUso).filter((u) => !enLib.has(u.path.toLowerCase()));
   const usadas = Object.keys(libUso).length;
-  $('#libStats').textContent = `${libData.total} sonidos${usadas ? ` · ${usadas} usados en tus proyectos` : ''} · arrástralos a la línea de tiempo`;
+  $('#libStats').textContent = `${libData.total} sonidos${usadas ? ` · ${usadas} ${usadas === 1 ? 'usado' : 'usados'} en tus proyectos` : ''} · arrástralos a la línea de tiempo`;
   $$('#libFiltro button').forEach((b) => { b.classList.toggle('on', b.dataset.v === libFiltro); b.onclick = () => { libFiltro = b.dataset.v; renderLibrary(); }; });
   renderLibRoots();
   if (!libData.total && !fuera.length) { box.innerHTML = '<p class="muted small">No hay sonidos todavía. Pulsa «Añadir carpeta» y elige la carpeta donde guardas tu música o tus efectos.</p>'; return; }
@@ -2276,7 +2276,7 @@ function warnPastEnd(t) {
   const vd = videoDur(), over = t.end - vd;
   if (!state.video.length || vd <= 0 || over < 0.15) { if (pastEndWarned.startsWith(t.id)) pastEndWarned = ''; return; }
   const key = t.id + ':' + t.end.toFixed(1); if (pastEndWarned === key) return; pastEndWarned = key;
-  toast(`El vídeo acaba en ${fmtShort(vd)}: ${t.start >= vd ? 'este texto no se verá' : 'el final de este texto no se verá'}.`, { action: { label: `Alargar el vídeo ${(Math.ceil(over * 10) / 10).toFixed(1)} s (última imagen quieta)`, fn: async () => { await holdLastFrame(Math.ceil(over * 10) / 10); renderTextLayer(); } } });
+  toast(`El vídeo acaba en ${fmtShort(vd)}: ${t.start >= vd ? 'este texto no se verá' : 'el final de este texto no se verá'}.`, { action: { label: `Alargar el vídeo ${(Math.ceil(over * 10) / 10).toFixed(1).replace('.', ',')} s (última imagen quieta)`, fn: async () => { await holdLastFrame(Math.ceil(over * 10) / 10); renderTextLayer(); } } });
 }
 function selectText(id) {
   selText = id; const t = currentText(); if (!t) return;
@@ -2669,7 +2669,7 @@ async function removeFillers() {
   let total = 0;
   for (const [a, b] of ranges.reverse()) total += rippleCut(a, b) || 0;
   renderAll(); renderSubList(); setPlayhead(); snapshot();
-  toast(`${ranges.length} muletilla${ranges.length === 1 ? '' : 's'} fuera (${total.toFixed(1)} s). Ctrl+Z para deshacer.`);
+  toast(`${ranges.length} muletilla${ranges.length === 1 ? '' : 's'} fuera (${total.toFixed(1).replace('.', ',')} s). Ctrl+Z para deshacer.`);
 }
 async function runTranscript() {
   if (!(await caplis.subsAvailable())) { toast('faster-whisper no está instalado. Ejecuta: pip install faster-whisper', { err: true }); return; }
@@ -2786,8 +2786,8 @@ function renderFxPanel() {
       <div class="section-title">Movimiento</div>
       <select id="fxMotion" style="width:100%">${Object.entries(CAT.motions).map(([k, v]) => `<option value="${k}" ${k === mt ? 'selected' : ''}>${esc(v.name)}</option>`).join('')}</select>
       <div class="row" style="margin-top:6px"><span>Intensidad</span><input type="range" id="fxAmt" min="0.02" max="0.5" step="0.01" value="${amt}"><span class="val" id="fxAmtV">${Math.round(amt * 100)}%</span></div>
-      <div class="row"><span>Aparece de negro</span><input type="range" id="fxFin" min="0" max="2" step="0.1" value="${fx.fadeIn || 0}"><span class="val" id="fxFinV">${(fx.fadeIn || 0).toFixed(1)}s</span></div>
-      <div class="row"><span>Se funde a negro</span><input type="range" id="fxFout" min="0" max="2" step="0.1" value="${fx.fadeOut || 0}"><span class="val" id="fxFoutV">${(fx.fadeOut || 0).toFixed(1)}s</span></div>
+      <div class="row"><span>Aparece de negro</span><input type="range" id="fxFin" min="0" max="2" step="0.1" value="${fx.fadeIn || 0}"><span class="val" id="fxFinV">${(fx.fadeIn || 0).toFixed(1).replace('.', ',')} s</span></div>
+      <div class="row"><span>Se funde a negro</span><input type="range" id="fxFout" min="0" max="2" step="0.1" value="${fx.fadeOut || 0}"><span class="val" id="fxFoutV">${(fx.fadeOut || 0).toFixed(1).replace('.', ',')} s</span></div>
       <div class="row-actions"><button id="fxAll" class="ghost small" title="Copia look y ajustes (sin movimiento) a todos los clips">Aplicar a todos</button><button id="fxReset" class="ghost small">Quitar efectos</button></div>`;
     const commit = () => { renderTracks(); setPlayhead(); snapshot(); };
     const setFx = (patch) => { const n = { ...(c.fx || {}), ...patch }; for (const k of Object.keys(n)) if (n[k] == null || (CAT.adjust[k] && n[k] === CAT.adjust[k].def) || (k === 'look' && n[k] === 'none') || (k === 'motion' && (n[k] === 'none' || n[k].type === 'none'))) delete n[k]; c.fx = Object.keys(n).length ? n : undefined; };
@@ -2808,8 +2808,8 @@ function renderFxPanel() {
     $('#fxMotion').onchange = () => { const t = $('#fxMotion').value; if (CAT.motions[t] && CAT.motions[t].amount) $('#fxAmt').value = CAT.motions[t].amount; motion(); commit(); renderFxPanel(); seek(videoStart(c.id)); };
     $('#fxAmt').oninput = () => { $('#fxAmtV').textContent = Math.round(+$('#fxAmt').value * 100) + '%'; motion(); setPlayhead(); };
     $('#fxAmt').onchange = commit;
-    $('#fxFin').oninput = () => { $('#fxFinV').textContent = (+$('#fxFin').value).toFixed(1) + 's'; setFx({ fadeIn: +$('#fxFin').value || null }); setPlayhead(); };
-    $('#fxFout').oninput = () => { $('#fxFoutV').textContent = (+$('#fxFout').value).toFixed(1) + 's'; setFx({ fadeOut: +$('#fxFout').value || null }); setPlayhead(); };
+    $('#fxFin').oninput = () => { $('#fxFinV').textContent = (+$('#fxFin').value).toFixed(1).replace('.', ',') + ' s'; setFx({ fadeIn: +$('#fxFin').value || null }); setPlayhead(); };
+    $('#fxFout').oninput = () => { $('#fxFoutV').textContent = (+$('#fxFout').value).toFixed(1).replace('.', ',') + ' s'; setFx({ fadeOut: +$('#fxFout').value || null }); setPlayhead(); };
     $('#fxFin').onchange = commit; $('#fxFout').onchange = commit;
     $('#fxAll').onclick = () => { const src = { ...(c.fx || {}) }; delete src.motion; delete src.fadeIn; delete src.fadeOut; state.video.forEach((x) => { if (x === c) return; const n = { ...(x.fx || {}) }; for (const k of ['look', ...Object.keys(CAT.adjust)]) delete n[k]; Object.assign(n, src); x.fx = Object.keys(n).length ? n : undefined; }); commit(); toast('Look y ajustes copiados a todos los clips.'); };
     $('#fxReset').onclick = () => { c.fx = undefined; commit(); renderFxPanel(); };
@@ -2829,13 +2829,13 @@ function renderFxPanel() {
     const row = document.createElement('div'); row.className = 'fx-row' + (sel ? ' sel' : '');
     row.innerHTML = `<div class="fx-row-h"><span class="tr-txt">${esc(CAT.impacts[f.type] ? CAT.impacts[f.type].name : f.type)}</span><span class="tr-time">${fmt(f.start)}</span><button class="ghost small icon-only fx-del" title="Quitar">${icon('trash')}</button></div>
       ${sel ? `<div class="fx-row-b"><div class="row"><span>Inicio</span><input type="number" step="0.05" min="0" class="fxs" value="${f.start}"><span class="val">s</span></div>
-      <div class="row"><span>Duración</span><input type="range" class="fxd" min="0.05" max="3" step="0.05" value="${f.dur}"><span class="val fxdv">${(+f.dur).toFixed(2)}s</span></div>
+      <div class="row"><span>Duración</span><input type="range" class="fxd" min="0.05" max="3" step="0.05" value="${f.dur}"><span class="val fxdv">${(+f.dur).toFixed(2).replace('.', ',')} s</span></div>
       <div class="row"><span>Intensidad</span><input type="range" class="fxi" min="0.05" max="1" step="0.05" value="${f.intensity}"><span class="val fxiv">${Math.round(f.intensity * 100)}%</span></div></div>` : ''}`;
     row.onclick = (e) => { if (e.target.closest('input,button')) return; state.sel = { kind: 'fx', id: f.id }; seek(Math.max(0, f.start - 0.3)); renderTracks(); renderFxPanel(); };
     $('.fx-del', row).onclick = () => { state.fx = state.fx.filter((x) => x !== f); renderAll(); snapshot(); renderFxPanel(); };
     if (sel) {
       $('.fxs', row).onchange = (e) => { f.start = Math.max(0, +e.target.value || 0); renderTracks(); snapshot(); renderFxPanel(); };
-      $('.fxd', row).oninput = (e) => { f.dur = +e.target.value; $('.fxdv', row).textContent = f.dur.toFixed(2) + 's'; renderTracks(); setPlayhead(); };
+      $('.fxd', row).oninput = (e) => { f.dur = +e.target.value; $('.fxdv', row).textContent = f.dur.toFixed(2).replace('.', ',') + ' s'; renderTracks(); setPlayhead(); };
       $('.fxi', row).oninput = (e) => { f.intensity = +e.target.value; $('.fxiv', row).textContent = Math.round(f.intensity * 100) + '%'; setPlayhead(); };
       $('.fxd', row).onchange = () => snapshot(); $('.fxi', row).onchange = () => snapshot();
     }
@@ -3403,7 +3403,7 @@ function renderPublishPanel() {
   if (act !== $('#pubTitle')) $('#pubTitle').value = pub.titulo || '';
   if (act !== $('#pubDesc')) $('#pubDesc').value = pub.descripcion || '';
   if (act !== $('#pubTags')) $('#pubTags').value = (pub.hashtags || []).join(' ');
-  if (act !== $('#pubCover')) $('#pubCover').value = pub.portada_s ?? 0.4;
+  if (act !== $('#pubCover')) $('#pubCover').value = String(pub.portada_s ?? 0.4).replace('.', ',');
   $('#pubDescCount').textContent = String(pub.descripcion || '').length;
   const canal = state.viralis && state.viralis.canal;
   $('#pubCanal').textContent = canal ? 'Noctguion · ' + canal : ''; $('#pubCanal').classList.toggle('hidden', !canal);
