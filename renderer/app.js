@@ -534,7 +534,7 @@ function renderInspector() {
       <div class="row" title="Acercar la imagen (por ejemplo a una cara o un detalle)"><span>Zoom</span><input type="range" id="insZoom" min="1" max="3" step="0.05" value="${c.zoom || 1}"><span class="val" id="insZoomV">${Math.round((c.zoom || 1) * 100)}%</span></div>
       ${(c.zoom || 1) > 1 ? `<div class="row" title="Hacia dónde se acerca"><span>↔ Centro</span><input type="range" id="insZoomX" min="0" max="1" step="0.01" value="${c.zoomX ?? 0.5}"><span class="val" id="insZoomXV">${Math.round((c.zoomX ?? 0.5) * 100)}%</span></div>
       <div class="row" title="Hacia dónde se acerca"><span>↕ Centro</span><input type="range" id="insZoomY" min="0" max="1" step="0.01" value="${c.zoomY ?? 0.5}"><span class="val" id="insZoomYV">${Math.round((c.zoomY ?? 0.5) * 100)}%</span></div>` : ''}
-      ${state.settings.fit === 'cover' ? `<div class="row" title="Qué parte del vídeo se ve al recortar"><span>Encuadre</span><input type="range" id="insCropX" min="0" max="1" step="0.01" value="${c.cropX ?? 0.5}"><span class="val" id="insCropXV">${Math.round((c.cropX ?? 0.5) * 100)}%</span></div>` : ''}
+      ${state.settings.fit === 'cover' ? `<div class="row" title="Qué parte del vídeo se ve al recortar"><span>Encuadre</span><input type="range" id="insCropX" min="0" max="1" step="0.01" value="${c.cropX ?? 0.5}"><span class="val" id="insCropXV">${Math.round((c.cropX ?? 0.5) * 100)}%</span></div>${m.kind === 'video' && cropMatters(m) ? '<button id="insAutoCrop" class="ghost small wide" title="Mira dónde hay más movimiento en este clip y coloca ahí el encuadre">🎯 Centrar en la acción</button>' : ''}` : ''}
     </div>
     ${idx > 0 ? `<div class="group">
       <div class="lbl">Transición de entrada</div>
@@ -567,6 +567,7 @@ function renderInspector() {
   if (isV && $('#insSpeed')) { let sp0 = c.speed || 1; $('#insSpeed').addEventListener('pointerdown', () => { sp0 = c.speed || 1; });
     $('#insSpeed').addEventListener('change', () => { const v = c.speed || 1; c.speed = sp0; speedRipple(c, () => { c.speed = v; }); sp0 = v; renderAll(); snapshot(); }); }
     bind('insCropX', 'insCropXV', (v) => c.cropX = v, (v) => Math.round(v * 100) + '%', true);
+    if ($('#insAutoCrop')) $('#insAutoCrop').onclick = () => autoCropClips([c]);
     bind('insZoom', 'insZoomV', (v) => { c.zoom = v > 1.001 ? v : undefined; }, (v) => Math.round(v * 100) + '%', true);
     if ($('#insZoom')) $('#insZoom').addEventListener('change', () => renderInspector()); // aparecen/desaparecen los controles de centro
     bind('insZoomX', 'insZoomXV', (v) => c.zoomX = v, (v) => Math.round(v * 100) + '%', true);
@@ -629,7 +630,11 @@ function renderProjectInspector(box) {
     </div>`;
   const cur = `${state.settings.width}x${state.settings.height}`;
   $$('#prjAspect button').forEach((b) => { b.classList.toggle('on', b.dataset.v === cur); b.onclick = () => setAspect(b.dataset.v); });
-  $$('#prjFit button').forEach((b) => { b.classList.toggle('on', b.dataset.v === (state.settings.fit || 'contain')); b.onclick = () => { state.settings.fit = b.dataset.v; applyFit(); renderInspector(); setPlayhead(); snapshot(); }; });
+  $$('#prjFit button').forEach((b) => { b.classList.toggle('on', b.dataset.v === (state.settings.fit || 'contain')); b.onclick = () => {
+      state.settings.fit = b.dataset.v; applyFit(); renderInspector(); setPlayhead(); snapshot();
+      const vids = state.video.filter((c) => { const m = state.media[c.mediaId]; return m && m.kind === 'video' && cropMatters(m); });
+      if (b.dataset.v === 'cover' && vids.length) toast('Se recorta por los lados. ¿Que la IA ponga el encuadre donde está la acción en cada clip?', { action: { label: '🎯 Centrar en la acción', fn: () => autoCropClips(vids) }, ms: 10000 });
+    }; });
   const looks = new Set(state.video.map((c) => (c.fx && c.fx.look) || 'none'));
   $('#prjLook').value = looks.size === 1 && state.video.length ? [...looks][0] : '';
   $('#prjLook').onchange = (e) => { if (!e.target.value) return; state.video.forEach((c) => { c.fx = { ...(c.fx || {}), look: e.target.value }; }); renderTracks(); setPlayhead(); snapshot(); toast('Look «' + CAT.looks[e.target.value] + '» aplicado a todos los clips.'); };
@@ -984,6 +989,23 @@ async function splitScenes(c) {
   state.video.splice(idx, 1, ...parts); void sp;
   renderAll(); setPlayhead(); snapshot();
   toast(`Dividido en ${parts.length} clips, uno por plano. Borra los que sobren con Supr.`);
+}
+// Encuadre automático: en «Llenar», cada clip se recorta por donde hay más movimiento (lib/autocrop.js, local).
+const cropMatters = (m) => m && m.width && m.height && Math.abs(m.width / m.height - state.settings.width / state.settings.height) > 0.05;
+async function autoCropClips(list) {
+  if (!list.length) return;
+  showJob(list.length > 1 ? `Buscando la acción en ${list.length} clips…` : 'Buscando dónde está la acción…', false);
+  let done = 0, moved = 0;
+  try {
+    for (const c of list) {
+      const m = state.media[c.mediaId]; if (!m || m.kind !== 'video') continue;
+      const r = await caplis.autocrop(m.path, c.in, c.out - c.in, m.width, m.height, state.settings.width, state.settings.height);
+      if (r) { if (Math.abs((r.cropX ?? 0.5) - (c.cropX ?? 0.5)) > 0.02 || Math.abs((r.cropY ?? 0.5) - (c.cropY ?? 0.5)) > 0.02) moved++; c.cropX = r.cropX; c.cropY = r.cropY; }
+      done++; $('#jobBar').style.width = Math.round(done / list.length * 100) + '%';
+    }
+  } catch (e) { toast('No se pudo buscar la acción: ' + cleanErr(e), { err: true }); } finally { hideJob(); }
+  renderInspector(); setPlayhead(); snapshot();
+  toast(moved ? `Encuadre puesto donde hay acción (${moved} de ${done} clip${done > 1 ? 's' : ''}). Puedes afinarlo con «Encuadre».` : 'La acción ya estaba en el centro: el encuadre se queda centrado.');
 }
 // Resumen automático: de un clip largo se queda con sus momentos de más energía de sonido (≈target s) y quita el
 // resto con el corte en cadena (subtítulos, voces y textos siguen cuadrando). Ctrl+Z lo deshace.
@@ -3306,7 +3328,7 @@ function wire() {
   initBridge();
   showHome();
   // Gancho para pruebas automáticas (scripts/ y el conector): no lo usa la interfaz.
-  window.__noct = { addImageOverlay, highlightClip, clipToOverlay, bakeEmojiTexts, followReorder, setClipSpeed, rippleAfterTrim, rippleCut, cutCaptionLine, splitScenes, copySelected, pasteClip, state, relinkMissing, quickFromFiles, quickCreate, importFiles, appendMedia, seek, splitAtPlayhead, showHome, showEditor, openTab, renderAll, select, removeSilences, detachAudio, freezeFrame, duplicateSelected, clipDur, totalDur, exportProject: () => exportProject(), get playT() { return playT; } };
+  window.__noct = { addImageOverlay, autoCropClips, highlightClip, clipToOverlay, bakeEmojiTexts, followReorder, setClipSpeed, rippleAfterTrim, rippleCut, cutCaptionLine, splitScenes, copySelected, pasteClip, state, relinkMissing, quickFromFiles, quickCreate, importFiles, appendMedia, seek, splitAtPlayhead, showHome, showEditor, openTab, renderAll, select, removeSilences, detachAudio, freezeFrame, duplicateSelected, clipDur, totalDur, exportProject: () => exportProject(), get playT() { return playT; } };
   await initEnhancePanel().catch(() => {});
   await initTtsPanel().catch((e) => toast('Narración: ' + e.message, { err: true }));
 })();

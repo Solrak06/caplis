@@ -152,6 +152,13 @@ spawnSync(process.env.CAPLIS_FFMPEG || 'ffmpeg', ['-v', 'error', '-y', '-f', 'la
 const hi = await require(path.join(root, 'lib', 'highlights.js')).highlights(tmpHi, 0, 0, { target: 4, seg: 2 });
 ok(hi.length === 2 && [[5, 7], [14, 16]].every(([x, y], i) => hi[i][0] <= x + 0.05 && hi[i][0] >= x - 0.8 && hi[i][1] >= y && hi[i][1] <= y + 0.9), `resumen automático elige los momentos fuertes (${JSON.stringify(hi)})`);
 try { fsx.unlinkSync(tmpHi); } catch {}
+// 12) encuadre automático: un cuadrado que solo se mueve a la derecha → el recorte vertical se va a la derecha
+const tmpAc = path.join(os.tmpdir(), 'noct-autocrop-test.mp4');
+spawnSync(process.env.CAPLIS_FFMPEG || 'ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'color=c=gray:s=640x360:r=15:d=3', '-f', 'lavfi', '-i', 'color=c=red:s=60x60:r=15:d=3', '-filter_complex', "[0][1]overlay=x='520+40*sin(t*3)':y='150+100*sin(t*2)'", '-pix_fmt', 'yuv420p', tmpAc]);
+const AC = require(path.join(root, 'lib', 'autocrop.js'));
+const ac = await AC.autocrop(tmpAc, 0, 3, 640, 360, 1080, 1920);
+ok(ac.cropX > 0.8 && ac.cropY === 0.5 && AC.bestWindow([1, 1, 1, 1, 1, 1, 1, 1], 0.3) === 0.5, `encuadre automático sigue la acción (cropX ${ac.cropX})`);
+try { fsx.unlinkSync(tmpAc); } catch {}
 
 console.log('\n' + (fail ? `FALLOS: ${fail}` : 'TODO OK'));
 process.exit(fail ? 1 : 0);
