@@ -503,7 +503,8 @@ document.addEventListener('click', (e) => { if (e.target && e.target.id === 'txC
 document.addEventListener('click', (e) => {
   const id = e.target && e.target.id;
   if (id === 'mediaToOverlay') { openTab('text'); setTimeout(() => { const b = $('#btnAddImg'); b.scrollIntoView({ block: 'center', behavior: 'smooth' }); b.classList.add('flash'); setTimeout(() => b.classList.remove('flash'), 1500); }, 50); }
-  if (id === 'mediaToText') { if (!state.video.length) { toast('Primero añade un vídeo.'); return; } seek(videoDur()); openTab('text'); toast('Elige una plantilla de texto: con el cursor al final te ofrezco ponerla después del vídeo.'); }
+  const tb = e.target && e.target.closest && e.target.closest('.tabs button'); if (tb && tb.dataset.tab !== 'text') wantEndScreen = false; // cambió de idea
+  if (id === 'mediaToText') { if (!state.video.length) { toast('Primero añade un vídeo.'); return; } seek(videoDur()); openTab('text'); wantEndScreen = true; toast('Elige una plantilla de texto: irá después del vídeo, sobre la última imagen quieta.'); }
 });
 // Clic en el número de un deslizador (100 %, 1,00×…) para escribir el valor exacto
 document.addEventListener('click', (e) => {
@@ -2232,7 +2233,8 @@ function addText(tpl = 'simple') {
   state.texts.push(t); selectText(t.id); renderHeads(); renderTracks(); snapshot();
   seek(start + Math.min(0.6, (t.end - t.start) / 2)); // que se vea ya en el visor (la animación de entrada empieza invisible)
   setTimeout(() => { $('#textEditor').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); $('#txText').focus(); $('#txText').select(); }, 30);
-  if (atEnd) toast('Texto añadido en ' + fmtShort(start) + ', antes del final para que se vea. ¿Es una pantalla final («¡Suscríbete!»)?', { action: { label: 'Ponerlo después del vídeo (+' + p.dur + ' s)', fn: () => endScreen(t, p.dur) } });
+  if (atEnd && wantEndScreen) { wantEndScreen = false; endScreen(t, p.dur); } // vino de «Pantalla final» (Medios): sin preguntar
+  else if (atEnd) toast('Texto añadido en ' + fmtShort(start) + ', antes del final para que se vea. ¿Es una pantalla final («¡Suscríbete!»)?', { action: { label: 'Ponerlo después del vídeo (+' + p.dur + ' s)', fn: () => endScreen(t, p.dur) } });
   else toast('Texto añadido en ' + fmtShort(start) + ': escribe el tuyo en el recuadro de la izquierda.');
 }
 // Pantalla final: alarga el vídeo con la última imagen quieta y pone el texto ahí
@@ -2245,7 +2247,7 @@ async function endScreen(t, d) {
   toast(`Pantalla final lista: «${(t.text || '').slice(0, 30)}» sobre la última imagen quieta (${d} s). Cambia los segundos en el texto.`);
 }
 // Un texto que acaba después del vídeo no se ve entero: avisar y ofrecer alargar el vídeo
-let pastEndWarned = '';
+let pastEndWarned = '', wantEndScreen = false;
 function warnPastEnd(t) {
   const vd = videoDur(), over = t.end - vd;
   if (!state.video.length || vd <= 0 || over < 0.15) { if (pastEndWarned.startsWith(t.id)) pastEndWarned = ''; return; }
