@@ -2671,6 +2671,9 @@ function renderSubList() {
     $('.cut-line', row).onclick = () => cutCaptionLine(i);
     const ta = $('textarea', row); ta.oninput = () => { c.text = ta.value; ta.style.height = 'auto'; ta.style.height = ta.scrollHeight + 'px'; renderCaptionOverlay(); };
     ta.onchange = () => { renderTracks(); snapshot(); }; // que el bloque de la línea de tiempo diga lo mismo
+    // palabras que la IA no tiene claras (p. ej. «Ems»): se señalan para revisarlas
+    const doubt = (c.words || []).filter((w) => w.p != null && w.p < 0.45 && String(c.text).includes(w.w)).map((w) => w.w);
+    if (doubt.length) { const d = document.createElement('div'); d.className = 'sub-doubt muted small'; d.textContent = '¿Revisar? ' + [...new Set(doubt.map((w) => w.replace(/[.,;:!?¡¿…]+$/, '')))].map((w) => `«${w}»`).join(' '); d.title = 'La IA no está segura de haber oído bien estas palabras'; row.append(d); ta.addEventListener('input', () => { if (!doubt.some((w) => ta.value.includes(w))) d.remove(); }); }
     box.append(row);
   });
   requestAnimationFrame(() => $$('#subList textarea').forEach((ta) => { ta.style.height = ta.scrollHeight + 'px'; }));
