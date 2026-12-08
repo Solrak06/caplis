@@ -808,7 +808,7 @@ function play() {
   playing = true; $('#btnPlay').classList.add('playing'); $('#stage').classList.remove('paused-hint'); flashBigPlay();
   lastTick = performance.now(); setPlayhead(); preview.play().catch(() => {}); rafId = requestAnimationFrame(tick);
 }
-function pause() { $('#stage').classList.add('paused-hint'); if (!playing) { stopPreviewAudio(); return; } playing = false; $('#btnPlay').classList.remove('playing'); cancelAnimationFrame(rafId); preview.pause(); previewB.pause(); stopPreviewAudio(); flashBigPlay(); }
+function pause() { $('#stage').classList.add('paused-hint'); if (!playing) { stopPreviewAudio(); return; } playing = false; $('#btnPlay').classList.remove('playing'); cancelAnimationFrame(rafId); preview.pause(); previewB.pause(); for (const v of pipEls.values()) v.pause(); stopPreviewAudio(); flashBigPlay(); }
 function togglePlay() { playing ? pause() : play(); }
 function seek(t) { playT = clamp(t, 0, totalDur()); setPlayhead(); }
 let bigT;
