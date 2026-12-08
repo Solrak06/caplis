@@ -3154,6 +3154,11 @@ function aspectFor(w, h) {
 }
 async function quickFromFiles(paths) {
   paths = (paths || []).filter(Boolean); if (!paths.length) return;
+  // Windows entrega la selección múltiple en un orden casi aleatorio: se ordena por nombre (IMG_2 antes que IMG_10),
+  // que en el móvil suele ser el orden de grabación, y se avisa de cómo cambiarlo.
+  const fileBase = (x) => x.split(/[\\/]/).pop();
+  const order0 = paths.join('|'); paths = [...paths].sort((a, b) => fileBase(a).localeCompare(fileBase(b),'es', { numeric: true, sensitivity: 'base' }));
+  const reordered = paths.length > 1 && paths.join('|') !== order0;
   jobProgress('Preparando tus archivos…', 0.02);
   const infos = [];
   for (let i = 0; i < paths.length; i++) {
@@ -3202,7 +3207,7 @@ async function quickFromFiles(paths) {
   // si hay archivos de otra forma, decir qué formato se ha elegido y ofrecer el otro con un clic
   const ASPN = { '1920x1080': 'horizontal (YouTube)', '1080x1920': 'vertical (Reels, TikTok)', '1080x1080': 'cuadrado', '1080x1350': 'Instagram 4:5' };
   const alt = aspects.find((a) => a !== chosenAspect);
-  const base = `Listo: ${nv ? nv + (nv === 1 ? ' clip' : ' clips') : ''}${nv && na ? ' y ' : ''}${na ? na + ' audio' + (na > 1 ? 's' : '') : ''} en la línea de tiempo.${trimmed ? ` ${trimmed.music ? "La música" : "El audio"} (${fmtShort(trimmed.from)}) se ha ajustado al vídeo (${fmtShort(vEnd)}) con un fundido al final${trimmed.music ? ", y baja sola cuando hablas" : ""}.` : ''}`;
+  const base = `Listo: ${nv ? nv + (nv === 1 ? ' clip' : ' clips') : ''}${nv && na ? ' y ' : ''}${na ? na + ' audio' + (na > 1 ? 's' : '') : ''} en la línea de tiempo${reordered && nv > 1 ? ', por orden de nombre (para cambiarlo: arrastra un clip o clic derecho → Mover)' : ''}.${trimmed ?` ${trimmed.music ? "La música" : "El audio"} (${fmtShort(trimmed.from)}) se ha ajustado al vídeo (${fmtShort(vEnd)}) con un fundido al final${trimmed.music ? ", y baja sola cuando hablas" : ""}.` : ''}`;
   if (alt) toast(`${base} Formato: ${ASPN[chosenAspect] || chosenAspect}, como la mayoría de tus archivos.`, { action: { label: 'Mejor ' + (ASPN[alt] || alt).replace(/ \(.*\)/, ''), fn: () => { setAspect(alt); renderInspector(); } }, ms: 12000 });
   else {
     // todos con la misma forma: ofrecer igualmente la otra más usada (p. ej. pasar a vertical para TikTok)
