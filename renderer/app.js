@@ -416,6 +416,13 @@ function attachClipEvents(el, clip, kind, lane) {
     document.addEventListener('mousemove', move); document.addEventListener('mouseup', up);
   }));
 }
+// Mueve d segundos (d < 0: hacia atrás) todo lo que empieza en t o después, salvo vídeo y música.
+function shiftOverlays(t, d) {
+  for (const lane of state.audioLanes) for (const c of lane) if (roleOf(c) !== 'music' && c.start >= t - 1e-3) c.start += d;
+  if (state.captions && state.captions.items) for (const c of state.captions.items) if (c.start >= t - 1e-3) { c.start += d; c.end += d; if (c.words) c.words = c.words.map((w) => ({ ...w, s: w.s + d, e: w.e + d })); }
+  for (const x of state.texts || []) if (!x.clip && x.start >= t - 1e-3) { x.start += d; x.end += d; }
+  for (const f of state.fx || []) if (f.start >= t - 1e-3) f.start += d;
+}
 // Tras recortar un clip de vídeo por su borde, lo que va detrás (voces, subtítulos, textos, efectos) se mueve con él.
 function rippleAfterTrim(clip, inO, outO) {
   const sp = clip.speed || 1, inN = clip.in, outN = clip.out;
@@ -423,18 +430,12 @@ function rippleAfterTrim(clip, inO, outO) {
   const idx = state.video.indexOf(clip), next = state.video[idx + 1];
   if ((clip.transition && clip.transition.type && idx > 0) || (next && next.transition && next.transition.type)) return;
   clip.in = inO; clip.out = outO; const S = videoStart(clip.id);
-  const grow = (t, d) => { // abre un hueco de d segundos en t (al alargar)
-    for (const lane of state.audioLanes) for (const c of lane) if (roleOf(c) !== 'music' && c.start >= t - 1e-3) c.start += d;
-    if (state.captions && state.captions.items) for (const c of state.captions.items) if (c.start >= t - 1e-3) { c.start += d; c.end += d; if (c.words) c.words = c.words.map((w) => ({ ...w, s: w.s + d, e: w.e + d })); }
-    for (const x of state.texts || []) if (!x.clip && x.start >= t - 1e-3) { x.start += d; x.end += d; }
-    for (const f of state.fx || []) if (f.start >= t - 1e-3) f.start += d;
-  };
   const C = () => state.video.find((c) => c.id === clip.id); // rippleCut cambia los objetos: siempre por id
   if (inN > inO) rippleCut(S, S + (inN - inO) / sp); // recortado por delante
-  else if (inN < inO) { C().in = inN; grow(S, (inO - inN) / sp); }
+  else if (inN < inO) { C().in = inN; shiftOverlays(S, (inO - inN) / sp); }
   const S2 = videoStart(clip.id), endO = S2 + (outO - inN) / sp, endN = S2 + (outN - inN) / sp;
   if (outN < outO) rippleCut(endN, endO);
-  else if (outN > outO) grow(endO, endN - endO);
+  else if (outN > outO) shiftOverlays(endO, endN - endO);
   const cur = C(); if (cur) { cur.in = inN; cur.out = outN; }
 }
 
@@ -546,6 +547,8 @@ function renderInspector() {
   if ($('#insMute')) $('#insMute').onchange = (e) => { c.muted = e.target.checked; renderTracks(); setPlayhead(); snapshot(); };
   if (isV) {
     bind('insSpeed', 'insSpeedV', (v) => c.speed = v, (v) => v.toFixed(2) + '×');
+  if (isV && $('#insSpeed')) { let sp0 = c.speed || 1; $('#insSpeed').addEventListener('pointerdown', () => { sp0 = c.speed || 1; });
+    $('#insSpeed').addEventListener('change', () => { const v = c.speed || 1; c.speed = sp0; speedRipple(c, () => { c.speed = v; }); sp0 = v; renderAll(); snapshot(); }); }
     bind('insCropX', 'insCropXV', (v) => c.cropX = v, (v) => Math.round(v * 100) + '%', true);
     bind('insZoom', 'insZoomV', (v) => { c.zoom = v > 1.001 ? v : undefined; }, (v) => Math.round(v * 100) + '%', true);
     if ($('#insZoom')) $('#insZoom').addEventListener('change', () => renderInspector()); // aparecen/desaparecen los controles de centro
@@ -1159,7 +1162,13 @@ async function cutsToBeat(music) {
   renderAll(); snapshot();
   toast(`Ritmo: ${Math.round(r.bpm)} golpes por minuto. ${moved ? `${moved} ${moved === 1 ? 'corte cuadrado' : 'cortes cuadrados'} con el golpe` : 'Los cortes ya caían en el golpe'}. Los golpes se ven en la línea de tiempo.`, { ms: 8000 });
 }
-function setClipSpeed(c, v) { c.speed = v; renderAll(); snapshot(); }
+function setClipSpeed(c, v) { speedRipple(c, () => { c.speed = v; }); renderAll(); snapshot(); }
+// Cambiar la velocidad cambia lo que dura el clip: lo de detrás (voces, subtítulos, textos) se mueve con él.
+function speedRipple(c, change) {
+  const isV = state.video.includes(c); const S = isV ? videoStart(c.id) : 0, d0 = isV ? clipDur(c) : 0;
+  change();
+  if (isV) { const d1 = clipDur(c); if (Math.abs(d1 - d0) > 0.01) shiftOverlays(S + d0 - 0.001, d1 - d0); }
+}
 function clipContextMenu(e, clip, kind, lane) {
   e.preventDefault(); e.stopPropagation();
   if (kind === 'video' || kind === 'audio') select(kind, clip.id, lane); else { state.sel = { kind, id: clip.id }; renderTracks(); }
@@ -3072,7 +3081,7 @@ function wire() {
   initBridge();
   showHome();
   // Gancho para pruebas automáticas (scripts/ y el conector): no lo usa la interfaz.
-  window.__noct = { addImageOverlay, rippleAfterTrim, rippleCut, cutCaptionLine, splitScenes, copySelected, pasteClip, state, relinkMissing, quickFromFiles, quickCreate, importFiles, appendMedia, seek, splitAtPlayhead, showHome, showEditor, openTab, renderAll, select, removeSilences, detachAudio, freezeFrame, duplicateSelected, clipDur, totalDur, exportProject: () => exportProject(), get playT() { return playT; } };
+  window.__noct = { addImageOverlay, setClipSpeed, rippleAfterTrim, rippleCut, cutCaptionLine, splitScenes, copySelected, pasteClip, state, relinkMissing, quickFromFiles, quickCreate, importFiles, appendMedia, seek, splitAtPlayhead, showHome, showEditor, openTab, renderAll, select, removeSilences, detachAudio, freezeFrame, duplicateSelected, clipDur, totalDur, exportProject: () => exportProject(), get playT() { return playT; } };
   await initEnhancePanel().catch(() => {});
   await initTtsPanel().catch((e) => toast('Narración: ' + e.message, { err: true }));
 })();
