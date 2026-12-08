@@ -593,8 +593,8 @@ function renderInspector() {
       <div class="row" style="margin-top:8px" title="Izquierda / derecha"><span>Panorama</span><input type="range" id="insPan" min="-1" max="1" step="0.05" value="${(c.afx && c.afx.pan) || 0}"><span class="val" id="insPanV">${panLabel((c.afx && c.afx.pan) || 0)}</span></div>
     </div>
     <div class="group">
-      <div class="row" title="El sonido sube poco a poco al empezar (segundos)"><span>Aparición</span><input type="range" id="insFin" min="0" max="5" step="0.1" value="${c.fadeIn || 0}"><span class="val" id="insFinV">${(c.fadeIn || 0).toFixed(1)}s</span></div>
-      <div class="row" title="El sonido se apaga poco a poco al acabar (segundos). Para la música, 2–4 s queda natural"><span>Desaparición</span><input type="range" id="insFout" min="0" max="5" step="0.1" value="${c.fadeOut || 0}"><span class="val" id="insFoutV">${(c.fadeOut || 0).toFixed(1)}s</span></div>
+      <div class="row" title="El sonido sube poco a poco al empezar (segundos)"><span>Fundido al empezar</span><input type="range" id="insFin" min="0" max="5" step="0.1" value="${c.fadeIn || 0}"><span class="val" id="insFinV">${(c.fadeIn || 0).toFixed(1)}s</span></div>
+      <div class="row" title="El sonido se apaga poco a poco al acabar (segundos). Para la música, 2–4 s queda natural"><span>Fundido al final</span><input type="range" id="insFout" min="0" max="5" step="0.1" value="${c.fadeOut || 0}"><span class="val" id="insFoutV">${(c.fadeOut || 0).toFixed(1)}s</span></div>
     </div>`}
     <div class="group hint">${icon('cut')} <span class="kbd">S</span> dividir · <span class="kbd">Supr</span> eliminar · clic derecho en el clip: más opciones</div>`;
   $$('.quick-acts [data-act]', box).forEach((b) => b.onclick = () => ({
@@ -3095,14 +3095,15 @@ async function quickFromFiles(paths) {
   }
   // la música no debe alargar el vídeo: se corta donde acaba la imagen, con un fundido
   const vEnd = videoDur(); // con los solapes de las transiciones
-  if (vEnd > 0) for (const lane of state.audioLanes) for (const a of lane) if (a.role !== 'voice' && a.out - a.in > vEnd) { a.out = a.in + vEnd; a.fadeOut = Math.max(a.fadeOut || 0, 1.5); }
+  let trimmed = null;
+  if (vEnd > 0) for (const lane of state.audioLanes) for (const a of lane) if (a.role !== 'voice' && a.out - a.in > vEnd) { trimmed = trimmed || { from: a.out - a.in }; a.out = a.in + vEnd; a.fadeOut = Math.max(a.fadeOut || 0, 1.5); }
   if (visual) autoFitIfNeeded(visual);
   renderMedia(); renderAll(); history.length = 0; hIdx = -1; snapshot(); requestAnimationFrame(() => zoomFit()); // deshacer no vuelve al proyecto vacío
   const nv = state.video.length, na = state.audioLanes.flat().length;
   // si hay archivos de otra forma, decir qué formato se ha elegido y ofrecer el otro con un clic
   const ASPN = { '1920x1080': 'horizontal (YouTube)', '1080x1920': 'vertical (Reels, TikTok)', '1080x1080': 'cuadrado', '1080x1350': 'Instagram 4:5' };
   const alt = aspects.find((a) => a !== chosenAspect);
-  const base = `Listo: ${nv ? nv + (nv === 1 ? ' clip' : ' clips') : ''}${nv && na ? ' y ' : ''}${na ? na + ' audio' + (na > 1 ? 's' : '') : ''} en la línea de tiempo.`;
+  const base = `Listo: ${nv ? nv + (nv === 1 ? ' clip' : ' clips') : ''}${nv && na ? ' y ' : ''}${na ? na + ' audio' + (na > 1 ? 's' : '') : ''} en la línea de tiempo.${trimmed ? ` La música (${fmtShort(trimmed.from)}) se ha ajustado al vídeo (${fmtShort(vEnd)}) con un fundido al final, y baja sola cuando hablas.` : ''}`;
   if (alt) toast(`${base} Formato: ${ASPN[chosenAspect] || chosenAspect}, como la mayoría de tus archivos.`, { action: { label: 'Mejor ' + (ASPN[alt] || alt).replace(/ \(.*\)/, ''), fn: () => { setAspect(alt); renderInspector(); } }, ms: 12000 });
   else {
     // todos con la misma forma: ofrecer igualmente la otra más usada (p. ej. pasar a vertical para TikTok)
