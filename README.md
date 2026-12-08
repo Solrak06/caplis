@@ -24,9 +24,10 @@ Opcional, también desde **Tu equipo**, con un clic cada uno:
 ## Cómo se usa
 
 1. **Suelta tus vídeos y fotos** en la pantalla de inicio: se crea el proyecto con el formato adecuado y se colocan en
-   orden. También puedes empezar vacío eligiendo YouTube, Shorts/TikTok/Reels, Instagram, Cuadrado o Carrusel.
+   orden de nombre (IMG_2 antes que IMG_10). También puedes empezar vacío eligiendo YouTube, Shorts/TikTok/Reels, Instagram, Cuadrado o Carrusel.
 2. **Corta**: pon el cursor y pulsa **S** (o clic derecho → «Dividir aquí»). Arrastra los bordes de un clip para
-   recortarlo; arrastra el clip para cambiarlo de sitio.
+   recortarlo; arrastra el clip para cambiarlo de sitio (o clic derecho → «Mover antes / Mover después»).
+   Junto al contador ves también el tiempo dentro del clip que hay bajo el cursor.
 3. **Añade** desde las pestañas de la izquierda: Sonidos (música y efectos), Texto, Subtítulos, Narrar (graba tu voz o
    usa una voz automática), Efectos y Sin ruido (limpia el ruido de la voz).
 4. **Descargar MP4**: elige formato y calidad, y dónde guardarlo (te propone tu carpeta `Vídeos`).
@@ -50,7 +51,7 @@ Pulsa **F1** dentro del programa para ver la guía y todos los atajos.
 
 ### Editar
 
-- **Clic derecho en un clip**: dividir, duplicar (Ctrl+D), copiar y pegar (también entre proyectos), velocidad
+- **Clic derecho en un clip**: dividir, mover antes o después, duplicar (Ctrl+D), copiar y pegar (también entre proyectos), velocidad
   0,5×–3×, **transición** con el clip anterior (o pulsa el ⇄ de la unión entre dos clips), **cámara lenta aquí**, congelar imagen, separar el audio, guardar la imagen para la miniatura.
 - **Edición por texto**: en la lista de subtítulos, ✂ quita esa frase del vídeo. Al borrar, recortar o cambiar la
   velocidad, subtítulos, voces y textos se mueven con el vídeo.
@@ -59,7 +60,8 @@ Pulsa **F1** dentro del programa para ver la guía y todos los atajos.
 - **Textos animados** con plantillas y fila de emojis (y **pantalla final**: con el cursor al final, el texto va después del vídeo sobre la última imagen quieta); **25 looks de color** que se prueban pasando el ratón,
   42 transiciones, impactos (flash, zoom, sacudida…) y **zoom** fijo por clip.
 - **Grabar voz** con el micrófono mientras ves el vídeo, o que una **voz automática** lea tu texto (Narrar); te dice
-  cuánto durará y, si se pasa, alarga el vídeo.
+  cuánto durará y, si se pasa, alarga el vídeo; se puede cancelar, y al terminar ofrece bajar el sonido del vídeo para que
+  la voz se oiga.
 - **Fotos**: duración de cada una (o todas iguales), con movimiento suave, y **cambio de foto al ritmo** de la música.
 - **27 sonidos y músicas propios** incluidos (whooshes, golpes, risas, bases), más tus carpetas, y enlaces a música
   gratis y legal (Biblioteca de audio de YouTube, Pixabay, Freesound). **Repetir música** hasta el final con un clic.

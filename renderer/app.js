@@ -775,7 +775,7 @@ function setPlayhead() {
   $('#tc').textContent = fmt(t); $('#tcTotal').textContent = fmt(total);
   { const el = $('#tcClip'), h = state.video.length > 1 && !state.carousel ? clipAt(Math.min(t, total - 1e-3)) : null; // con varios clips, «segundo 2 del vídeo X» no coincide con el contador
     if (el) { el.classList.toggle('hidden', !h); if (h) el.textContent = '· en ' + ((state.media[h.c.mediaId] || {}).name || 'el clip').replace(/\.[^.]+$/, '') + ': ' + fmtT(h.local); } }
-  $('#scrubCur').textContent = fmtShort(t); $('#scrubTot').textContent = fmtShort(total);
+  $('#scrubCur').textContent = fmtShort(t >= total - 0.05 ? Math.round(total) : t); $('#scrubTot').textContent = fmtShort(Math.round(total)); // total redondeado como el resto de duraciones (fmtLen)
   const pct = clamp(t / total, 0, 1) * 100;
   $('#scrubFill').style.width = pct + '%'; $('#scrubKnob').style.left = pct + '%';
   renderCaptionOverlay(); renderTextLayer(); renderPip();
@@ -1588,12 +1588,13 @@ async function runTts() {
   const text = $('#ttsText').value.trim(); if (!text) { toast('Escribe el texto a narrar.', { err: true }); return; }
   const engine = $('#ttsEngine').value, voice = $('#ttsVoice').value, speed = +$('#ttsSpeed').value;
   try {
-    showJob('Generando narración…', true);
     const isVs = engine === 'voicestudio';
+    showJob('Generando narración…', isVs); // solo la voz clonada tarda lo bastante para cancelarla (las otras, segundos)
+    const stopIfCancelled = () => { if (jobCancelled) throw new Error('Cancelado'); };
     let p = await caplis.ttsSpeak({ engine, voice, text, speed,
-      takes: isVs ? +$('#ttsTakes').value : 1 });
+      takes: isVs ? +$('#ttsTakes').value : 1 }); stopIfCancelled();
     // voz generada por IA -> modo "Voz IA" (quita chasquidos/siseo del generador, aspereza solo en picos)
-    if ($('#ttsEnhance').checked) { const r = await caplis.enhance({ file: p, mode: isVs ? 'voz-ia' : 'local', level: 'suave', loudness: -16 }); p = r.path; }
+    if ($('#ttsEnhance').checked) { const r = await caplis.enhance({ file: p, mode: isVs ? 'voz-ia' : 'local', level: 'suave', loudness: -16 }); p = r.path; stopIfCancelled(); }
     const info = await importMedia(p); info.isVoice = true; state.media[info.path] = info;
     const start = snapTime(playT); const lane = freeLaneAt(start, info.duration);
     state.audioLanes[lane].push({ id: uid(), mediaId: info.path, in: 0, out: info.duration, start, volume: 1, fadeIn: 0, fadeOut: 0, role: 'voice' });
@@ -1603,10 +1604,10 @@ async function runTts() {
     else {
       // el sonido original del vídeo puede tapar la voz: se ofrece bajarlo de un clic
       const loud = state.video.filter((c) => (state.media[c.mediaId] || {}).hasAudio && !c.muted && (c.volume ?? 1) > 0.35);
-      if (loud.length) toast('Narración añadida en el cursor. Si el sonido del vídeo tapa la voz, bájalo.', { action: { label: 'Bajar el sonido del vídeo al 30 %', fn: () => { loud.forEach((c) => { c.volume = 0.3; }); renderAll(); setPlayhead(); snapshot(); toast('Sonido del vídeo al 30 %. Ctrl+Z para deshacer.'); } }, ms: 12000 });
+      if (loud.length) toast('Narración añadida en el cursor. Si el sonido del vídeo tapa la voz, bájalo.', { action: { label: 'Bajar el sonido del vídeo al 30 %', fn: () => { const still = loud.filter((c) => state.video.includes(c)); if (!still.length) return; still.forEach((c) => { c.volume = 0.3; }); renderAll(); setPlayhead(); snapshot(); toast('Sonido del vídeo al 30 %. Ctrl+Z para deshacer.'); } }, ms: 12000 });
       else toast('Narración añadida en el cursor.', { link: p });
     }
-  } catch (e) { hideJob(); if (/Cancelado/.test(e.message)) toast('Narración cancelada.'); else toast('No se pudo crear la voz: ' + cleanErr(e), { err: true }); }
+  } catch (e) { hideJob(); if (/Cancelado/.test(String((e && e.message) || e))) toast('Narración cancelada.'); else toast('No se pudo crear la voz: ' + cleanErr(e), { err: true }); }
 }
 
 // ---------- Narrar yo: leer el guion tramo a tramo (como GrabarMiVoz) ----------
@@ -1851,11 +1852,12 @@ function initNarrYo() {
 }
 
 // ---------- Trabajos / exportar ----------
-function showJob(label, cancelable, keepTitle) { jobPrefix = keepTitle ? label : ''; jobT0 = 0; jobLastP = 0; jobStart = jobUpd = performance.now(); jobTxt = label; $('#jobLabel').textContent = label; $('#jobBar').style.width = '0%'; $('#jobCancel').classList.toggle('hidden', !cancelable); $('#job').classList.remove('hidden'); }
+function showJob(label, cancelable, keepTitle) { jobCancelled = false; jobPrefix = keepTitle ? label : ''; jobT0 = 0; jobLastP = 0; jobStart = jobUpd = performance.now(); jobTxt = label; $('#jobLabel').textContent = label; $('#jobBar').style.width = '0%'; $('#jobCancel').classList.toggle('hidden', !cancelable); $('#job').classList.remove('hidden'); }
 function hideJob() { $('#job').classList.add('hidden'); }
 let jobT0 = 0, jobLastP = 0;
 let jobLabelNow = '';
 // Si el porcentaje se queda quieto un rato, dice cuánto lleva: así se ve que no se ha colgado
+let jobCancelled = false; // se pulsó Cancelar (aunque el proceso del motor ya hubiera acabado)
 let jobStart = 0, jobUpd = 0, jobTxt = '', jobLabelPrev = '', jobPrefix = ''; // jobPrefix: lo que se está haciendo, por encima de las fases técnicas
 setInterval(() => {
   if ($('#job').classList.contains('hidden') || !jobStart) return;
@@ -2980,8 +2982,10 @@ function askConfirm(title, text, okLabel = 'Aceptar', danger = false) {
     const m = document.createElement('div'); m.className = 'modal';
     m.innerHTML = `<div class="modal-card"><h2>${esc(title)}</h2>${text ? `<p class="muted" style="white-space:pre-line">${esc(text)}</p>` : ''}<div class="modal-actions"><button class="ghost ask-no">Cancelar</button><button class="primary ask-ok${danger ? ' danger' : ''}">${esc(okLabel)}</button></div></div>`;
     document.body.append(m);
-    const done = (v) => { document.removeEventListener('keydown', key, true); m.remove(); resolve(v); };
-    const key = (e) => { if (e.key === 'Escape') { e.stopPropagation(); done(false); } };
+    const done = (v) => { document.removeEventListener('keydown', key, true); m.remove(); if (prevFocus && prevFocus.focus && document.contains(prevFocus)) prevFocus.focus(); resolve(v); };
+    const prevFocus = document.activeElement;
+    // el diálogo se queda con el teclado: Supr, S o Espacio no deben tocar el editor de detrás
+    const key = (e) => { if (e.key === 'Tab') return; e.stopPropagation(); if (e.key === 'Escape') done(false); else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (m.contains(document.activeElement)) document.activeElement.click(); } };
     document.addEventListener('keydown', key, true);
     m.onclick = (e) => { if (e.target === m) done(false); };
     $('.ask-ok', m).onclick = () => done(true); $('.ask-no', m).onclick = () => done(false);
@@ -3560,7 +3564,7 @@ function wire() {
   $('#verPreviewExit').onclick = (e) => { e.stopPropagation(); exitVersionPreview(); };
   $('#verPreviewRestore').onclick = (e) => { e.stopPropagation(); restoreVersion(previewingVersion); };
   $('#tbVersion').onclick = () => { if (inEditor) { openTab('versions'); } };
-  $('#jobCancel').onclick = () => caplis.cancelJob();
+  $('#jobCancel').onclick = () => { jobCancelled = true; caplis.cancelJob(); };
   $('#zoom').oninput = (e) => setZoom(+e.target.value);
   $('#btnZoomIn').onclick = () => setZoom(PPS * 1.5);
   $('#btnZoomOut').onclick = () => setZoom(PPS / 1.5);
