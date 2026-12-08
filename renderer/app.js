@@ -1602,7 +1602,7 @@ function openExportDialog() {
   if (!state.video.length) { toast('Añade al menos un clip de vídeo.', { err: true }); return; }
   if (missingMedia.length) { toast('Antes de descargar, busca los archivos que faltan (aviso de arriba).', { err: true, action: { label: 'Buscarlos', fn: () => relinkMissing() } }); checkMissingMedia(); return; }
   const parts = [fmtShort(totalDur()), aspectName() + ' · ' + state.settings.width + '×' + state.settings.height];
-  { const tx = (state.texts || []).filter((t) => !t.img).length, im = (state.texts || []).length - tx; if (tx) parts.push(tx + (tx === 1 ? ' texto' : ' textos')); if (im) parts.push(im + (im === 1 ? ' imagen' : ' imágenes')); }
+  { const all = state.texts || [], tx = all.filter((t) => !t.img).length, vo = all.filter((t) => t.img && (state.media[t.img] || {}).kind === 'video').length, im = all.length - tx - vo; if (tx) parts.push(tx + (tx === 1 ? ' texto' : ' textos')); if (im) parts.push(im + (im === 1 ? ' imagen' : ' imágenes')); if (vo) parts.push(vo + (vo === 1 ? ' vídeo encima' : ' vídeos encima')); }
   if (state.captions && state.captions.burn && (state.captions.items || []).length) parts.push('con subtítulos');
   $('#expSummary').textContent = parts.join(' · ');
   const cur = `${state.settings.width}x${state.settings.height}`;
