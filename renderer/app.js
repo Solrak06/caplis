@@ -3423,6 +3423,8 @@ function wire() {
     if (e.key === 'F1') { e.preventDefault(); openHelp(); return; }
     if (e.key === 'Escape') { if (document.body.classList.contains('fullscreen')) { caplis.winFullscreen(false); return; } $$('.modal').forEach((m) => m.classList.add('hidden')); return; }
     const typing = /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) && document.activeElement.type !== 'range' && document.activeElement.type !== 'checkbox';
+    // Ctrl+D no hace nada al escribir: duplica también desde el cuadro del texto (p. ej. «Día 1» → «Día 2»)
+    if (typing && inEditor && e.ctrlKey && e.key.toLowerCase() === 'd' && state.sel) { e.preventDefault(); document.activeElement.blur(); duplicateSelected(); return; }
     if (typing) return;
     if (e.ctrlKey && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); return; }
     if (e.ctrlKey && (e.key.toLowerCase() === 'y' || (e.shiftKey && e.key.toLowerCase() === 'z'))) { e.preventDefault(); redo(); return; }
