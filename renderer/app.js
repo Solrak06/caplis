@@ -531,7 +531,7 @@ function fxSummary(fx) {
 document.addEventListener('click', (e) => { if (e.target && e.target.id === 'txCarGo') openTab('carousel'); });
 document.addEventListener('click', (e) => {
   const id = e.target && e.target.id;
-  if (id === 'mediaToOverlay') { openTab('text'); setTimeout(() => { const b = $('#btnAddImg'); b.scrollIntoView({ block: 'center', behavior: 'smooth' }); b.classList.add('flash'); setTimeout(() => b.classList.remove('flash'), 1500); }, 50); }
+  if (id === 'mediaToOverlay') { openTab('text'); setTimeout(() => { const b = $('#btnAddImg'); b.scrollIntoView({ block: 'center', behavior: 'smooth' }); b.classList.add('flash'); setTimeout(() => b.classList.remove('flash'), 1500); addImageOverlay(); }, 50); } // abre ya el selector de archivo
   const tb = e.target && e.target.closest && e.target.closest('.tabs button'); if (tb && tb.dataset.tab !== 'text') wantEndScreen = false; // cambió de idea
   if (id === 'mediaToText') { if (!state.video.length) { toast('Primero añade un vídeo.'); return; } seek(videoDur()); openTab('text'); wantEndScreen = true; toast('Elige una plantilla de texto: irá después del vídeo, sobre la última imagen quieta.'); }
 });
@@ -583,6 +583,7 @@ function renderInspector() {
         ${isV && m.kind === 'video' ? '<button data-act="freeze" title="Deja la imagen quieta 2 segundos en el cursor">Congelar imagen</button>' : ''}
         ${isV && m.kind === 'video' && (c.out - c.in) / (c.speed || 1) > 45 ? '<button data-act="hl" class="accent" title="Se queda con los momentos de más energía (risas, gritos, acción) y quita el resto. Ctrl+Z lo deshace">✨ Resumen de 30 s</button>' : ''}
         ${isV && m.kind === 'video' && c.out - c.in > 10 ? `<button data-act="scenes" title="Busca dónde cambia la imagen (otro plano, otra toma) y corta ahí el clip. Para cortar donde tú quieras usa Dividir (tecla S)">✂ Cortar en cada cambio de escena</button>` : ''}
+        ${isV ? '<button data-act="light" title="Mide la luz y el color y lo corrige si está oscuro, quemado o apagado (brillo a mano: Color, luz y movimiento)">☀ Arreglar luz</button>' : ''}
         ${isV ? `<button data-act="rot" title="Gira el clip 90° (para vídeos grabados de lado)">Girar ↻${c.rotate ? ' (' + c.rotate + '°)' : ''}</button>` : ''}
         ${isV && m.kind === 'video' && state.video.length > 1 ? '<button data-act="pip" title="Lo saca de la pista y lo pone en un recuadro sobre el resto (tu cámara, una reacción)">Poner encima</button>' : ''}
         <button data-act="dup" title="Ctrl+D">Duplicar</button>
@@ -616,7 +617,7 @@ function renderInspector() {
     <div class="group">
       <div class="lbl">Efectos del clip</div>
       <div class="fx-summary">${fxSummary(c.fx)}</div>
-      <button id="insFx" class="ghost small wide">${icon('fx')} Color y movimiento</button>
+      <button id="insFx" class="ghost small wide">${icon('fx')} Color, luz y movimiento</button>
     </div>` : `<div class="group">
       <div class="lbl">Efecto de sonido</div>
       <select id="insAfx" style="width:100%">${Object.entries((CAT && CAT.audioFx) || { none: 'Sin efecto' }).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('')}</select>
@@ -629,7 +630,7 @@ function renderInspector() {
     <div class="group hint">${icon('cut')} <span class="kbd">S</span> dividir · <span class="kbd">Supr</span> eliminar · clic derecho en el clip: más opciones</div>`;
   $$('.quick-acts [data-act]', box).forEach((b) => b.onclick = () => ({
     sil: () => removeSilences(isV ? 'video' : 'audio', c, state.sel && state.sel.lane), pip: () => clipToOverlay(c), hl: () => highlightClip(c, 30),
-    detach: () => detachAudio(c), freeze: () => freezeFrame(), dup: () => duplicateSelected(), enh: () => openTab('enhance'), beat: () => cutsToBeat(c), scenes: () => splitScenes(c), rot: () => { c.rotate = ((c.rotate || 0) + 90) % 360 || undefined; renderAll(); setPlayhead(); snapshot(); }, loop: () => loopMusic(c, state.sel && state.sel.lane),
+    detach: () => detachAudio(c), light: () => autoLightClips(sameSource(c)), freeze: () => freezeFrame(), dup: () => duplicateSelected(), enh: () => openTab('enhance'), beat: () => cutsToBeat(c), scenes: () => splitScenes(c), rot: () => { c.rotate = ((c.rotate || 0) + 90) % 360 || undefined; renderAll(); setPlayhead(); snapshot(); }, loop: () => loopMusic(c, state.sel && state.sel.lane),
   })[b.dataset.act]());
   const bind = (id, vid, fn, suf, live) => { const r = $('#' + id); if (!r) return; r.oninput = () => { fn(parseFloat(r.value)); $('#' + vid).textContent = suf(parseFloat(r.value)); renderTracks(); if (live) setPlayhead(); }; r.onchange = () => { renderRuler(); snapshot(); }; };
   bind('insVol', 'insVolV', (v) => c.volume = v, (v) => Math.round(v * 100) + '%', true);
@@ -1440,7 +1441,7 @@ function clipContextMenu(e, clip, kind, lane) {
     if (m.kind === 'video' && clip.out - clip.in > 3) items.push({ label: 'Cortar en cada cambio de escena', action: () => splitScenes(clip) });
     if (m.kind === 'video' && state.video.length > 1) items.push({ label: 'Poner encima, en pequeño (tu cámara)', action: () => clipToOverlay(clip), title: 'Saca este clip de la pista y lo pone en un recuadro sobre el resto del vídeo' });
     items.push({ label: 'Guardar esta imagen (miniatura)', action: () => { seek(tAt); exportFrameAtCursor(); }, title: 'Guarda como PNG el fotograma que hay aquí, con textos y look, para usarlo de miniatura' });
-    items.push({ label: 'Color y movimiento…', action: () => { openTab('fx'); renderFxPanel(); } });
+    items.push({ label: 'Color, luz y movimiento…', action: () => { openTab('fx'); renderFxPanel(); } });
   } else if (kind === 'audio') {
     const role = roleOf(clip);
     items.push({ label: 'Tipo', row: [['voice', 'Voz'], ['music', 'Música'], ['sfx', 'Efecto']].map(([v, l]) => ({ label: l, on: role === v, action: () => { clip.role = v; if (v === 'music' && clip.ducking == null) clip.ducking = true; renderTracks(); renderInspector(); snapshot(); } })) });
@@ -2126,7 +2127,7 @@ function renderLibrary() {
       const us = usoDe(it);
       const badge = us.length ? `<span class="li-uso" title="${esc('Usada en:\n' + us.map((u) => '· ' + u.project + (u.role ? ' (' + u.role + ')' : '')).join('\n'))}">✓ ${us.length}</span>` : '<span class="li-uso nueva" title="Aún no se ha usado en ningún proyecto">nueva</span>';
       row.draggable = true; row.addEventListener('dragstart', (e) => { e.dataTransfer.setData('text/libpath', it.path); e.dataTransfer.setData('text/libfolder', g.name || ''); });
-      row.innerHTML = `<button class="li-play" title="${on ? 'Parar' : 'Escuchar'}">${icon(on ? 'pause' : 'play')}</button><span class="li-name" title="${esc(it.path)}">${esc(niceSoundName(it.name))}</span>${badge}<button class="li-add" title="Añadir a la línea de tiempo, en el cursor">${icon('plus')} Añadir</button>`;
+      row.innerHTML = `<button class="li-play" title="${on ? 'Parar' : 'Escuchar'}">${icon(on ? 'pause' : 'play')}</button><span class="li-name" title="${esc(niceSoundName(it.name))}">${esc(niceSoundName(it.name))}</span>${badge}<button class="li-add" title="Añadir a la línea de tiempo, en el cursor">${icon('plus')} Añadir</button>`;
       $('.li-play', row).onclick = () => toggleLibPlay(it.path);
       $('.li-add', row).onclick = () => addLibraryAudio(it.path, null, g.name);
       list.append(row);
