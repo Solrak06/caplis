@@ -36,7 +36,7 @@ Guía del conector para Claude: [CONECTOR.md](CONECTOR.md) (`build`, `get`, `edi
 ## Publicar e integración con Noctguion (novedad 0.3)
 - Pestaña **Publicar**: título (y alternativas de Noctguion con un clic), descripción, hashtags, instante de portada y
   sonido en tendencia, con botones de **copiar**; **importar `publicacion.json`** de Noctguion.
-- **Comprobar reglas** (el mismo `lint` que usa Claude, de vídeo o de carrusel) sin renderizar.
+- **Revisar el montaje** (Publicar; el mismo `lint` que usa Claude, de vídeo o de carrusel) sin renderizar.
 - **Paquete de subida**: MP4 o imágenes, `portada.jpg`, `descripcion.txt` lista para pegar, `titulo.txt` y
   `publicacion.json`, en la carpeta de la producción de Noctguion.
 - **Estilo de canal** (Nefralis, Solrak, Mr Owl): look, tipografías y colores por papel de texto con un clic
@@ -59,7 +59,7 @@ Guía del conector para Claude: [CONECTOR.md](CONECTOR.md) (`build`, `get`, `edi
 - **Montaje**: importar vídeos/audios/imágenes (botón o arrastrar), línea de tiempo multipista (texto, efectos, vídeo y
   audio), reordenar, dividir (S), recortar arrastrando los bordes, velocidad, volumen, fundidos.
 - **Tu propio audio**: pistas independientes; música/voz/efectos con volumen, fundidos y efecto; silencia el audio de un clip.
-- **Mejorar voz con IA** (panel ✦), todo local: DeepFilterNet (`engines/deep-filter.exe`, opcional) o filtros ffmpeg.
+- **Sin ruido** (panel; quitar el ruido de una voz con IA), todo local: DeepFilterNet (`engines/deep-filter.exe`, opcional) o filtros ffmpeg.
 - **Narración automática**: texto → voz (edge-tts o voces de Windows).
 - **Música con ducking**: baja ~12 dB automáticamente mientras hay voz (en la previa y en el MP4).
 - **Reencuadre 9:16 / 1:1 / 4:5** con «Rellenar» y encuadre por clip.
