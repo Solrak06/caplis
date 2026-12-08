@@ -106,6 +106,13 @@ const bt = await beatsLib.beats(path.join(root, 'sonidos', 'musica', 'base ritmi
 ok(bt && Math.abs(bt.bpm - 90) < 2 && bt.confidence >= 5, `ritmo de la base: ${bt && bt.bpm} BPM (confianza ${bt && bt.confidence})`);
 const amb = await beatsLib.beats(path.join(root, 'sonidos', 'musica', 'ambiente suave (bucle).ogg'));
 ok(amb && amb.confidence < 5, `ambiente sin ritmo marcado (confianza ${amb && amb.confidence})`);
+// 8b) subtítulos «resaltar palabra»: una línea por palabra, con la palabra coloreada; texto corregido → reparto
+const subsK = require(path.join(root, 'lib', 'subtitles.js'));
+const assK = subsK.toAss([{ start: 1, end: 3, text: 'hola a todos', words: [{ s: 1, e: 1.4, w: 'hola' }, { s: 1.5, e: 1.7, w: 'a' }, { s: 1.8, e: 2.5, w: 'todos' }] }], { mode: 'palabra', upper: true }, { width: 1080, height: 1920 });
+const dl = assK.split('\n').filter((l) => l.startsWith('Dialogue'));
+ok(dl.length === 3 && dl[1].includes('0:00:01.50') && /\\c&H0000D4FF&\\fscx108\\fscy108}A\{/.test(dl[1]), 'subtítulos: resaltar palabra con sus tiempos');
+const wt = subsK.wordTimes({ start: 0, end: 2, text: 'uno dos tres cuatro', words: [{ s: 0, e: 1, w: 'uno' }] });
+ok(wt.length === 4 && wt[0].s === 0 && wt[3].s > wt[2].s && wt[3].s < 2, 'subtítulos: texto corregido reparte los tiempos');
 // 9) móvil girado: las medidas son las de la imagen ya derecha
 const ffm = require(path.join(root, 'lib', 'ffmpeg.js'));
 const os = require('os'); const fsx = require('fs');

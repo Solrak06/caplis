@@ -1548,6 +1548,8 @@ function loadProjectObject(project, filePath, { keepView = false } = {}) {
     if (st.color) $('#styleColor').value = '#' + st.color;
     if (st.outline) $('#styleOutline').value = '#' + st.outline;
     $('#styleBox').checked = !!st.box;
+    $('#styleMode').value = st.mode || 'clasico'; $$('#styleModePick button').forEach((b) => b.classList.toggle('on', b.dataset.v === $('#styleMode').value));
+    $('#styleUpper').checked = !!st.upper;
     $('#subBurn').checked = state.captions.burn !== false;
   }
   $('#textEditor').classList.add('hidden');
@@ -1835,9 +1837,11 @@ function startDragText(e, t, el) {
 function initSubsPanel() {
   $('#btnTranscribe').onclick = runTranscribe;
   $('#btnTranscript').onclick = runTranscript;
-  ['styleSize', 'stylePos', 'styleColor', 'styleOutline', 'styleBox', 'subBurn'].forEach((id) => {
+  $$('#styleModePick button').forEach((b) => b.addEventListener('click', () => { $$('#styleModePick button').forEach((x) => x.classList.toggle('on', x === b)); $('#styleMode').value = b.dataset.v; if (b.dataset.v === 'palabra' && !$('#styleUpper').dataset.touched) $('#styleUpper').checked = true; captureStyle(); renderCaptionOverlay(); snapshot(); }));
+  $('#styleUpper').addEventListener('change', (e) => { if (e.isTrusted) $('#styleUpper').dataset.touched = '1'; });
+  ['styleSize', 'stylePos', 'styleColor', 'styleOutline', 'styleBox', 'subBurn', 'styleUpper'].forEach((id) => {
     $('#' + id).addEventListener('input', () => { captureStyle(); setPlayhead(); });
-    $('#' + id).addEventListener('change', () => snapshot());
+    $('#' + id).addEventListener('change', () => { captureStyle(); setPlayhead(); snapshot(); });
   });
 }
 function refreshSubSources() {
@@ -1871,6 +1875,7 @@ function captureStyle() {
     size: Math.round((+$('#styleSize').value) * state.settings.height / 1080) || 56,
     outlineW: Math.max(2, Math.round(state.settings.height / 360)),
     pos: $('#stylePos').value, color: $('#styleColor').value.replace('#', ''), outline: $('#styleOutline').value.replace('#', ''), box: $('#styleBox').checked ? 1 : 0,
+    mode: $('#styleMode').value === 'palabra' ? 'palabra' : undefined, upper: $('#styleUpper').checked || undefined,
   };
   state.captions.burn = $('#subBurn').checked;
 }
@@ -1944,13 +1949,24 @@ function highlightCurrentSub() {
   row.classList.add('now');
   if (playing && !$('[data-panel=subs]').classList.contains('hidden')) row.scrollIntoView({ block: 'nearest' });
 }
+// mismo reparto que lib/subtitles.js (wordTimes) para que la previa coincida con el MP4
+function capWordTimes(c) {
+  const ws = String(c.text || '').split(/\s+/).filter(Boolean);
+  if (c.words && c.words.length === ws.length) return ws.map((w, i) => ({ w, s: Math.max(c.start, c.words[i].s) }));
+  const tot = ws.reduce((a, w) => a + w.length + 1, 0) || 1; let t = c.start;
+  return ws.map((w) => { const r = { w, s: t }; t += (c.end - c.start) * (w.length + 1) / tot; return r; });
+}
 function renderCaptionOverlay() {
   const ov = $('#capOverlay'), tx = $('#capText'); if (!ov) return;
   const caps = state.captions && state.captions.items;
   const c = caps && caps.find((x) => playT >= x.start && playT <= x.end);
   const st = (state.captions && state.captions.style) || {};
   if (!c || (state.captions && state.captions.burn === false && false)) { tx.textContent = ''; return; }
-  tx.textContent = c.text;
+  const up = (t) => (st.upper ? t.toUpperCase() : t);
+  if (st.mode === 'palabra') {
+    const wt = capWordTimes(c); let cur = 0; wt.forEach((x, i) => { if (playT >= x.s) cur = i; });
+    tx.innerHTML = wt.map((x, i) => `<span class="${i === cur ? 'cap-hi' : ''}">${esc(up(x.w))}</span>`).join(' ');
+  } else tx.textContent = up(c.text);
   ov.className = 'cap-overlay pos-' + (st.pos || 'abajo') + (st.box ? ' box' : '');
   const stageH = $('#stage').clientHeight || 400;
   tx.style.fontSize = Math.max(10, (st.size || 56) * stageH / state.settings.height) + 'px';

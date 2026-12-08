@@ -54,7 +54,8 @@ def main():
             return
         text = ''.join(w.word for w in words).strip()
         if text:
-            out.append({'start': round(words[0].start, 3), 'end': round(words[-1].end, 3), 'text': text})
+            out.append({'start': round(words[0].start, 3), 'end': round(words[-1].end, 3), 'text': text,
+                        'words': [{'s': round(w.start, 3), 'e': round(w.end, 3), 'w': w.word.strip()} for w in words if w.word.strip()]})
 
     # Agrupa palabras en lineas de subtitulo de longitud razonable (<= maxchars, corte en pausa o puntuacion)
     buf = []
