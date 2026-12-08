@@ -42,6 +42,7 @@ Pulsa **F1** dentro del programa para ver la guía y todos los atajos.
   y líneas cortas automáticas en vertical. También se guardan como `.srt`.
 - **Imagen o vídeo encima**: logo, marca de agua o pegatina (un PNG se coloca solo en la esquina todo el vídeo), o tu cámara/una reacción en pequeño, con su sonido en una pista aparte.
 - **Resumen automático**: de un vídeo largo, un clic se queda con lo mejor (los 30 s con más risas, gritos o acción).
+- **Subtítulos traducidos**: en Idioma elige «Traducir al inglés» y los subtítulos salen en inglés aunque hables en español (o en cualquier idioma).
 - **Quitar muletillas**: en Subtítulos, un botón escucha el montaje y corta los «eh», «em», «mmm» sin dejar huecos.
 - **Edición por texto**: en la lista de subtítulos, ✂ quita esa frase del vídeo. Al borrar, recortar o quitar silencios, subtítulos, voces y textos se mueven con el vídeo.
 - **Emojis en color** en los textos (fila de emojis en el editor), igual en la vista previa que en el MP4.

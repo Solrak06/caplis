@@ -40,10 +40,12 @@ def main():
     print(f'Cargando modelo {a.model}...', file=sys.stderr, flush=True)
     model = WhisperModel(a.model, device='cpu', compute_type='int8')
 
-    lang = None if a.lang == 'auto' else a.lang
+    # 'to-en': detecta el idioma y escribe los subtitulos traducidos al ingles (tarea 'translate' de Whisper)
+    task = 'translate' if a.lang == 'to-en' else 'transcribe'
+    lang = None if a.lang in ('auto', 'to-en') else a.lang
     print('Transcribiendo...', file=sys.stderr, flush=True)
     segments, info = model.transcribe(
-        audio, language=lang, vad_filter=True,
+        audio, language=lang, task=task, vad_filter=True,
         vad_parameters=dict(min_silence_duration_ms=400),
         word_timestamps=True, beam_size=5,
         initial_prompt=(a.prompt or None),
