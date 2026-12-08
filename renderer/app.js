@@ -1860,7 +1860,7 @@ async function aiGate(panel, comp, text, btnSel) {
   const ok = !!SYS[comp];
   if (ok) { box?.remove(); return; }
   if (btnSel) $(btnSel).disabled = true;
-  if (!box) { box = document.createElement('div'); box.className = 'ai-gate'; $('.panel-head', host).after(box); }
+  if (!box) { box = document.createElement('div'); box.className = 'ai-gate'; (panel === 'tts' ? $('#ttsTitle') : $('.panel-head', host)).after(box); }
   const need = COMPONENTS.find((c) => c.id === comp), dep = need && need.dep && !SYS[need.dep] ? COMPONENTS.find((c) => c.id === need.dep) : null;
   box.innerHTML = `<b>${esc(need ? need.name : comp)}</b><p>${esc(text)}</p><button class="primary small">${dep ? 'Instalar ' + esc(dep.name) + ' (paso 1 de 2)' : 'Instalar ahora'}</button>`;
   $('button', box).onclick = async () => { await installComponent(dep ? dep.id : comp); aiGate(panel, comp, text, btnSel); if (SYS[comp] && btnSel) $(btnSel).disabled = false; if (panel === 'subs') refreshSubSources(); };
