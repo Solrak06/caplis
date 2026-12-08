@@ -532,6 +532,7 @@ function fxSummary(fx) {
 document.addEventListener('click', (e) => { if (e.target && e.target.id === 'txCarGo') openTab('carousel'); });
 document.addEventListener('click', (e) => {
   const id = e.target && e.target.id;
+  if (id === 'subToStyle') $('#subStyleTitle').scrollIntoView({ block: 'start', behavior: 'smooth' });
   if (id === 'mediaToOverlay') { openTab('text'); setTimeout(() => { const b = $('#btnAddImg'); b.scrollIntoView({ block: 'center', behavior: 'smooth' }); b.classList.add('flash'); setTimeout(() => b.classList.remove('flash'), 1500); addImageOverlay(); }, 50); } // abre ya el selector de archivo
   const tb = e.target && e.target.closest && e.target.closest('.tabs button'); if (tb && tb.dataset.tab !== 'text') wantEndScreen = false; // cambió de idea
   if (id === 'mediaToText') { if (!state.video.length) { toast('Primero añade un vídeo.'); return; } seek(videoDur()); openTab('text'); wantEndScreen = true; toast('Elige una plantilla de texto: irá después del vídeo, sobre la última imagen quieta.'); }
@@ -1829,17 +1830,27 @@ function initNarrYo() {
 }
 
 // ---------- Trabajos / exportar ----------
-function showJob(label, cancelable) { jobT0 = 0; jobLastP = 0; $('#jobLabel').textContent = label; $('#jobBar').style.width = '0%'; $('#jobCancel').classList.toggle('hidden', !cancelable); $('#job').classList.remove('hidden'); }
+function showJob(label, cancelable, keepTitle) { jobPrefix = keepTitle ? label : ''; jobT0 = 0; jobLastP = 0; jobStart = jobUpd = performance.now(); jobTxt = label; $('#jobLabel').textContent = label; $('#jobBar').style.width = '0%'; $('#jobCancel').classList.toggle('hidden', !cancelable); $('#job').classList.remove('hidden'); }
 function hideJob() { $('#job').classList.add('hidden'); }
 let jobT0 = 0, jobLastP = 0;
 let jobLabelNow = '';
+// Si el porcentaje se queda quieto un rato, dice cuánto lleva: así se ve que no se ha colgado
+let jobStart = 0, jobUpd = 0, jobTxt = '', jobLabelPrev = '', jobPrefix = ''; // jobPrefix: lo que se está haciendo, por encima de las fases técnicas
+setInterval(() => {
+  if ($('#job').classList.contains('hidden') || !jobStart) return;
+  const now = performance.now(); if (now - jobUpd < 8000) return;
+  const t = Math.round((now - jobStart) / 1000), lleva = t < 60 ? t + ' s' : Math.floor(t / 60) + ' min ' + String(t % 60).padStart(2, '0') + ' s';
+  $('#jobLabel').textContent = jobTxt + ` · lleva ${lleva}` + (t > 40 ? ' (sigue trabajando; en un PC lento o la primera vez tarda más)' : '');
+}, 1000);
 caplis.onProgress((d) => {
   if (d.p < jobLastP || !jobT0 || (d.label && d.label !== jobLabelNow)) { jobT0 = performance.now(); jobLastP = d.p; } // fase nueva: el cálculo de lo que queda empieza de cero
   if (d.label) jobLabelNow = d.label;
   const p0 = jobLastP; jobLastP = Math.max(jobLastP, d.p);
   $('#jobBar').style.width = Math.round(d.p * 100) + '%';
   const el = (performance.now() - jobT0) / 1000, eta = d.p > 0.04 && el > 2 && d.p > p0 ? el * (1 - d.p) / d.p : null;
-  if (d.label) $('#jobLabel').textContent = d.label + ` · ${Math.round(d.p * 100)}%` + (eta != null && d.p < 0.99 ? ` · quedan ~${eta < 60 ? Math.ceil(eta) + ' s' : Math.ceil(eta / 60) + ' min'}` : '');
+  if (d.p > p0 + 0.001 || d.label !== jobLabelPrev) jobUpd = performance.now(); jobLabelPrev = d.label;
+  if (d.label) jobTxt = (jobPrefix ? `${jobPrefix} · ${d.label.charAt(0).toLowerCase() + d.label.slice(1)}` : d.label) + ` · ${Math.round(d.p * 100)}%`; // sin «quedan», que se quedaría viejo
+  if (d.label) $('#jobLabel').textContent = jobTxt + (eta != null && d.p < 0.99 ? ` · quedan ~${eta < 60 ? Math.ceil(eta) + ' s' : Math.ceil(eta / 60) + ' min'}` : '');
 });
 
 function openExportDialog() {
@@ -2653,7 +2664,7 @@ async function removeFillers() {
   if (!(await caplis.subsAvailable())) { toast('Para esto hacen falta los subtítulos automáticos: instálalos en Tu equipo (pantalla de inicio).', { err: true }); return; }
   let words = [];
   try {
-    showJob('Buscando «eh», «em»… en el montaje', true);
+    showJob('Buscando «eh», «em» en todo el audio', true, true);
     const res = await caplis.transcribe({ project: exportProject(), model: $('#subModel').value, lang: $('#subLang').value, maxchars: 42, prompt: 'Eh... em, mmm, bueno, eh, o sea, em... vale.' });
     hideJob();
     for (const sg of res.segments || []) for (const w of sg.words || []) words.push(w);
@@ -2721,7 +2732,7 @@ function renderSubList() {
     const doubt = [...new Set((c.words || []).filter((w) => w.p != null && w.p < 0.45).map((w) => clean(w.w)).filter((w) => w && toks(c.text).includes(w.toLowerCase())))];
     if (doubt.length) {
       const d = document.createElement('div'); d.className = 'sub-doubt muted small'; d.title = 'La IA no está segura de haber oído bien estas palabras'; row.append(d);
-      const upd = () => { const left = doubt.filter((w) => toks(ta.value).includes(w.toLowerCase())); if (!left.length) d.remove(); else d.textContent = '¿Revisar? ' + left.map((w) => `«${w}»`).join(' '); };
+      const upd = () => { const left = doubt.filter((w) => toks(ta.value).includes(w.toLowerCase())); if (!left.length) d.remove(); else d.textContent = 'Quizá mal oído: ' + left.map((w) => `«${w}»`).join(' ') + ' · pulsa el tiempo para escucharlo y corrige el texto si hace falta'; };
       upd(); ta.addEventListener('input', upd);
     }
     box.append(row);
