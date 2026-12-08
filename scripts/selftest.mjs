@@ -158,7 +158,12 @@ spawnSync(process.env.CAPLIS_FFMPEG || 'ffmpeg', ['-v', 'error', '-y', '-f', 'la
 const AC = require(path.join(root, 'lib', 'autocrop.js'));
 const ac = await AC.autocrop(tmpAc, 0, 3, 640, 360, 1080, 1920);
 ok(ac.cropX > 0.8 && ac.cropY === 0.5 && AC.bestWindow([1, 1, 1, 1, 1, 1, 1, 1], 0.3) === 0.5, `encuadre automático sigue la acción (cropX ${ac.cropX})`);
-try { fsx.unlinkSync(tmpAc); } catch {}
+// 12b) resumen de un vídeo SIN sonido: se guía por el movimiento (el cuadrado solo se mueve entre 4 y 6 s)
+const tmpMo = path.join(os.tmpdir(), 'noct-motion-test.mp4');
+spawnSync(process.env.CAPLIS_FFMPEG || 'ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'color=c=gray:s=320x180:r=10:d=10', '-f', 'lavfi', '-i', 'color=c=red:s=40x40:r=10:d=10', '-filter_complex', "[0][1]overlay=x='if(between(t,4,6),140+120*sin(t*9),20)':y=70", '-pix_fmt', 'yuv420p', tmpMo]);
+const hm = await require(path.join(root, 'lib', 'highlights.js')).highlights(tmpMo, 0, 10, { target: 2, seg: 2, motion: true });
+ok(hm.length === 1 && hm[0][0] >= 3.4 && hm[0][1] <= 6.8, `resumen sin sonido sigue el movimiento (${JSON.stringify(hm)})`);
+try { fsx.unlinkSync(tmpAc); fsx.unlinkSync(tmpMo); } catch {}
 // 14) ¿voz o música?: tono seguido = música; ráfagas con pausas = voz
 const tmpMu = path.join(os.tmpdir(), 'noct-kind-music.wav'), tmpVo = path.join(os.tmpdir(), 'noct-kind-voice.wav');
 spawnSync(process.env.CAPLIS_FFMPEG || 'ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', "aevalsrc='0.3*sin(2*PI*220*t)+0.2*sin(2*PI*330*t)':s=44100:d=10", tmpMu]);

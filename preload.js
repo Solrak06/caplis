@@ -18,7 +18,7 @@ contextBridge.exposeInMainWorld('caplis', {
   audioKind: (file, dur) => ipcRenderer.invoke('media:audioKind', { file, dur }),
   autolight: (file, from, dur, isImage) => ipcRenderer.invoke('media:autolight', { file, from, dur, isImage }),
   autocrop: (file, from, dur, sw, sh, w, h) => ipcRenderer.invoke('media:autocrop', { file, from, dur, sw, sh, w, h }),
-  highlights: (file, from, dur, target) => ipcRenderer.invoke('media:highlights', { file, from, dur, target }),
+  highlights: (file, from, dur, target, motion) => ipcRenderer.invoke('media:highlights', { file, from, dur, target, motion }),
   makeProxy: (file) => ipcRenderer.invoke('media:proxy', file),
   exportFrame: (project, t) => ipcRenderer.invoke('export:frame', { project, t }),
   openMedia: () => ipcRenderer.invoke('dialog:openMedia'),

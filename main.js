@@ -123,7 +123,7 @@ ipcMain.handle('media:scenes', (_e, { file, from, dur }) => require('./lib/scene
 ipcMain.handle('media:audioKind', (_e, { file, dur }) => require('./lib/highlights').audioKind(file, dur || 0).catch(() => null));
 ipcMain.handle('media:autolight', (_e, { file, from, dur, isImage }) => require('./lib/autolight').autolight(file, from || 0, dur || 0, !!isImage));
 ipcMain.handle('media:autocrop', (_e, { file, from, dur, sw, sh, w, h }) => require('./lib/autocrop').autocrop(file, from || 0, dur || 0, sw, sh, w, h));
-ipcMain.handle('media:highlights', (_e, { file, from, dur, target }) => require('./lib/highlights').highlights(file, from || 0, dur || 0, { target: target || 30, seg: 3, onProgress: (p) => send('job:progress', { kind: 'highlights', p, label: 'Escuchando los mejores momentos' }) }));
+ipcMain.handle('media:highlights', (_e, { file, from, dur, target, motion }) => require('./lib/highlights').highlights(file, from || 0, dur || 0, { target: target || 30, seg: 3, motion: !!motion, onProgress: (p) => send('job:progress', { kind: 'highlights', p, label: motion ? 'Buscando los momentos con más movimiento' : 'Escuchando los mejores momentos' }) }));
 ipcMain.handle('media:beats', (_e, { file, from, dur }) => require('./lib/beats').beats(file, from || 0, dur || 0));
 
 // Copia ligera (H.264 720p) solo para la vista previa, cuando este PC no sabe reproducir el original (HEVC sin

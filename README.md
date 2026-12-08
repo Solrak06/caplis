@@ -39,7 +39,7 @@ Pulsa **F1** dentro del programa para ver la guía y todos los atajos.
   salen grabados en el MP4. Estilo **«Resaltar palabra»** (la palabra que se dice se ilumina, como en Reels/TikTok),
   líneas cortas en vertical y emojis en color. También se guardan como `.srt`. Pueden salir **traducidos al inglés**
   aunque hables en español (o en cualquier idioma).
-- **Resumen automático**: de un vídeo largo, un clic se queda con lo mejor (unos 30 s con más risas, gritos o acción).
+- **Resumen automático**: de un vídeo largo, un clic se queda con lo mejor (unos 30 s con más risas, gritos o acción; si el vídeo no tiene sonido, los de más movimiento).
 - **Quitar silencios** (corta solo las pausas) y **quitar muletillas** («eh», «em», «mmm») sin dejar huecos.
 - **Arreglar luz y color**: mide el clip y lo corrige si está oscuro, quemado o apagado.
 - **Centrar en la acción**: al pasar un vídeo horizontal a vertical, mira dónde hay movimiento y coloca ahí el recorte.

@@ -517,7 +517,7 @@ function renderInspector() {
         ${!isV ? '<button data-act="sil" title="Detecta las pausas y las corta solo">Quitar silencios</button>' : ''}
         ${isV && m.hasAudio && !c.muted ? '<button data-act="detach" title="Pasa el sonido a una pista de audio para moverlo o recortarlo aparte">Separar audio</button>' : ''}
         ${isV && m.kind === 'video' ? '<button data-act="freeze" title="Deja la imagen quieta 2 segundos en el cursor">Congelar imagen</button>' : ''}
-        ${isV && m.kind === 'video' && m.hasAudio && (c.out - c.in) / (c.speed || 1) > 45 ? '<button data-act="hl" class="accent" title="Se queda con los momentos de más energía (risas, gritos, acción) y quita el resto. Ctrl+Z lo deshace">✨ Resumen de 30 s</button>' : ''}
+        ${isV && m.kind === 'video' && (c.out - c.in) / (c.speed || 1) > 45 ? '<button data-act="hl" class="accent" title="Se queda con los momentos de más energía (risas, gritos, acción) y quita el resto. Ctrl+Z lo deshace">✨ Resumen de 30 s</button>' : ''}
         ${isV && m.kind === 'video' && c.out - c.in > 10 ? `<button data-act="scenes" title="Corta el clip en cada cambio de plano">Dividir por escenas</button>` : ''}
         ${isV ? `<button data-act="rot" title="Gira el clip 90° (para vídeos grabados de lado)">Girar ↻${c.rotate ? ' (' + c.rotate + '°)' : ''}</button>` : ''}
         ${isV && m.kind === 'video' && state.video.length > 1 ? '<button data-act="pip" title="Lo saca de la pista y lo pone en un recuadro sobre el resto (tu cámara, una reacción)">Poner encima</button>' : ''}
@@ -1050,11 +1050,11 @@ async function autoCropClips(list) {
 // Resumen automático: de un clip largo se queda con sus momentos de más energía de sonido (≈target s) y quita el
 // resto con el corte en cadena (subtítulos, voces y textos siguen cuadrando). Ctrl+Z lo deshace.
 async function highlightClip(c, target = 30) {
-  const m = state.media[c.mediaId]; if (!m || !m.hasAudio) { toast('Este clip no tiene sonido: el resumen se guía por el sonido.'); return; }
-  const sp = c.speed || 1;
+  const m = state.media[c.mediaId]; if (!m || m.kind !== 'video') return;
+  const sp = c.speed || 1, motion = !m.hasAudio; // sin sonido (dron, deporte grabado sin audio): manda el movimiento
   showJob('Buscando los mejores momentos de ' + m.name + '…', false);
   let hl;
-  try { hl = await caplis.highlights(m.path, c.in, c.out - c.in, target * sp); } catch (e) { toast('No se pudo hacer el resumen: ' + cleanErr(e), { err: true }); return; } finally { hideJob(); }
+  try { hl = await caplis.highlights(m.path, c.in, c.out - c.in, target * sp, motion); } catch (e) { toast('No se pudo hacer el resumen: ' + cleanErr(e), { err: true }); return; } finally { hideJob(); }
   if (!hl.length) { toast('No he encontrado momentos destacados.'); return; }
   const S = videoStart(c.id), T = (x) => S + (x - c.in) / sp, gaps = [];
   let a = c.in;
@@ -1062,7 +1062,7 @@ async function highlightClip(c, target = 30) {
   if (c.out - a > 0.05) gaps.push([a, c.out]);
   for (const [x, y] of gaps.reverse()) rippleCut(T(x), T(y));
   renderAll(); setPlayhead(); snapshot();
-  toast(`Resumen hecho: ${Math.round(hl.reduce((s, [x, y]) => s + y - x, 0) / sp)} s con los ${hl.length} momentos de más sonido (risas, gritos, acción), tomados de ${hl.slice(0, 5).map(([x]) => fmtShort(x)).join(', ')}${hl.length > 5 ? ' y más' : ''}. Cada uno es un trozo: bórralo o alárgalo como quieras. Ctrl+Z vuelve al clip entero.`, { ms: 14000 });
+  toast(`Resumen hecho: ${Math.round(hl.reduce((s, [x, y]) => s + y - x, 0) / sp)} s con los ${hl.length} momentos ${motion ? 'con más movimiento' : 'de más sonido (risas, gritos, acción)'}, tomados de ${hl.slice(0, 5).map(([x]) => fmtShort(x)).join(', ')}${hl.length > 5 ? ' y más' : ''}. Cada uno es un trozo: bórralo o alárgalo como quieras. Ctrl+Z vuelve al clip entero.`, { ms: 14000 });
 }
 // Copiar y pegar (Ctrl+C / Ctrl+V): el clip, texto o imagen seleccionado se pega en el cursor; sirve entre proyectos.
 let clipBoard = null;
@@ -1308,7 +1308,7 @@ function clipContextMenu(e, clip, kind, lane) {
     if (m.hasAudio) items.push({ label: 'Quitar silencios (cortes automáticos)', action: () => removeSilences('video', clip) });
     items.push('-'); // grupos: tiempo · sonido · imagen y automático
     items.push({ label: 'Arreglar luz y color', action: () => autoLightClips(sameSource(clip)), title: 'Lo corrige solo si está oscuro, quemado o apagado' });
-    if (m.kind === 'video' && m.hasAudio && (clip.out - clip.in) / (clip.speed || 1) > 45) items.push({ label: 'Resumen automático (lo mejor, 30 s)', action: () => highlightClip(clip, 30), title: 'Se queda con los momentos de más energía (risas, gritos, acción) y quita el resto' });
+    if (m.kind === 'video' && (clip.out - clip.in) / (clip.speed || 1) > 45) items.push({ label: 'Resumen automático (lo mejor, 30 s)', action: () => highlightClip(clip, 30), title: 'Se queda con los momentos de más energía (risas, gritos, acción) y quita el resto' });
     if (m.kind === 'video' && clip.out - clip.in > 3) items.push({ label: 'Dividir por escenas (cada cambio de plano)', action: () => splitScenes(clip) });
     if (m.kind === 'video' && state.video.length > 1) items.push({ label: 'Poner encima, en pequeño (tu cámara)', action: () => clipToOverlay(clip), title: 'Saca este clip de la pista y lo pone en un recuadro sobre el resto del vídeo' });
     items.push({ label: 'Guardar esta imagen (miniatura)', action: () => { seek(tAt); exportFrameAtCursor(); }, title: 'Guarda como PNG el fotograma que hay aquí, con textos y look, para usarlo de miniatura' });
