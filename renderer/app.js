@@ -2743,7 +2743,8 @@ function renderFxPanel() {
   const box = $('#fxClipBox'); if (!box || !CAT) return;
   const c = state.sel && state.sel.kind === 'video' ? state.video.find((x) => x.id === state.sel.id) : null;
   if (!c) {
-    box.innerHTML = `<div class="target">Selecciona un clip de vídeo para darle look, ajustes y movimiento.${state.video.length ? ' <a id="fxPickCur">Usar el clip del cursor</a>' : ''}</div>`;
+    box.innerHTML = `<div class="target">Selecciona un clip de vídeo para darle look, ajustes y movimiento.${state.video.length ? ' <a id="fxPickCur">Usar el clip del cursor</a>' : ''}</div>${state.video.length > 1 ? '<div class="section-title">Transiciones</div><button id="fxTransAll" class="ghost wide" title="Pone un fundido suave en cada unión entre clips">⇄ Fundido entre todos los clips</button><p class="muted small">Para otra (empuje, a negro…) o en una sola unión: clic derecho en el clip → Transición.</p>' : ''}`;
+    if ($('#fxTransAll')) $('#fxTransAll').onclick = () => transitionsAll('fade');
     const a = $('#fxPickCur'); if (a) a.onclick = () => { const h = clipAt(playT) || (state.video[0] && { c: state.video[0] }); if (h) { select('video', h.c.id); renderFxPanel(); } };
   } else {
     const fx = c.fx || {};
