@@ -2043,6 +2043,8 @@ function renderLibrary() {
   $$('#libFiltro button').forEach((b) => { b.classList.toggle('on', b.dataset.v === libFiltro); b.onclick = () => { libFiltro = b.dataset.v; renderLibrary(); }; });
   renderLibRoots();
   if (!libData.total && !fuera.length) { box.innerHTML = '<p class="muted small">No hay sonidos todavía. Pulsa «Añadir carpeta» y elige la carpeta donde guardas tu música o tus efectos.</p>'; return; }
+  if (libFiltro === 'musica' || (q && qw.includes('musica'))) box.insertAdjacentHTML('beforeend', '<p class="muted small lib-music-tip">Noctcut trae unas bases cortas que se repiten solas hasta el final. Para canciones completas, entra en uno de los enlaces de arriba, descarga el MP3 y pulsa «Importar música o sonido».</p>');
+  $$('.lib-music-tip [data-url]', box).forEach((a) => a.onclick = () => caplis.openExternal(a.dataset.url));
   let shown = 0;
   const grupos = [...(fuera.length ? [{ name: 'De tus proyectos', items: fuera.map((u) => ({ path: u.path, name: `${u.uses[0].project} · ${u.name}`, folder: '' })) }] : []), ...libData.groups];
   grupos.forEach((g, gi) => {
