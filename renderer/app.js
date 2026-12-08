@@ -502,8 +502,8 @@ function fxSummary(fx) {
 document.addEventListener('click', (e) => { if (e.target && e.target.id === 'txCarGo') openTab('carousel'); });
 // Narrar: cuánto durará la voz (≈2,6 palabras por segundo) comparado con lo que queda de vídeo desde el cursor
 document.addEventListener('input', (e) => {
-  if (!e.target || e.target.id !== 'ttsText') return;
-  const w = e.target.value.trim().split(/\s+/).filter(Boolean).length, est = w / 2.6 / (+($('#ttsSpeed') || {}).value || 1), left = Math.max(0, videoDur() - playT);
+  if (!e.target || (e.target.id !== 'ttsText' && e.target.id !== 'ttsSpeed')) return;
+  const w = $('#ttsText').value.trim().split(/\s+/).filter(Boolean).length, est = w / 2.6 / (+($('#ttsSpeed') || {}).value || 1), left = Math.max(0, videoDur() - playT);
   $('#ttsEst').textContent = !w ? '' : `Durará unos ${Math.max(1, Math.round(est))} s${state.video.length ? (est > left + 0.5 ? ` · desde el cursor quedan ${Math.round(left)} s de vídeo: sobrará voz` : ` · cabe en el vídeo (quedan ${Math.round(left)} s)`) : ''}.`;
 });
 function openTab(name) { const b = $(`.tabs button[data-tab="${name}"]`); if (b && !b.classList.contains('active')) b.click(); }
@@ -588,7 +588,7 @@ function renderInspector() {
   if (isV && $('#insImgDur')) {
     const setDur = (x, d) => speedRipple(x, () => { x.out = x.in + d * (x.speed || 1); });
     const val = () => Math.max(0.5, Math.min(60, parseFloat($('#insImgDur').value) || 4));
-    $('#insImgDur').addEventListener('change', () => { setDur(c, val()); renderAll(); setPlayhead(); snapshot(); });
+    $('#insImgDur').addEventListener('change', () => { const d = val(); $('#insImgDur').value = d; setDur(c, d); renderAll(); setPlayhead(); snapshot(); });
     if ($('#insImgAll')) $('#insImgAll').onclick = () => { const d = val(), fotos = state.video.filter((x) => (state.media[x.mediaId] || {}).kind === 'image'); fotos.forEach((x) => setDur(x, d)); renderAll(); setPlayhead(); snapshot(); toast(`Las ${fotos.length} fotos duran ahora ${d} s cada una. Ctrl+Z para deshacer.`); };
   }
   if (isV && $('#insSpeed')) { let sp0 = c.speed || 1; $('#insSpeed').addEventListener('pointerdown', () => { sp0 = c.speed || 1; });
@@ -1131,16 +1131,16 @@ async function freezeFrame() {
     const start = videoStart(hit.c.id); let idx = state.video.indexOf(hit.c);
     if (playT > start + 0.05 && playT < start + clipDur(hit.c) - 0.05) { state.video.splice(idx + 1, 0, { ...hit.c, id: uid(), in: hit.local, transition: null }); hit.c.out = hit.local; }
     else if (playT <= start + 0.05) idx -= 1;
-    state.video.splice(idx + 1, 0, { id: uid(), mediaId: info.path, in: 0, out: 2, speed: 1, volume: 1, muted: false, fx: hit.c.fx ? structuredClone(hit.c.fx) : undefined });
+    state.video.splice(idx + 1, 0, { id: uid(), mediaId: info.path, in: 0, out: 2, speed: 1, volume: 1, muted: false, fx: hit.c.fx ? structuredClone(hit.c.fx) : undefined, cropX: hit.c.cropX, cropY: hit.c.cropY, rotate: hit.c.rotate, zoom: hit.c.zoom, zoomX: hit.c.zoomX, zoomY: hit.c.zoomY });
     renderMedia(); renderAll(); snapshot(); toast('Imagen congelada 2 s. Alarga o acorta el clip arrastrando su borde.');
   } catch (e) { toast('No se pudo congelar: ' + cleanErr(e), { err: true }); }
 }
 // Hashtags sin IA externa: las palabras con más peso de los subtítulos, textos y nombre del proyecto + los de la red.
-const STOP_ES = new Set('para pero porque como cuando donde este esta esto estos estas aqui alli algo alguien todo todos toda todas muy mucho mucha poco otra otro otros otras entre desde hasta sobre sino tambien solo cada nada ahora luego bueno vale pues entonces aunque mientras despues antes siempre nunca tiene tienen tengo hacer hace hecho hemos habia haber estar estoy estamos eres ser somos fue fueron sido vamos vais van voy dice dicho cosa cosas veces mismo misma ellos ellas nosotros vosotros usted ustedes nuestro nuestra vuestro suyo suya mio tuyo esos esas aquel aquella menos mejor peor tanto tanta bien hola gracias claro that this with from have your what just like'.split(' '));
+const STOP_ES = new Set('para pero porque como cuando donde este esta esto estos estas aqui alli algo alguien todo todos toda todas muy mucho mucha poco otra otro otros otras entre desde hasta sobre sino tambien solo cada nada ahora luego bueno vale pues entonces aunque mientras despues antes siempre nunca tiene tienen tengo hacer hace hecho hemos habia haber estar estoy estamos eres ser somos fue fueron sido vamos vais van voy dice dicho cosa cosas veces mismo misma ellos ellas nosotros vosotros usted ustedes nuestro nuestra vuestro suyo suya mio tuyo esos esas aquel aquella menos mejor peor pasa pasar paso tanto tanta bien hola gracias claro that this with from have your what just like'.split(' '));
 function suggestHashtags() {
   const src = [...((state.captions && state.captions.items) || []).map((c) => c.text), ...(state.texts || []).filter((t) => !t.img).map((t) => t.text), (state.name || '').replace(/\d+/g, '')].join(' ');
   const cnt = new Map();
-  for (const w of src.toLowerCase().normalize('NFC').match(/[a-záéíóúüñ]{4,}/g) || []) if (!/(amos|emos|imos|áis|éis|aos|ais|eis|ando|iendo|aron|ieron|aba|ían)$/.test(w) && !STOP_ES.has(w.normalize('NFD').replace(/[\u0300-\u036f]/g, ''))) cnt.set(w, (cnt.get(w) || 0) + 1);
+  for (const w of src.toLowerCase().normalize('NFC').match(/[a-záéíóúüñ]{4,}/g) || []) if (!(w.length >= 6 && /(amos|emos|imos|áis|éis|aos|eos)$/.test(w)) && !STOP_ES.has(w.normalize('NFD').replace(/[\u0300-\u036f]/g, ''))) cnt.set(w, (cnt.get(w) || 0) + 1);
   const words = [...cnt].sort((a, b) => b[1] - a[1] || b[0].length - a[0].length).slice(0, 6).map(([w]) => '#' + w);
   if (!words.length) return [];
   const vert = state.settings.height > state.settings.width;
@@ -1155,7 +1155,7 @@ async function holdLastFrame(secs) {
     else {
       const png = await caplis.grabFrame(m.path, Math.max(last.in, last.out - 0.05));
       const info = await importMedia(png); state.media[info.path] = info;
-      state.video.push({ id: uid(), mediaId: info.path, in: 0, out: +secs.toFixed(2), speed: 1, volume: 1, muted: false, fx: last.fx ? structuredClone(last.fx) : undefined, cropX: last.cropX, cropY: last.cropY });
+      state.video.push({ id: uid(), mediaId: info.path, in: 0, out: +secs.toFixed(2), speed: 1, volume: 1, muted: false, fx: last.fx ? structuredClone(last.fx) : undefined, cropX: last.cropX, cropY: last.cropY, rotate: last.rotate, zoom: last.zoom, zoomX: last.zoomX, zoomY: last.zoomY });
       renderMedia();
     }
     fitMusicToVideo(); renderAll(); setPlayhead(); snapshot();
@@ -1498,7 +1498,7 @@ async function runTts() {
     state.audioLanes[lane].push({ id: uid(), mediaId: info.path, in: 0, out: info.duration, start, volume: 1, fadeIn: 0, fadeOut: 0, role: 'voice' });
     hideJob(); renderAll(); snapshot();
     const over = start + info.duration - videoDur();
-    if (over > 0.3) toast(`Narración añadida. Dura más que el vídeo: sobran ${over.toFixed(1)} s de voz al final.`, { action: { label: 'Alargar el vídeo hasta que acabe la voz', fn: () => holdLastFrame(over + 0.3) }, ms: 14000 });
+    if (over > 0.3 && state.video.length) toast(`Narración añadida. Dura más que el vídeo: sobran ${over.toFixed(1)} s de voz al final.`, { action: { label: 'Alargar el vídeo hasta que acabe la voz', fn: () => holdLastFrame(over + 0.3) }, ms: 14000 });
     else toast('Narración añadida en el cursor.', { link: p });
   } catch (e) { hideJob(); toast('Error al narrar: ' + e.message, { err: true }); }
 }
@@ -3304,7 +3304,8 @@ function initPublishPanel() {
   $('#pubCopyDesc').onclick = async () => { await caplis.copyText(captionOf(state.publicacion || {})); toast('Descripción y hashtags copiados.'); };
   $('#pubSuggestTags').onclick = () => {
     const tags = suggestHashtags(); if (!tags.length) { toast('Pon antes subtítulos o algún texto: los hashtags salen de lo que se dice y se lee en el vídeo.'); return; }
-    const cur = ((state.publicacion || {}).hashtags || []), all = [...new Set([...cur, ...tags])].slice(0, 12);
+    const cur = ((state.publicacion || {}).hashtags || []), low = new Set(cur.map((x) => x.toLowerCase())), fresh = tags.filter((x) => !low.has(x.toLowerCase())), all = [...cur, ...fresh].slice(0, Math.max(12, cur.length));
+    if (!fresh.length || all.length === cur.length) { toast('Ya tienes esos hashtags (o 12 o más): no he añadido ninguno.'); return; }
     setPub({ hashtags: all }); $('#pubTags').value = all.join(' ');
     if (!$('#pubTitle').value.trim()) { const t = (state.texts || []).find((x) => !x.img && x.text && x.text.length > 3); if (t) { $('#pubTitle').value = t.text.replace(/\n/g, ' '); $('#pubTitle').dispatchEvent(new Event('change')); } }
     toast('Hashtags sugeridos con las palabras de tu vídeo. Quita o cambia los que no te gusten.');
@@ -3466,7 +3467,7 @@ function wire() {
     if (e.key === 'Escape') { if (document.body.classList.contains('fullscreen')) { caplis.winFullscreen(false); return; } $$('.modal').forEach((m) => m.classList.add('hidden')); return; }
     const typing = /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) && document.activeElement.type !== 'range' && document.activeElement.type !== 'checkbox';
     // Ctrl+D no hace nada al escribir: duplica también desde el cuadro del texto (p. ej. «Día 1» → «Día 2»)
-    if (typing && inEditor && e.ctrlKey && e.key.toLowerCase() === 'd' && state.sel) { e.preventDefault(); document.activeElement.blur(); duplicateSelected(); return; }
+    if (typing && document.activeElement.closest('#textEditor') && e.ctrlKey && e.key.toLowerCase() === 'd' && state.sel) { e.preventDefault(); document.activeElement.blur(); duplicateSelected(); return; }
     if (typing) return;
     if (e.ctrlKey && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); return; }
     if (e.ctrlKey && (e.key.toLowerCase() === 'y' || (e.shiftKey && e.key.toLowerCase() === 'z'))) { e.preventDefault(); redo(); return; }
