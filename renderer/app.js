@@ -959,6 +959,9 @@ function splitAtPlayhead() {
       const localCut = sel.in + (playT - start) * (sel.speed || 1);
       const idx = state.video.findIndex((c) => c.id === sel.id);
       state.video.splice(idx + 1, 0, { ...sel, id: uid(), in: localCut, transition: null }); sel.out = localCut; did = true;
+    } else { // el clip elegido no está bajo el cursor: se corta el que sí lo está
+      const hit = clipAt(playT), hs = hit && videoStart(hit.c.id);
+      if (hit && playT > hs + 0.05 && playT < hs + clipDur(hit.c) - 0.05) { const idx = state.video.indexOf(hit.c); state.video.splice(idx + 1, 0, { ...hit.c, id: uid(), in: hit.local, transition: null }); hit.c.out = hit.local; did = true; select('video', hit.c.id); }
     }
   } else {
     // Sin selección: corta el clip de vídeo bajo el cursor y los audios que crucen
@@ -976,7 +979,7 @@ function splitAtPlayhead() {
       if (playT > s + 0.05 && playT < e - 0.05) { const cut = c.in + (playT - s); lane.push({ ...c, id: uid(), in: cut, start: playT, fadeIn: 0 }); c.out = cut; c.fadeOut = 0; did = true; }
     }
   }
-  if (did) { renderAll(); snapshot(); } else toast('Coloca el cursor dentro de un clip para dividirlo.');
+  if (did) { renderAll(); snapshot(); } else toast('Para dividir, haz clic en la regla de tiempo justo donde quieras cortar (encima de un clip) y pulsa Dividir o la tecla S.');
 }
 function deleteSelected() {
   const s = state.sel; if (!s) { toast('Selecciona un clip para eliminarlo.'); return; }
