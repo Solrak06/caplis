@@ -46,6 +46,7 @@ Pulsa **F1** dentro del programa para ver la guía y todos los atajos.
 - **Centrar en la acción**: al pasar un vídeo horizontal a vertical con «Llenar», la IA mira dónde hay movimiento en cada clip y coloca ahí el recorte.
 - **Arreglar luz y color**: un clic (en Efectos o con clic derecho en el clip) mide el clip y lo corrige si está oscuro, quemado o apagado; también para todos los clips a la vez.
 - **Voz o música, sola**: al soltar un audio, Noctcut escucha si es una voz (hace pausas) o música (suena seguida) y lo coloca en su pista; la música baja sola cuando hablas.
+- **Cámara lenta aquí**: clic derecho en un clip → el segundo que empieza en el cursor va a mitad de velocidad (lo de detrás se mueve solo).
 - **Quitar muletillas**: en Subtítulos, un botón escucha el montaje y corta los «eh», «em», «mmm» sin dejar huecos.
 - **Edición por texto**: en la lista de subtítulos, ✂ quita esa frase del vídeo. Al borrar, recortar o quitar silencios, subtítulos, voces y textos se mueven con el vídeo.
 - **Emojis en color** en los textos (fila de emojis en el editor), igual en la vista previa que en el MP4.
