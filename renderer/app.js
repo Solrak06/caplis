@@ -2075,8 +2075,35 @@ function showHome() {
   $('#tbProject').textContent = ''; setSaved('');
   renderProjects();
 }
+// ---------- Recorrido de bienvenida (la primera vez que se entra al editor) ----------
+const TOUR = [
+  ['.tabs', 'Todo lo que añades está aquí', 'Música y sonidos, textos, subtítulos automáticos, tu voz, looks de color… Elige una pestaña y el panel se abre al lado.'],
+  ['#timeline', 'Tu montaje', 'Pon el cursor donde quieras y pulsa <b>S</b> para cortar. Arrastra los bordes de un clip para recortarlo y el clip para moverlo. <b>Clic derecho</b> en un clip: más opciones.'],
+  ['.right', 'Ajustes de lo que eliges', 'Haz clic en un clip y aquí cambias su volumen, velocidad o efectos, con herramientas rápidas como <b>Quitar silencios</b>.'],
+  ['#btnExport', 'Cuando te guste', 'Pulsa <b>Descargar MP4</b> y elige formato. Todo se guarda solo mientras editas. <b>F1</b> abre la ayuda.'],
+];
+function startTour(i = 0) {
+  $('#tourLayer')?.remove();
+  const step = TOUR[i]; if (!step) { localStorage.setItem('noct.tour', '1'); return; }
+  const el = $(step[0]); if (!el || !el.getBoundingClientRect().width) return startTour(i + 1);
+  const r = el.getBoundingClientRect(), pad = 6;
+  const L = document.createElement('div'); L.id = 'tourLayer'; L.className = 'tour-layer';
+  L.innerHTML = `<div class="tour-hole" style="left:${r.left - pad}px;top:${r.top - pad}px;width:${r.width + pad * 2}px;height:${r.height + pad * 2}px"></div>
+    <div class="tour-card"><div class="tour-n">${i + 1} / ${TOUR.length}</div><h3>${step[1]}</h3><p>${step[2]}</p>
+    <div class="tour-btns"><button class="ghost small" data-t="skip">Saltar</button><button class="primary small" data-t="next">${i === TOUR.length - 1 ? '¡A editar!' : 'Siguiente'}</button></div></div>`;
+  document.body.append(L);
+  const card = $('.tour-card', L), cw = 320, ch = card.offsetHeight || 170;
+  let x = r.right + 16, y = r.top;
+  if (x + cw > innerWidth - 10) x = r.left - cw - 16;
+  if (x < 10) { x = Math.min(Math.max(10, r.left), innerWidth - cw - 10); y = r.top - ch - 16; if (y < 10) y = r.bottom + 16; }
+  y = Math.min(Math.max(10, y), innerHeight - ch - 10);
+  card.style.left = x + 'px'; card.style.top = y + 'px';
+  $('[data-t=next]', L).onclick = () => startTour(i + 1);
+  $('[data-t=skip]', L).onclick = () => { L.remove(); localStorage.setItem('noct.tour', '1'); };
+}
 function showEditor() {
   inEditor = true;
+  if (!localStorage.getItem('noct.tour') && !navigator.webdriver) setTimeout(() => { if (inEditor && !$('#tourLayer')) startTour(0); }, 700);
   $('#home').classList.add('hidden');
   $('#editor').classList.remove('hidden'); $('#timelineArea').classList.remove('hidden');
   $('#navEditor').classList.remove('hidden'); $('#navHome').classList.remove('active'); $('#navEditor').classList.add('active');
@@ -2276,7 +2303,7 @@ async function installComponent(id) {
 }
 
 // ---------- Ayuda: guía rápida y atajos ----------
-function openHelp() { $('#helpDialog').classList.remove('hidden'); }
+function openHelp() { $('#helpTour').classList.toggle('hidden', !inEditor); $('#helpDialog').classList.remove('hidden'); }
 
 // ---------- Operaciones compartidas con Claude (lib/ops.js por IPC) ----------
 // Errores técnicos → frases que entiende cualquiera
@@ -2611,6 +2638,7 @@ function wire() {
   $('#btnHelp').onclick = openHelp;
   $('#recBtn').onclick = toggleRecording;
   $('#helpClose').onclick = () => $('#helpDialog').classList.add('hidden');
+  $('#helpTour').onclick = () => { $('#helpDialog').classList.add('hidden'); startTour(0); };
   $('#btnOpenFile').onclick = async () => { const r = await caplis.openProject(); if (r && r.project) { loadProjectObject(r.project, r.filePath); showEditor(); } };
   $('#qsPick').onclick = async (e) => { e.stopPropagation(); const files = await caplis.openMedia(); if (files && files.length) quickFromFiles(files); };
   $('#qsDrop').onclick = () => $('#qsPick').click();
