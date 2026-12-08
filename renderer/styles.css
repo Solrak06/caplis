@@ -690,3 +690,5 @@ kbd { display: inline-block; min-width: 18px; text-align: center; padding: 1px 6
 .sc-more { color: var(--accent); font-weight: 600; }
 .field-row .tiny { white-space: nowrap; } /* «↧ cursor», «↔ todo» en una línea */
 .row .val { cursor: text; } .val-edit { width: 58px; padding: 2px 4px; font: inherit; color: var(--text); background: #1c1416; border: 1px solid var(--accent); border-radius: 6px; } /* escribir el valor exacto */
+.media-tip { margin: 14px 2px 4px; line-height: 1.5; } .media-tip a { color: var(--accent); cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+.flash { animation: flashBtn 0.5s ease 3; } @keyframes flashBtn { 50% { box-shadow: 0 0 0 3px var(--accent); } }

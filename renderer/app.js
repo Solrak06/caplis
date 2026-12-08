@@ -500,6 +500,11 @@ function fxSummary(fx) {
   return p.length ? p.map((x) => `<span class="chip">${esc(x)}</span>`).join('') : '<span class="muted small">Natural, sin movimiento</span>';
 }
 document.addEventListener('click', (e) => { if (e.target && e.target.id === 'txCarGo') openTab('carousel'); });
+document.addEventListener('click', (e) => {
+  const id = e.target && e.target.id;
+  if (id === 'mediaToOverlay') { openTab('text'); setTimeout(() => { const b = $('#btnAddImg'); b.scrollIntoView({ block: 'center', behavior: 'smooth' }); b.classList.add('flash'); setTimeout(() => b.classList.remove('flash'), 1500); }, 50); }
+  if (id === 'mediaToText') { if (!state.video.length) { toast('Primero añade un vídeo.'); return; } seek(videoDur()); openTab('text'); toast('Elige una plantilla de texto: con el cursor al final te ofrezco ponerla después del vídeo.'); }
+});
 // Clic en el número de un deslizador (100 %, 1,00×…) para escribir el valor exacto
 document.addEventListener('click', (e) => {
   const v = e.target && e.target.closest && e.target.closest('.row .val'); if (!v || v.querySelector('input')) return;
