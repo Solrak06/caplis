@@ -684,3 +684,4 @@ kbd { display: inline-block; min-width: 18px; text-align: center; padding: 1px 6
 .cap-overlay span { text-wrap: balance; } /* como libass con WrapStyle 0: líneas repartidas */
 
 .lib-item .li-add { width: auto; padding: 0 9px 0 6px; border-radius: 13px; gap: 3px; font-weight: 600; } /* «+ Añadir» con texto: no se confunde con ▶ */
+#insImgDur { color: var(--text); background: var(--bg-2, #1c1416); border: 1px solid var(--line, #3a2a2e); border-radius: 8px; padding: 6px 8px; font: inherit; } /* duración de una foto */

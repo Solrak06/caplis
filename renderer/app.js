@@ -158,7 +158,13 @@ function freeLaneAt(start, dur) {
 function autoFitIfNeeded(m) {
   if (!m.width || !m.height) return;
   const projV = state.settings.height > state.settings.width, mediaV = m.height > m.width;
-  if (projV === mediaV || state.settings.fit === 'cover' || state.settings.fit === 'blur') return;
+  if (state.settings.fit === 'cover' || state.settings.fit === 'blur') return;
+  if (projV === mediaV) {
+    if (!cropMatters(m)) return;
+    state.settings.fit = 'blur'; applyFit(); // misma orientación, otra proporción (fotos 4:3): sin barras negras
+    toast('Lo que no tiene la forma del vídeo se ve entero, con su propia imagen desenfocada detrás (sin barras negras).', { action: { label: 'Llenar recortando', fn: () => { state.settings.fit = 'cover'; applyFit(); renderInspector(); setPlayhead(); snapshot(); } } });
+    return;
+  }
   if (mediaV) {
     state.settings.fit = 'blur'; applyFit();
     toast('Tu vídeo vertical se ve entero y los lados se rellenan con él mismo desenfocado.', { action: { label: 'Llenar recortando', fn: () => { state.settings.fit = 'cover'; applyFit(); renderInspector(); setPlayhead(); snapshot(); } } });
@@ -501,7 +507,7 @@ function renderInspector() {
   if (!c) { renderProjectInspector(box); return; }
   const m = state.media[c.mediaId] || {};
   const isV = state.sel.kind === 'video';
-  $('#inspTitle').textContent = isV ? 'Clip de vídeo' : 'Clip de audio';
+  $('#inspTitle').textContent = isV ? (m.kind === 'image' ? 'Foto' : 'Clip de vídeo') : 'Clip de audio';
   const dur = isV ? clipDur(c) : (c.out - c.in);
   const role = isV ? null : roleOf(c);
   const idx = state.video.indexOf(c);
@@ -532,12 +538,12 @@ function renderInspector() {
       <div class="seg" id="insRole"><button data-v="voice">Voz</button><button data-v="music">Música</button><button data-v="sfx">Efecto</button></div>
       ${role === 'music' ? `<label class="check" title="La música baja de volumen automáticamente cuando hay voz"><input type="checkbox" id="insDuck" ${c.ducking ? 'checked' : ''}> Bajar la música cuando se habla</label>` : ''}
     </div>` : ''}
-    <div class="group">
+    <div class="group"${m.kind === 'image' ? ' hidden' : ''}>
       <div class="row"><span>Volumen</span><input type="range" id="insVol" min="0" max="2" step="0.05" value="${c.volume ?? 1}"><span class="val" id="insVolV">${Math.round((c.volume ?? 1) * 100)}%</span></div>
       ${m.hasAudio || !isV ? `<label class="check"><input type="checkbox" id="insMute" ${c.muted ? 'checked' : ''}> Silenciar</label>` : ''}
     </div>
     ${isV ? `<div class="group">
-      <div class="row"><span>Velocidad</span><input type="range" id="insSpeed" min="0.25" max="4" step="0.05" value="${c.speed || 1}"><span class="val" id="insSpeedV">${(c.speed || 1).toFixed(2)}×</span></div>
+      ${m.kind === 'image' ? `<div class="row" title="Cuántos segundos se ve esta foto"><span>Duración</span><input type="number" id="insImgDur" min="0.5" max="60" step="0.5" value="${+clipDur(c).toFixed(1)}" style="width:72px"><span class="muted small">segundos</span></div>${state.video.filter((x) => (state.media[x.mediaId] || {}).kind === 'image').length > 1 ? '<div class="row"><span></span><button class="ghost small" id="insImgAll" title="Pone esta misma duración a todas las fotos del vídeo">Igual en todas las fotos</button></div>' : ''}` : `<div class="row"><span>Velocidad</span><input type="range" id="insSpeed" min="0.25" max="4" step="0.05" value="${c.speed || 1}"><span class="val" id="insSpeedV">${(c.speed || 1).toFixed(2)}×</span></div>`}
       <div class="row" title="Acercar la imagen (por ejemplo a una cara o un detalle)"><span>Zoom</span><input type="range" id="insZoom" min="1" max="3" step="0.05" value="${c.zoom || 1}"><span class="val" id="insZoomV">${Math.round((c.zoom || 1) * 100)}%</span></div>
       ${(c.zoom || 1) > 1 ? `<div class="row" title="Hacia dónde se acerca"><span>↔ Centro</span><input type="range" id="insZoomX" min="0" max="1" step="0.01" value="${c.zoomX ?? 0.5}"><span class="val" id="insZoomXV">${Math.round((c.zoomX ?? 0.5) * 100)}%</span></div>
       <div class="row" title="Hacia dónde se acerca"><span>↕ Centro</span><input type="range" id="insZoomY" min="0" max="1" step="0.01" value="${c.zoomY ?? 0.5}"><span class="val" id="insZoomYV">${Math.round((c.zoomY ?? 0.5) * 100)}%</span></div>` : ''}
@@ -572,6 +578,12 @@ function renderInspector() {
   if ($('#insMute')) $('#insMute').onchange = (e) => { c.muted = e.target.checked; renderTracks(); setPlayhead(); snapshot(); };
   if (isV) {
     bind('insSpeed', 'insSpeedV', (v) => c.speed = v, (v) => v.toFixed(2) + '×');
+  if (isV && $('#insImgDur')) {
+    const setDur = (x, d) => speedRipple(x, () => { x.out = x.in + d * (x.speed || 1); });
+    const val = () => Math.max(0.5, Math.min(60, parseFloat($('#insImgDur').value) || 4));
+    $('#insImgDur').addEventListener('change', () => { setDur(c, val()); renderAll(); setPlayhead(); snapshot(); });
+    if ($('#insImgAll')) $('#insImgAll').onclick = () => { const d = val(), fotos = state.video.filter((x) => (state.media[x.mediaId] || {}).kind === 'image'); fotos.forEach((x) => setDur(x, d)); renderAll(); setPlayhead(); snapshot(); toast(`Las ${fotos.length} fotos duran ahora ${d} s cada una. Ctrl+Z para deshacer.`); };
+  }
   if (isV && $('#insSpeed')) { let sp0 = c.speed || 1; $('#insSpeed').addEventListener('pointerdown', () => { sp0 = c.speed || 1; });
     $('#insSpeed').addEventListener('change', () => { const v = c.speed || 1; c.speed = sp0; speedRipple(c, () => { c.speed = v; }); sp0 = v; renderAll(); snapshot(); }); }
     bind('insCropX', 'insCropXV', (v) => c.cropX = v, (v) => Math.round(v * 100) + '%', true);
