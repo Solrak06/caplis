@@ -3053,7 +3053,12 @@ async function quickFromFiles(paths) {
   const alt = aspects.find((a) => a !== chosenAspect);
   const base = `Listo: ${nv ? nv + (nv === 1 ? ' clip' : ' clips') : ''}${nv && na ? ' y ' : ''}${na ? na + ' audio' + (na > 1 ? 's' : '') : ''} en la línea de tiempo.`;
   if (alt) toast(`${base} Formato: ${ASPN[chosenAspect] || chosenAspect}, como la mayoría de tus archivos.`, { action: { label: 'Mejor ' + (ASPN[alt] || alt).replace(/ \(.*\)/, ''), fn: () => { setAspect(alt); renderInspector(); } }, ms: 12000 });
-  else toast(base + ' Pulsa Espacio para verlo.');
+  else {
+    // todos con la misma forma: ofrecer igualmente la otra más usada (p. ej. pasar a vertical para TikTok)
+    const other = chosenAspect === '1920x1080' ? '1080x1920' : chosenAspect === '1080x1920' ? '1920x1080' : null;
+    if (other) toast(`${base} Pulsa Espacio para verlo.`, { action: { label: other === '1080x1920' ? 'Hacerlo vertical (TikTok, Reels)' : 'Hacerlo horizontal (YouTube)', fn: () => { setAspect(other); renderInspector(); } }, ms: 10000 });
+    else toast(base + ' Pulsa Espacio para verlo.');
+  }
 }
 function jobProgress(label, p) { $('#job').classList.remove('hidden'); $('#jobLabel').textContent = label; $('#jobBar').style.width = Math.round((p || 0) * 100) + '%'; }
 
