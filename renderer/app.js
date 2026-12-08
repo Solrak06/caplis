@@ -3342,6 +3342,8 @@ function wire() {
     $$('.panel').forEach((p) => p.classList.toggle('hidden', p.dataset.panel !== b.dataset.tab));
     $('#btnScript').classList.toggle('hidden', !(b.dataset.tab === 'tts' && state.script));
     if (b.dataset.tab === 'library' && !libData) loadLibrary();
+    // Efectos sin nada elegido: se trabaja sobre el clip del cursor (en vez de pedir que se elija uno)
+    if (b.dataset.tab === 'fx' && !(state.sel && state.sel.kind === 'video') && state.video.length) { const h = clipAt(playT) || { c: state.video[0] }; select('video', h.c.id); }
     if (b.dataset.tab === 'subs') refreshSubSources();
     if (b.dataset.tab === 'text') renderTextList();
     if (b.dataset.tab === 'fx') renderFxPanel();
