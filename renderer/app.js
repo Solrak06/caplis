@@ -1056,6 +1056,8 @@ function clipContextMenu(e, clip, kind, lane) {
   const items = [];
   if (kind === 'video' || kind === 'audio') items.push({ label: 'Dividir aquí', kbd: 'S', action: splitHere });
   items.push({ label: 'Duplicar', kbd: 'Ctrl+D', action: duplicateSelected });
+  items.push({ label: 'Copiar', kbd: 'Ctrl+C', action: copySelected });
+  if (clipBoard) items.push({ label: 'Pegar en el cursor', kbd: 'Ctrl+V', action: pasteClip });
   if (kind === 'video') {
     items.push({ label: 'Velocidad', row: [0.5, 1, 1.5, 2, 3].map((v) => ({ label: v + '×', on: (clip.speed || 1) === v, action: () => setClipSpeed(clip, v) })) });
     if (m.hasAudio) items.push({ label: 'Separar audio', action: () => detachAudio(clip), disabled: !!clip.muted, title: clip.muted ? 'El clip ya está en silencio' : 'Pasa el sonido a una pista de audio' });
