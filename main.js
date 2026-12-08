@@ -256,7 +256,7 @@ ipcMain.handle('tts:speak', (_e, req) => tts.speak(req, path.join(GENERATED(), '
 
 ipcMain.handle('export:run', async (_e, { project, quality }) => {
   const r = await dialog.showSaveDialog(win, {
-    title: 'Exportar video',
+    title: 'Guardar el vídeo (MP4)',
     defaultPath: path.join(app.getPath('videos'), `${project.name || 'Noctcut'}.mp4`),
     filters: [{ name: 'Video MP4', extensions: ['mp4'] }],
   });

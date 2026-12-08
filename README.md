@@ -29,7 +29,7 @@ Opcional, también desde **Tu equipo**, con un clic cada uno:
    recortarlo; arrastra el clip para cambiarlo de sitio.
 3. **Añade** desde las pestañas de la izquierda: Sonidos (música y efectos), Texto, Subtítulos, Narrar (graba tu voz o
    usa una voz automática), Efectos y Sin ruido (limpia el ruido de la voz).
-4. **Descargar MP4**: elige formato y calidad. Los vídeos van a `Vídeos\Noctcut`.
+4. **Descargar MP4**: elige formato y calidad, y dónde guardarlo (te propone tu carpeta `Vídeos`).
 
 Pulsa **F1** dentro del programa para ver la guía y todos los atajos.
 

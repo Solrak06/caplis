@@ -702,6 +702,8 @@ function drawBgBlur(hit) {
   try { cv.getContext('2d').drawImage(src, (cv.width - dw) / 2, (cv.height - dh) / 2, dw, dh); } catch { /* fotograma aún no listo */ }
 }
 function setPlayhead() {
+  // si al borrar el cursor queda más allá del final, se pone al final (en vez de un visor negro)
+  if (!playing && totalDur() > 0 && playT > totalDur()) playT = totalDur();
   const t = playT, total = totalDur();
   $('#playhead').style.left = t * PPS + 'px';
   $('#tc').textContent = fmt(t); $('#tcTotal').textContent = fmt(total);
@@ -2759,15 +2761,18 @@ async function renderVersions() {
   const list = await caplis.versionsList(state.filePath);
   if (!list.length) { box.innerHTML = '<p class="muted small">Aún no hay versiones. Pulsa «Guardar versión» (o Ctrl+S) para guardar un punto al que volver.</p>'; return; }
   const cur = state.version || (list[0] && list[0].v);
+  // ¿ha cambiado algo desde la versión actual? entonces también se puede volver a ella
+  let changed = false;
+  if (!previewingVersion) try { const pv = await caplis.versionsGet(state.filePath, cur), now = exportProjectState(), pick = (o) => JSON.stringify([o.video, o.texts, o.audioLanes, o.captions && o.captions.items, o.settings && [o.settings.width, o.settings.height]]); changed = pick(pv) !== pick(now); } catch {}
   box.innerHTML = '';
   for (const v of list) {
     const row = document.createElement('div');
     const isCur = v.v === cur && !previewingVersion, isView = v.v === previewingVersion;
     row.className = 'ver-row' + (isCur ? ' cur' : '') + (isView ? ' view' : '');
     const who = v.author === 'claude' ? '<span class="who claude">Claude</span>' : v.author === 'viralis' ? '<span class="who claude">Noctguion</span>' : '<span class="who">Tú</span>';
-    row.innerHTML = `<div class="ver-h"><b>v${v.v}</b>${who}<span class="muted small">${ago(v.ts)}</span>${isCur ? '<span class="chip ok">actual</span>' : ''}</div>
+    row.innerHTML = `<div class="ver-h"><b>v${v.v}</b>${who}<span class="muted small">${ago(v.ts)}</span>${isCur ? (changed ? '<span class="chip">has cambiado cosas después</span>' : '<span class="chip ok">actual</span>') : ''}</div>
       <div class="ver-msg">${esc(v.message || '(sin descripción)')}</div>
-      <div class="ver-a">${isCur ? '' : `<button class="ghost small vb-view">${isView ? 'Viendo…' : 'Ver'}</button><button class="ghost small vb-restore">Restaurar</button>`}</div>`;
+      <div class="ver-a">${isCur ? (changed ? '<button class="ghost small vb-restore" title="Deshace todo lo que has cambiado desde que guardaste esta versión">Volver a esta</button>' : '') : `<button class="ghost small vb-view">${isView ? 'Viendo…' : 'Ver'}</button><button class="ghost small vb-restore">Restaurar</button>`}</div>`;
     const bv = $('.vb-view', row); if (bv) bv.onclick = () => viewVersion(v.v);
     const br = $('.vb-restore', row); if (br) br.onclick = () => restoreVersion(v.v);
     box.append(row);
