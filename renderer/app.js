@@ -262,7 +262,7 @@ function makeClipEl(clip, kind, lane) {
   inner += `<div class="label">${esc(kind === 'video' ? (m.name || 'clip') : niceSoundName(m.name || 'audio'))}</div>`;
   if (!el.title) el.title = `${kind === 'video' ? (m.name || 'clip') : niceSoundName(m.name || 'audio')} · dura ${fmtDur(clipDur(clip))}` + (m.duration && (clip.in > 0.05 || clip.out < m.duration - 0.05) ? ` (trozo de ${fmtT(clip.in)} a ${fmtT(clip.out)} del original)` : '') + (kind === 'video' ? ' · arrástralo para moverlo; clic derecho para más' : ''); // los trozos cortos solo muestran «v…»
   if (badges.length && dur * PPS > 120) inner += `<div class="badge">${badges.join(' · ')}</div>`;
-  if (dur * PPS > 70) inner += `<div class="cdur">${fmtShort(dur)}</div>`;
+  if (dur * PPS > 70) inner += `<div class="cdur">${dur < 10 ? fmtDur(dur) : fmtShort(Math.round(dur))}</div>`; // 1,9 s y no «0:01» (truncado)
   if (kind === 'audio') {
     if (clip.fadeIn > 0) inner += `<div class="fade" style="width:${clip.fadeIn * PPS}px"></div>`;
     if (clip.fadeOut > 0) inner += `<div class="fade out" style="right:0;width:${clip.fadeOut * PPS}px"></div>`;
@@ -1442,8 +1442,8 @@ function clipContextMenu(e, clip, kind, lane) {
   items.push({ label: 'Copiar', kbd: 'Ctrl+C', action: copySelected });
   if (clipBoard) items.push({ label: 'Pegar en el cursor', kbd: 'Ctrl+V', action: pasteClip });
   if (kind === 'video' && state.video.length > 1) { const vi = state.video.indexOf(clip);
-    items.push({ label: '← Mover antes', disabled: vi === 0, action: () => moveClipBy(clip, -1), title: 'Lo cambia de sitio con el clip de su izquierda (también puedes arrastrarlo)' });
-    items.push({ label: 'Mover después →', disabled: vi === state.video.length - 1, action: () => moveClipBy(clip, 1), title: 'Lo cambia de sitio con el clip de su derecha' }); }
+    items.push({ label: '← Mover antes (cambia con el de la izquierda)', disabled: vi === 0, action: () => moveClipBy(clip, -1), title: 'Lo cambia de sitio con el clip de su izquierda (también puedes arrastrarlo)' });
+    items.push({ label: 'Mover después → (cambia con el de la derecha)', disabled: vi === state.video.length - 1, action: () => moveClipBy(clip, 1), title: 'Lo cambia de sitio con el clip de su derecha' }); }
   if (kind === 'video') {
     items.push('-'); // grupos: tiempo · sonido · imagen y automático
     if (!state.carousel && state.video.indexOf(clip) > 0) items.push({ label: 'Transición', title: 'Cómo entra este clip después del anterior', row: [['', 'Corte'], ['fade', 'Fundido'], ['smoothleft', 'Empuje'], ['fadeblack', 'A negro']].map(([v, l]) => ({ label: l, on: ((clip.transition && clip.transition.type !== 'none' && clip.transition.type) || '') === v || (v === 'fade' && clip.transition && clip.transition.type === 'crossfade'), action: () => setTransition(clip, v) })) });
