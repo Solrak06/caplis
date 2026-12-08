@@ -86,8 +86,8 @@ function restore(snap) {
   refreshSidePanels();
   renderAll(); renderSubList(); renderTextList(); renderTextLayer(); renderFxPanel(); setSaved('Sin guardar…'); autosave();
 }
-function undo() { if (hIdx > 0) restore(history[--hIdx]); }
-function redo() { if (hIdx < history.length - 1) restore(history[++hIdx]); }
+function undo() { if (hIdx > 0) { restore(history[--hIdx]); toast('↶ Deshecho (Ctrl+Y para rehacer)', { ms: 1600 }); } else toast('No hay nada más que deshacer.', { ms: 1600 }); }
+function redo() { if (hIdx < history.length - 1) { restore(history[++hIdx]); toast('↷ Rehecho', { ms: 1600 }); } else toast('No hay nada que rehacer.', { ms: 1600 }); }
 
 // ---------- Avisos ----------
 let toastT;
