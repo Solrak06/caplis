@@ -3314,7 +3314,7 @@ async function renderCarouselPanel() {
   $('#carCount').textContent = L.length + ' diapositiva' + (L.length === 1 ? '' : 's'); $('#carCount').classList.toggle('hidden', !on);
   if (!on) return;
   segSet('#carPlat', car.platform || 'instagram');
-  if (document.activeElement !== $('#carDur')) $('#carDur').value = car.slideDur ?? 3;
+  if (document.activeElement !== $('#carDur')) $('#carDur').value = String(car.slideDur ?? 3).replace('.', ',');
   if (document.activeElement !== $('#carHandle')) $('#carHandle').value = car.handle || '';
   $('#carCounter').checked = car.counter !== false; $('#carSwipe').checked = car.swipe !== false;
   const cur = currentSlide();
