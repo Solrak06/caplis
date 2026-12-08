@@ -166,7 +166,9 @@ ipcMain.handle('media:silences', async (_e, { file, from = 0, to, noise = -35, m
 ipcMain.handle('media:grabFrame', async (_e, { file, t }) => {
   const dir = path.join(GENERATED(), 'fotogramas'); fs.mkdirSync(dir, { recursive: true });
   const out = path.join(dir, `${path.basename(file).replace(/\.[^.]+$/, '')} - ${t.toFixed(2)}s.png`);
+  try { fs.unlinkSync(out); } catch {}
   await ff.run(ff.FFMPEG, ['-y', '-v', 'error', ...(t > 0 ? ['-ss', String(t)] : []), '-i', file, '-frames:v', '1', out]);
+  if (!fs.existsSync(out)) throw new Error('No hay fotograma en ' + t.toFixed(2) + ' s (pasado el final del vídeo)');
   return out;
 });
 // Exportar el fotograma del cursor tal y como sale en el MP4 (textos, looks y subtítulos incluidos)

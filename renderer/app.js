@@ -1180,7 +1180,10 @@ async function holdLastFrame(secs) {
   try {
     if (m.kind === 'image') last.out += secs * (last.speed || 1);
     else {
-      const png = await caplis.grabFrame(m.path, Math.max(last.in, last.out - 0.05));
+      // el último fotograma real puede estar algo antes del final que dice el archivo: se prueba un poco antes
+      let png = null, err = null;
+      for (const back of [0.05, 0.25, 0.6, 1.2]) { try { png = await caplis.grabFrame(m.path, Math.max(last.in, last.out - back)); break; } catch (e) { err = e; } }
+      if (!png) throw err;
       const info = await importMedia(png); state.media[info.path] = info;
       state.video.push({ id: uid(), mediaId: info.path, in: 0, out: +secs.toFixed(2), speed: 1, volume: 1, muted: false, fx: last.fx ? structuredClone(last.fx) : undefined, cropX: last.cropX, cropY: last.cropY, rotate: last.rotate, zoom: last.zoom, zoomX: last.zoomX, zoomY: last.zoomY });
       renderMedia();
@@ -2202,6 +2205,7 @@ function addText(tpl = 'simple') {
   state.texts = state.texts || [];
   const p = TEMPLATES[tpl] || TEMPLATES.simple || { text: 'Texto', size: 64, x: 0.5, y: 0.5, color: 'ffffff', outline: '000000', anim: 'fade', dur: 3 };
   // en el cursor; si está al final (o pasado), dentro del vídeo, para que se vea
+  const atEnd = state.video.length && videoDur() > 0.5 && playT > videoDur() - 0.5;
   const tot = totalDur(), start = Math.round((tot > 0.5 && playT > tot - 0.5 ? Math.max(0, tot - p.dur) : playT) * 10) / 10;
   const t = { id: uid(), text: p.text, start, end: start + p.dur, x: p.x, y: p.y, size: p.size, color: p.color, outline: p.outline, anim: p.anim, italic: !!p.italic };
   for (const k of ['font', 'box', 'glow']) if (p[k] != null) t[k] = p[k];
@@ -2209,7 +2213,25 @@ function addText(tpl = 'simple') {
   state.texts.push(t); selectText(t.id); renderHeads(); renderTracks(); snapshot();
   seek(start + Math.min(0.6, (t.end - t.start) / 2)); // que se vea ya en el visor (la animación de entrada empieza invisible)
   setTimeout(() => { $('#textEditor').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); $('#txText').focus(); $('#txText').select(); }, 30);
-  toast('Texto añadido en ' + fmtShort(start) + ': escribe el tuyo en el recuadro de la izquierda.');
+  if (atEnd) toast('Texto añadido en ' + fmtShort(start) + ', antes del final para que se vea. ¿Es una pantalla final («¡Suscríbete!»)?', { action: { label: 'Ponerlo después del vídeo (+' + p.dur + ' s)', fn: () => endScreen(t, p.dur) } });
+  else toast('Texto añadido en ' + fmtShort(start) + ': escribe el tuyo en el recuadro de la izquierda.');
+}
+// Pantalla final: alarga el vídeo con la última imagen quieta y pone el texto ahí
+async function endScreen(t, d) {
+  const v0 = videoDur(); await holdLastFrame(d);
+  if (videoDur() < v0 + d - 0.05) return; // no se pudo alargar (ya avisó)
+  t.start = Math.round(v0 * 10) / 10; t.end = t.start + d;
+  if (selText === t.id) selectText(t.id);
+  renderTracks(); renderTextLayer(); snapshot(); seek(t.start + Math.min(0.6, d / 2));
+  toast(`Pantalla final lista: «${(t.text || '').slice(0, 30)}» sobre la última imagen quieta (${d} s). Cambia los segundos en el texto.`);
+}
+// Un texto que acaba después del vídeo no se ve entero: avisar y ofrecer alargar el vídeo
+let pastEndWarned = '';
+function warnPastEnd(t) {
+  const vd = videoDur(), over = t.end - vd;
+  if (!state.video.length || vd <= 0 || over < 0.15) { if (pastEndWarned.startsWith(t.id)) pastEndWarned = ''; return; }
+  const key = t.id + ':' + t.end.toFixed(1); if (pastEndWarned === key) return; pastEndWarned = key;
+  toast(`El vídeo acaba en ${fmtShort(vd)}: ${t.start >= vd ? 'este texto no se verá' : 'el final de este texto no se verá'}.`, { action: { label: `Alargar el vídeo ${over.toFixed(1)} s (última imagen quieta)`, fn: async () => { await holdLastFrame(+over.toFixed(1)); renderTextLayer(); } } });
 }
 function selectText(id) {
   selText = id; const t = currentText(); if (!t) return;
@@ -2234,6 +2256,7 @@ function captureTextEditor(t) {
   t.box = $('#txBoxOn').checked ? $('#txBox').value.replace('#', '') : undefined;
   t.glow = $('#txGlow').checked || undefined;
   keepInFrame(t);
+  warnPastEnd(t);
 }
 // Un texto descentrado (p. ej. el rótulo inferior) no se sale por el lado: en vertical el mismo texto ocupa mucho más.
 function keepInFrame(t) {
