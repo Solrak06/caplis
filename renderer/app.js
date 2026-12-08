@@ -1607,7 +1607,7 @@ async function doExport() {
   try {
     showJob('Preparando descarga…', true);
     const t0 = performance.now();
-    const r = await caplis.exportVideo(exportProject(), quality);
+    const r = await caplis.exportVideo(bakeEmojiTexts(exportProject()), quality);
     hideJob();
     if (r.canceled) return;
     showDone(r.path, (performance.now() - t0) / 1000);
@@ -1636,7 +1636,7 @@ function showDone(file, secs) {
 async function exportFrameAtCursor() {
   try {
     showJob('Guardando fotograma…');
-    const r = await caplis.exportFrame(exportProject(), playT);
+    const r = await caplis.exportFrame(bakeEmojiTexts(exportProject()), playT);
     hideJob();
     if (r && r.path) toast('Fotograma guardado: ' + r.path.split(/[\\/]/).pop(), { link: r.path });
   } catch (e) { hideJob(); toast('No se pudo guardar el fotograma: ' + cleanErr(e), { err: true }); }
@@ -2076,6 +2076,45 @@ function renderTextLayer() {
 const pipEls = new Map();
 // libass toma el tamaño de letra como la altura total de la fuente (ascenso + descenso); CSS, como el «em».
 // En Arial eso es 1,117: sin corregirlo, la vista previa salía un 10 % más grande que el MP4.
+// Textos con emoji → imagen PNG dibujada aquí (el navegador pinta los emojis en color; libass no).
+// Mismo tamaño, contorno, caja y reparto de líneas que el texto normal del MP4.
+const EMOJI = /\p{Extended_Pictographic}/u;
+function textToPng(t, W, H) {
+  const size = Math.round((t.size || 72) * H / 1080), fk = fontK(t.font), box = t.box && t.box !== 'none';
+  const bord = box ? Math.max(6, Math.round(size * 0.22)) : Math.max(2, Math.round(size * 0.05));
+  const cv = document.createElement('canvas'), cx = cv.getContext('2d');
+  const font = `${t.italic ? 'italic ' : ''}${t.bold === false || t.italic ? 400 : 700} ${size * fk}px '${t.font || 'Arial'}', Arial, 'Segoe UI Emoji', sans-serif`;
+  cx.font = font;
+  const maxW = W - 80, lines = [];
+  for (const para of String(t.text ?? '').split('\n')) {
+    const words = para.split(/\s+/).filter(Boolean), total = cx.measureText(words.join(' ')).width;
+    if (t.wrap || total <= maxW || words.length < 2) { lines.push(words.join(' ')); continue; }
+    const target = total / Math.ceil(total / maxW); let cur = '';
+    for (const w of words) { const nx = cur ? cur + ' ' + w : w; if (cur && cx.measureText(nx).width > target * 1.08) { lines.push(cur); cur = w; } else cur = nx; }
+    if (cur) lines.push(cur);
+  }
+  const lw = lines.map((l) => cx.measureText(l).width), pad = bord * 2 + (t.glow ? Math.round(size * 0.3) : 0);
+  cv.width = Math.ceil(Math.max(...lw, 1) + pad * 2); cv.height = Math.ceil(lines.length * size + pad * 2);
+  cx.font = font; cx.textBaseline = 'middle'; cx.lineJoin = 'round';
+  const al = t.align === 'left' ? 'left' : t.align === 'right' ? 'right' : 'center'; cx.textAlign = al;
+  const ax = al === 'left' ? pad : al === 'right' ? cv.width - pad : cv.width / 2;
+  lines.forEach((l, i) => {
+    const y = pad + size * (i + 0.5);
+    if (box) { cx.fillStyle = '#' + t.box; const x0 = al === 'left' ? ax : al === 'right' ? ax - lw[i] : ax - lw[i] / 2; cx.fillRect(x0 - bord, y - size / 2 - bord / 2, lw[i] + bord * 2, size + bord); }
+    else {
+      if (t.glow) { cx.save(); cx.shadowColor = '#' + (t.outline || '000000'); cx.shadowBlur = size * 0.3; cx.fillStyle = '#' + (t.outline || '000000'); cx.fillText(l, ax, y); cx.restore(); }
+      cx.strokeStyle = '#' + (t.outline || '000000'); cx.lineWidth = bord * 2; cx.strokeText(l, ax, y);
+    }
+    cx.fillStyle = '#' + (t.color || 'ffffff'); cx.fillText(l, ax, y);
+  });
+  const wf = cv.width / W, x = t.x ?? 0.5;
+  return { png: cv.toDataURL('image/png'), pngW: wf, pngX: al === 'left' ? x + wf / 2 - pad / W : al === 'right' ? x - wf / 2 + pad / W : x };
+}
+function bakeEmojiTexts(p) {
+  const W = (p.settings || state.settings).width, H = (p.settings || state.settings).height;
+  p.texts = (p.texts || []).map((t) => (!t.img && !t.hidden && EMOJI.test(t.text || '') ? { ...t, ...textToPng(t, W, H) } : t));
+  return p;
+}
 const fontKCache = {};
 function fontK(f) {
   f = f || 'Arial'; if (fontKCache[f]) return fontKCache[f];
@@ -2956,7 +2995,7 @@ function initPublishPanel() {
     if (!state.video.length) { toast('No hay nada que publicar todavía.', { err: true }); return; }
     pause(); showJob('Creando paquete de subida…', true);
     try {
-      const r = await caplis.publishPackage(exportProjectState(), $('#pubWithVideo').checked, false);
+      const r = await caplis.publishPackage(bakeEmojiTexts(exportProjectState()), $('#pubWithVideo').checked, false);
       hideJob(); if (r.canceled) return;
       toast('Paquete de subida listo: ' + r.carpeta, { link: r.descripcion || r.carpeta, ms: 10000 });
     } catch (e) { hideJob(); toast(/SIGKILL|abort/i.test(cleanErr(e)) ? 'Cancelado.' : 'Error: ' + cleanErr(e), { err: !/SIGKILL|abort/i.test(cleanErr(e)) }); }
@@ -3149,7 +3188,7 @@ function wire() {
   initBridge();
   showHome();
   // Gancho para pruebas automáticas (scripts/ y el conector): no lo usa la interfaz.
-  window.__noct = { addImageOverlay, followReorder, setClipSpeed, rippleAfterTrim, rippleCut, cutCaptionLine, splitScenes, copySelected, pasteClip, state, relinkMissing, quickFromFiles, quickCreate, importFiles, appendMedia, seek, splitAtPlayhead, showHome, showEditor, openTab, renderAll, select, removeSilences, detachAudio, freezeFrame, duplicateSelected, clipDur, totalDur, exportProject: () => exportProject(), get playT() { return playT; } };
+  window.__noct = { addImageOverlay, bakeEmojiTexts, followReorder, setClipSpeed, rippleAfterTrim, rippleCut, cutCaptionLine, splitScenes, copySelected, pasteClip, state, relinkMissing, quickFromFiles, quickCreate, importFiles, appendMedia, seek, splitAtPlayhead, showHome, showEditor, openTab, renderAll, select, removeSilences, detachAudio, freezeFrame, duplicateSelected, clipDur, totalDur, exportProject: () => exportProject(), get playT() { return playT; } };
   await initEnhancePanel().catch(() => {});
   await initTtsPanel().catch((e) => toast('Narración: ' + e.message, { err: true }));
 })();
