@@ -66,7 +66,7 @@ contextBridge.exposeInMainWorld('caplis', {
   audioRemoveRoot: (d) => ipcRenderer.invoke('audiolib:removeRoot', d),
   audioUsage: () => ipcRenderer.invoke('audiolib:usage'),
   audioUrl: (p) => ipcRenderer.invoke('audiolib:url', p),
-  saveText: (text, name) => ipcRenderer.invoke('text:save', { text, name }),
+  saveText: (text, name, srt) => ipcRenderer.invoke('text:save', { text, name, srt }),
   // Carrusel y publicación (mismas operaciones que el conector)
   applyOps: (project, ops) => ipcRenderer.invoke('ops:apply', { project, ops }),
   carouselMeta: () => ipcRenderer.invoke('carousel:meta'),

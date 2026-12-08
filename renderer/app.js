@@ -196,7 +196,8 @@ function renderHeads() {
   const main = document.createElement('div'); main.className = 'tl-head main'; main.innerHTML = `${icon('media')}<span>Vídeo</span>`; h.append(main);
   state.audioLanes.forEach((lane, i) => {
     const d = document.createElement('div'); d.className = 'tl-head';
-    d.innerHTML = `${icon('sound')}<span>Audio ${i + 1}</span>`;
+    const roles = lane.map(roleOf); const only = roles.length && roles.every((r) => r === roles[0]) ? roles[0] : null;
+    d.innerHTML = `${icon(only === 'voice' ? 'mic' : 'sound')}<span>${only ? { voice: 'Voz', music: 'Música', sfx: 'Efectos' }[only] : 'Audio ' + (i + 1)}</span>`;
     h.append(d);
   });
 }
@@ -485,7 +486,7 @@ function renderInspector() {
     <div class="group">
       <div class="lbl">Efectos del clip</div>
       <div class="fx-summary">${fxSummary(c.fx)}</div>
-      <button id="insFx" class="ghost small wide">${icon('fx')} Editar look y movimiento</button>
+      <button id="insFx" class="ghost small wide">${icon('fx')} Color y movimiento</button>
     </div>` : `<div class="group">
       <div class="lbl">Efecto de sonido</div>
       <select id="insAfx" style="width:100%">${Object.entries((CAT && CAT.audioFx) || { none: 'Sin efecto' }).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('')}</select>
@@ -927,6 +928,15 @@ async function removeSilences(kind, c, lane) {
   renderAll(); snapshot();
   toast(`Quitados ${removed.toFixed(1)} s de silencio en ${keep.length - 1 || 1} cortes. Ctrl+Z para deshacer.`);
 }
+// Q / W: quitar del clip bajo el cursor todo lo de antes (Q) o lo de después (W), sin dejar hueco
+function trimToCursor(side) {
+  const it = videoLayout().items.find((x) => playT > x.start + 0.05 && playT < x.start + x.d - 0.05);
+  if (!it) { toast('Pon el cursor dentro de un clip de vídeo.'); return; }
+  const c = it.c, cs = c.speed || 1, off = (playT - it.start) * cs;
+  if (side === 'start') { c.in += off; seek(it.start); } else c.out = c.in + off;
+  state.sel = { kind: 'video', id: c.id };
+  renderAll(); snapshot();
+}
 // Si el vídeo se ha acortado, la música de fondo que sobresale termina con él (con un fundido)
 function fitMusicToVideo() {
   const end = videoDur(); if (!(end > 0)) return;
@@ -997,7 +1007,7 @@ function clipContextMenu(e, clip, kind, lane) {
     if (m.hasAudio) items.push({ label: 'Separar audio', action: () => detachAudio(clip), disabled: !!clip.muted, title: clip.muted ? 'El clip ya está en silencio' : 'Pasa el sonido a una pista de audio' });
     if (m.hasAudio) items.push({ label: 'Quitar silencios (cortes automáticos)', action: () => removeSilences('video', clip) });
     if (m.kind === 'video') items.push({ label: 'Congelar imagen aquí (2 s)', action: () => { seek(tAt); freezeFrame(); } });
-    items.push({ label: 'Look, color y movimiento…', action: () => { openTab('fx'); renderFxPanel(); } });
+    items.push({ label: 'Color y movimiento…', action: () => { openTab('fx'); renderFxPanel(); } });
   } else if (kind === 'audio') {
     const role = roleOf(clip);
     items.push({ label: 'Tipo', row: [['voice', 'Voz'], ['music', 'Música'], ['sfx', 'Efecto']].map(([v, l]) => ({ label: l, on: role === v, action: () => { clip.role = v; if (v === 'music' && clip.ducking == null) clip.ducking = true; renderTracks(); renderInspector(); snapshot(); } })) });
@@ -1796,7 +1806,7 @@ function refreshSubSources() {
   state.video.forEach((c) => { if (c.audioOverride && state.media[c.audioOverride]) voices.push({ id: c.audioOverride, name: state.media[c.audioOverride].name, voice: true }); const m = state.media[c.mediaId]; if (m && m.hasAudio) voices.push({ id: c.mediaId, name: m.name + ' (vídeo)' }); });
   voices.sort((a, b) => (b.voice ? 1 : 0) - (a.voice ? 1 : 0));
   const seen = new Set(); sel.innerHTML = '';
-  if (state.video.length) { const o = document.createElement('option'); o.value = '__mix__'; o.textContent = 'Todo el vídeo (lo que se oye) · recomendado'; sel.append(o); }
+  if (state.video.length) { const o = document.createElement('option'); o.value = '__mix__'; o.textContent = 'Todo el vídeo (recomendado)'; sel.append(o); }
   for (const v of voices) { if (seen.has(v.id)) continue; seen.add(v.id); const o = document.createElement('option'); o.value = v.id; o.textContent = v.name; sel.append(o); }
   $('#btnTranscribe').disabled = !voices.length; $('#btnTranscript').disabled = !voices.length;
   $('#subNote').textContent = voices.length ? 'La IA trabaja en tu PC; tarda más o menos lo que dura el audio.' : 'Añade un vídeo o una pista con voz para transcribir.';
@@ -1863,7 +1873,7 @@ async function runTranscript() {
     }
     const text = items.map((s) => s.text.trim()).join(' ').replace(/\s+/g, ' ').trim();
     try { await navigator.clipboard.writeText(text); } catch {}
-    const r = await caplis.saveText(text, (state.name || 'transcripcion').slice(0, 40));
+    const r = await caplis.saveText(text, (state.name || 'transcripcion').slice(0, 40), items.map((s) => ({ start: s.start, end: s.end, text: s.text.trim() })));
     if (r && r.path) toast('Texto guardado y copiado al portapapeles.', { link: r.path });
     else toast('Texto copiado al portapapeles (' + text.length + ' caracteres).');
   } catch (e) { hideJob(); toast('Error al transcribir: ' + e.message, { err: true }); }
@@ -2707,6 +2717,8 @@ function wire() {
     if ((e.code === 'Space' || k === 'k') && REC.rec) { e.preventDefault(); REC.rec.stop(); }
     else if (e.code === 'Space' || k === 'k') { e.preventDefault(); togglePlay(); }
     else if (k === 's') splitAtPlayhead();
+    else if (k === 'q') trimToCursor('start');
+    else if (k === 'w') trimToCursor('end');
     else if (k === 'f') caplis.winFullscreen();
     else if (k === 'm') setPreviewMute(!previewMuted);
     else if (k === 'j') seek(playT - 5);

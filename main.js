@@ -204,14 +204,14 @@ ipcMain.handle('subs:transcribe', async (_e, { file, model, lang, project }) => 
   return subtitles.transcribe(file, { model, lang, onProgress: (p) => send('job:progress', { kind: 'subs', p, label: 'Transcribiendo' }) });
 });
 
-ipcMain.handle('text:save', async (_e, { text, name }) => {
+ipcMain.handle('text:save', async (_e, { text, name, srt }) => {
   const r = await dialog.showSaveDialog(win, {
     title: 'Guardar transcripción',
-    defaultPath: path.join(app.getPath('documents'), (name || 'transcripcion') + '.txt'),
-    filters: [{ name: 'Texto', extensions: ['txt'] }, { name: 'Subtítulos SRT', extensions: ['srt'] }],
+    defaultPath: path.join(app.getPath('documents'), (name || 'transcripcion') + (srt ? '.srt' : '.txt')),
+    filters: srt ? [{ name: 'Subtítulos SRT (YouTube, otros editores)', extensions: ['srt'] }, { name: 'Texto', extensions: ['txt'] }] : [{ name: 'Texto', extensions: ['txt'] }, { name: 'Subtítulos SRT', extensions: ['srt'] }],
   });
   if (r.canceled || !r.filePath) return { canceled: true };
-  fs.writeFileSync(r.filePath, text, 'utf8');
+  fs.writeFileSync(r.filePath, srt && /\.srt$/i.test(r.filePath) ? '\ufeff' + require('./lib/subtitles').toSrt(srt) : text, 'utf8');
   return { path: r.filePath };
 });
 
