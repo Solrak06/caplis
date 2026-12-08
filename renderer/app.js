@@ -1360,7 +1360,7 @@ function clipContextMenu(e, clip, kind, lane) {
   if (clipBoard) items.push({ label: 'Pegar en el cursor', kbd: 'Ctrl+V', action: pasteClip });
   if (kind === 'video') {
     items.push('-'); // grupos: tiempo · sonido · imagen y automático
-    if (state.video.indexOf(clip) > 0) items.push({ label: 'Transición', title: 'Cómo entra este clip después del anterior', row: [['', 'Corte'], ['fade', 'Fundido'], ['smoothleft', 'Empuje'], ['zoomin', 'Zoom']].map(([v, l]) => ({ label: l, on: ((clip.transition && clip.transition.type) || '') === v || (v === 'fade' && clip.transition && clip.transition.type === 'crossfade'), action: () => setTransition(clip, v) })) });
+    if (state.video.indexOf(clip) > 0) items.push({ label: 'Transición', title: 'Cómo entra este clip después del anterior', row: [['', 'Corte'], ['fade', 'Fundido'], ['smoothleft', 'Empuje'], ['fadeblack', 'A negro']].map(([v, l]) => ({ label: l, on: ((clip.transition && clip.transition.type) || '') === v || (v === 'fade' && clip.transition && clip.transition.type === 'crossfade'), action: () => setTransition(clip, v) })) });
     items.push({ label: 'Velocidad', row: [0.5, 1, 1.5, 2, 3].map((v) => ({ label: v + '×', on: (clip.speed || 1) === v, action: () => setClipSpeed(clip, v) })) });
     if (m.kind === 'video') items.push({ label: 'Cámara lenta aquí (1 s)', action: () => slowHere(clip, tAt), title: 'Ralentiza a la mitad el segundo que empieza en el cursor' });
     if (m.kind === 'video') items.push({ label: 'Congelar imagen aquí (2 s)', action: () => { seek(tAt); freezeFrame(); } });
