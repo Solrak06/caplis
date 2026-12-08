@@ -509,7 +509,12 @@ document.addEventListener('click', (e) => {
 document.addEventListener('click', (e) => {
   const v = e.target && e.target.closest && e.target.closest('.row .val'); if (!v || v.querySelector('input')) return;
   const r = v.previousElementSibling; if (!r || r.type !== 'range') return;
-  const pct = /%/.test(v.textContent), k = pct ? 100 : 1, old = v.textContent;
+  if (/^\s*([ID]\s|Centro)/.test(v.textContent)) return; // panorama (I/D): mejor con el deslizador
+  // escala de lo que se ve: «20%», «+20» (Brillo) o «1.50×»; se deduce comparando el número con el deslizador
+  const shown = parseFloat(v.textContent.replace(',', '.').replace(/[^\d.+-]/g, '')), rv = +r.value;
+  let k = /%/.test(v.textContent) ? 100 : 1;
+  if (rv && isFinite(shown) && shown) k = Math.abs(shown / rv) > 10 ? 100 : 1; else if (+r.max <= 1 && +r.min >= -1) k = 100;
+  const old = v.textContent;
   const inp = document.createElement('input'); inp.type = 'number'; inp.className = 'val-edit'; inp.step = 'any';
   inp.value = Math.round(+r.value * k * 100) / 100; v.textContent = ''; v.append(inp); inp.focus(); inp.select();
   const done = (ok) => { const x = parseFloat(String(inp.value).replace(',', '.')); v.textContent = old; if (ok && isFinite(x)) { r.value = Math.min(+r.max, Math.max(+r.min, x / k)); r.dispatchEvent(new Event('input', { bubbles: true })); r.dispatchEvent(new Event('change', { bubbles: true })); } };
@@ -2211,7 +2216,7 @@ function addText(tpl = 'simple') {
   const p = TEMPLATES[tpl] || TEMPLATES.simple || { text: 'Texto', size: 64, x: 0.5, y: 0.5, color: 'ffffff', outline: '000000', anim: 'fade', dur: 3 };
   // en el cursor; si está al final (o pasado), dentro del vídeo, para que se vea
   const atEnd = state.video.length && videoDur() > 0.5 && playT > videoDur() - 0.5;
-  const tot = totalDur(), start = Math.round((tot > 0.5 && playT > tot - 0.5 ? Math.max(0, tot - p.dur) : playT) * 10) / 10;
+  const tot = atEnd ? videoDur() : totalDur(), start = Math.round((tot > 0.5 && playT > tot - 0.5 ? Math.max(0, tot - p.dur) : playT) * 10) / 10;
   const t = { id: uid(), text: p.text, start, end: start + p.dur, x: p.x, y: p.y, size: p.size, color: p.color, outline: p.outline, anim: p.anim, italic: !!p.italic };
   for (const k of ['font', 'box', 'glow']) if (p[k] != null) t[k] = p[k];
   keepInFrame(t);
@@ -2236,7 +2241,7 @@ function warnPastEnd(t) {
   const vd = videoDur(), over = t.end - vd;
   if (!state.video.length || vd <= 0 || over < 0.15) { if (pastEndWarned.startsWith(t.id)) pastEndWarned = ''; return; }
   const key = t.id + ':' + t.end.toFixed(1); if (pastEndWarned === key) return; pastEndWarned = key;
-  toast(`El vídeo acaba en ${fmtShort(vd)}: ${t.start >= vd ? 'este texto no se verá' : 'el final de este texto no se verá'}.`, { action: { label: `Alargar el vídeo ${over.toFixed(1)} s (última imagen quieta)`, fn: async () => { await holdLastFrame(+over.toFixed(1)); renderTextLayer(); } } });
+  toast(`El vídeo acaba en ${fmtShort(vd)}: ${t.start >= vd ? 'este texto no se verá' : 'el final de este texto no se verá'}.`, { action: { label: `Alargar el vídeo ${(Math.ceil(over * 10) / 10).toFixed(1)} s (última imagen quieta)`, fn: async () => { await holdLastFrame(Math.ceil(over * 10) / 10); renderTextLayer(); } } });
 }
 function selectText(id) {
   selText = id; const t = currentText(); if (!t) return;
@@ -3084,7 +3089,7 @@ async function quickFromFiles(paths) {
   else {
     // todos con la misma forma: ofrecer igualmente la otra más usada (p. ej. pasar a vertical para TikTok)
     const other = chosenAspect === '1920x1080' ? '1080x1920' : chosenAspect === '1080x1920' ? '1920x1080' : null;
-    if (other) toast(`${base} Pulsa Espacio para verlo.`, { action: { label: other === '1080x1920' ? 'Hacerlo vertical (TikTok, Reels)' : 'Hacerlo horizontal (YouTube)', fn: () => { setAspect(other); renderInspector(); } }, ms: 10000 });
+    if (other && nv) toast(`${base} Pulsa Espacio para verlo.`, { action: { label: other === '1080x1920' ? 'Hacerlo vertical (TikTok, Reels)' : 'Hacerlo horizontal (YouTube)', fn: () => { setAspect(other); renderInspector(); } }, ms: 10000 });
     else toast(base + ' Pulsa Espacio para verlo.');
   }
 }
