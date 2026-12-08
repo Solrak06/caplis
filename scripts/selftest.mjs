@@ -133,6 +133,13 @@ spawnSync(process.env.CAPLIS_FFMPEG || 'ffmpeg', ['-v', 'error', '-y', '-display
 const rp = await ffm.probe(tmpRot);
 ok(rp.width === 180 && rp.height === 320, `vídeo girado leído en vertical (${rp.width}x${rp.height})`);
 try { fsx.unlinkSync(tmpRot); fsx.unlinkSync(tmpRaw); } catch {}
+// 10) cambios de plano: rojo 2 s → azul 2 s → verde 2 s
+const tmpSc = path.join(os.tmpdir(), 'noct-scenes-test.mp4');
+spawnSync(process.env.CAPLIS_FFMPEG || 'ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'color=red:s=320x180:d=2:r=25', '-f', 'lavfi', '-i', 'color=blue:s=320x180:d=2:r=25', '-f', 'lavfi', '-i', 'color=green:s=320x180:d=2:r=25',
+  '-filter_complex', '[0:v][1:v][2:v]concat=n=3:v=1:a=0', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', tmpSc]);
+const sc = await require(path.join(root, 'lib', 'scenes.js')).scenes(tmpSc);
+ok(sc.length === 2 && Math.abs(sc[0] - 2) < 0.05 && Math.abs(sc[1] - 4) < 0.05, `cambios de plano detectados (${sc.join(', ')})`);
+try { fsx.unlinkSync(tmpSc); } catch {}
 
 console.log('\n' + (fail ? `FALLOS: ${fail}` : 'TODO OK'));
 process.exit(fail ? 1 : 0);

@@ -465,6 +465,7 @@ function renderInspector() {
         ${!isV ? '<button data-act="sil" title="Detecta las pausas y las corta solo">Quitar silencios</button>' : ''}
         ${isV && m.hasAudio && !c.muted ? '<button data-act="detach" title="Pasa el sonido a una pista de audio para moverlo o recortarlo aparte">Separar audio</button>' : ''}
         ${isV && m.kind === 'video' ? '<button data-act="freeze" title="Deja la imagen quieta 2 segundos en el cursor">Congelar imagen</button>' : ''}
+        ${isV && m.kind === 'video' && c.out - c.in > 10 ? `<button data-act="scenes" title="Corta el clip en cada cambio de plano">Dividir por escenas</button>` : ''}
         ${isV ? `<button data-act="rot" title="Gira el clip 90° (para vídeos grabados de lado)">Girar ↻${c.rotate ? ' (' + c.rotate + '°)' : ''}</button>` : ''}
         <button data-act="dup" title="Ctrl+D">Duplicar</button>
         ${!isV && role === 'voice' ? '<button data-act="enh" title="Quita ruido y eco de la voz">Mejorar voz</button>' : ''}
@@ -509,7 +510,7 @@ function renderInspector() {
     <div class="group hint">${icon('cut')} <span class="kbd">S</span> dividir · <span class="kbd">Supr</span> eliminar · clic derecho en el clip: más opciones</div>`;
   $$('.quick-acts [data-act]', box).forEach((b) => b.onclick = () => ({
     sil: () => removeSilences(isV ? 'video' : 'audio', c, state.sel && state.sel.lane),
-    detach: () => detachAudio(c), freeze: () => freezeFrame(), dup: () => duplicateSelected(), enh: () => openTab('enhance'), beat: () => cutsToBeat(c), rot: () => { c.rotate = ((c.rotate || 0) + 90) % 360 || undefined; renderAll(); setPlayhead(); snapshot(); }, loop: () => loopMusic(c, state.sel && state.sel.lane),
+    detach: () => detachAudio(c), freeze: () => freezeFrame(), dup: () => duplicateSelected(), enh: () => openTab('enhance'), beat: () => cutsToBeat(c), scenes: () => splitScenes(c), rot: () => { c.rotate = ((c.rotate || 0) + 90) % 360 || undefined; renderAll(); setPlayhead(); snapshot(); }, loop: () => loopMusic(c, state.sel && state.sel.lane),
   })[b.dataset.act]());
   const bind = (id, vid, fn, suf, live) => { const r = $('#' + id); if (!r) return; r.oninput = () => { fn(parseFloat(r.value)); $('#' + vid).textContent = suf(parseFloat(r.value)); renderTracks(); if (live) setPlayhead(); }; r.onchange = () => { renderRuler(); snapshot(); }; };
   bind('insVol', 'insVolV', (v) => c.volume = v, (v) => Math.round(v * 100) + '%', true);
@@ -909,6 +910,22 @@ function duplicateSelected() {
   else { const lane = state.audioLanes[s.lane]; const c = lane && lane.find((x) => x.id === s.id); if (!c) return; const n = { ...structuredClone(c), id: uid(), start: c.start + (c.out - c.in) }; const l = freeLaneAt(n.start, n.out - n.in); state.audioLanes[l].push(n); select('audio', n.id, l); }
   renderAll(); snapshot(); toast('Duplicado.');
 }
+// Dividir por escenas: corta el clip en cada cambio de plano (vídeos largos o ya montados)
+async function splitScenes(c) {
+  const m = state.media[c.mediaId]; if (!m || m.kind !== 'video') return;
+  const sp = c.speed || 1;
+  showJob('Buscando cambios de plano en ' + m.name + '…', false);
+  let times;
+  try { times = await caplis.scenes(m.path, c.in, c.out - c.in); } catch (e) { toast('No se pudieron buscar los cambios de plano: ' + cleanErr(e), { err: true }); return; } finally { hideJob(); }
+  times = times.filter((t) => t > c.in + 0.3 && t < c.out - 0.3);
+  if (!times.length) { toast('No se encontraron cambios de plano claros en este clip.'); return; }
+  const idx = state.video.indexOf(c); const parts = [];
+  let a = c.in;
+  for (const t of [...times, c.out]) { parts.push({ ...structuredClone(c), id: parts.length ? uid() : c.id, in: a, out: t, transition: parts.length ? null : c.transition }); a = t; }
+  state.video.splice(idx, 1, ...parts); void sp;
+  renderAll(); setPlayhead(); snapshot();
+  toast(`Dividido en ${parts.length} clips, uno por plano. Borra los que sobren con Supr.`);
+}
 // Copiar y pegar (Ctrl+C / Ctrl+V): el clip, texto o imagen seleccionado se pega en el cursor; sirve entre proyectos.
 let clipBoard = null;
 function copySelected() {
@@ -1071,6 +1088,7 @@ function clipContextMenu(e, clip, kind, lane) {
     if (m.hasAudio) items.push({ label: 'Separar audio', action: () => detachAudio(clip), disabled: !!clip.muted, title: clip.muted ? 'El clip ya está en silencio' : 'Pasa el sonido a una pista de audio' });
     if (m.hasAudio) items.push({ label: 'Quitar silencios (cortes automáticos)', action: () => removeSilences('video', clip) });
     if (m.kind === 'video') items.push({ label: 'Congelar imagen aquí (2 s)', action: () => { seek(tAt); freezeFrame(); } });
+    if (m.kind === 'video' && clip.out - clip.in > 3) items.push({ label: 'Dividir por escenas (cada cambio de plano)', action: () => splitScenes(clip) });
     items.push({ label: 'Color y movimiento…', action: () => { openTab('fx'); renderFxPanel(); } });
   } else if (kind === 'audio') {
     const role = roleOf(clip);
@@ -2920,7 +2938,7 @@ function wire() {
   initBridge();
   showHome();
   // Gancho para pruebas automáticas (scripts/ y el conector): no lo usa la interfaz.
-  window.__noct = { addImageOverlay, copySelected, pasteClip, state, relinkMissing, quickFromFiles, quickCreate, importFiles, appendMedia, seek, splitAtPlayhead, showHome, showEditor, openTab, renderAll, select, removeSilences, detachAudio, freezeFrame, duplicateSelected, clipDur, totalDur, exportProject: () => exportProject(), get playT() { return playT; } };
+  window.__noct = { addImageOverlay, splitScenes, copySelected, pasteClip, state, relinkMissing, quickFromFiles, quickCreate, importFiles, appendMedia, seek, splitAtPlayhead, showHome, showEditor, openTab, renderAll, select, removeSilences, detachAudio, freezeFrame, duplicateSelected, clipDur, totalDur, exportProject: () => exportProject(), get playT() { return playT; } };
   await initEnhancePanel().catch(() => {});
   await initTtsPanel().catch((e) => toast('Narración: ' + e.message, { err: true }));
 })();
