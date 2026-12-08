@@ -1572,7 +1572,7 @@ async function runTts() {
   const text = $('#ttsText').value.trim(); if (!text) { toast('Escribe el texto a narrar.', { err: true }); return; }
   const engine = $('#ttsEngine').value, voice = $('#ttsVoice').value, speed = +$('#ttsSpeed').value;
   try {
-    showJob('Generando narración…', false);
+    showJob('Generando narración…', true);
     const isVs = engine === 'voicestudio';
     let p = await caplis.ttsSpeak({ engine, voice, text, speed,
       takes: isVs ? +$('#ttsTakes').value : 1 });
@@ -1584,8 +1584,13 @@ async function runTts() {
     hideJob(); renderAll(); snapshot();
     const over = start + info.duration - videoDur();
     if (over > 0.3 && state.video.length) toast(`Narración añadida. Dura más que el vídeo: sobran ${over.toFixed(1).replace('.', ',')} s de voz al final.`, { action: { label: 'Alargar el vídeo hasta que acabe la voz', fn: () => holdLastFrame(over + 0.3) }, ms: 14000 });
-    else toast('Narración añadida en el cursor.', { link: p });
-  } catch (e) { hideJob(); toast('No se pudo crear la voz: ' + cleanErr(e), { err: true }); }
+    else {
+      // el sonido original del vídeo puede tapar la voz: se ofrece bajarlo de un clic
+      const loud = state.video.filter((c) => (state.media[c.mediaId] || {}).hasAudio && !c.muted && (c.volume ?? 1) > 0.35);
+      if (loud.length) toast('Narración añadida en el cursor. Si el sonido del vídeo tapa la voz, bájalo.', { action: { label: 'Bajar el sonido del vídeo al 30 %', fn: () => { loud.forEach((c) => { c.volume = 0.3; }); renderAll(); setPlayhead(); snapshot(); toast('Sonido del vídeo al 30 %. Ctrl+Z para deshacer.'); } }, ms: 12000 });
+      else toast('Narración añadida en el cursor.', { link: p });
+    }
+  } catch (e) { hideJob(); if (/Cancelado/.test(e.message)) toast('Narración cancelada.'); else toast('No se pudo crear la voz: ' + cleanErr(e), { err: true }); }
 }
 
 // ---------- Narrar yo: leer el guion tramo a tramo (como GrabarMiVoz) ----------

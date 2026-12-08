@@ -253,8 +253,11 @@ ipcMain.handle('narr:process', (_e, { project, plan }) => selfnarr.processTakes(
   (p, label) => send('job:progress', { kind: 'narr', p, label })));
 ipcMain.handle('narr:clone', (_e, { project, frag }) => selfnarr.cloneFragment(GENERATED(), project, frag,
   (p, label) => send('job:progress', { kind: 'narr', p, label })));
-ipcMain.handle('tts:speak', (_e, req) => tts.speak(req, path.join(GENERATED(), 'narraciones'),
-  (p, label) => send('job:progress', { kind: 'tts', p, label })));
+ipcMain.handle('tts:speak', async (_e, req) => { // se puede cancelar (la voz clonada tarda)
+  const ctrl = new AbortController(); currentJob = ctrl;
+  try { return await tts.speak(req, path.join(GENERATED(), 'narraciones'), (p, label) => send('job:progress', { kind: 'tts', p, label }), ctrl.signal); }
+  finally { currentJob = null; }
+});
 
 ipcMain.handle('export:run', async (_e, { project, quality }) => {
   const r = await dialog.showSaveDialog(win, {
