@@ -615,7 +615,7 @@ function renderInspector() {
       ${m.hasAudio || !isV ? `<label class="check"><input type="checkbox" id="insMute" ${c.muted ? 'checked' : ''}> Silenciar</label>` : ''}
     </div>
     ${isV ? `<div class="group">
-      ${m.kind === 'image' ? `<div class="row" title="Cuántos segundos se ve esta foto"><span>Duración</span><input type="number" id="insImgDur" min="0.5" max="60" step="0.5" value="${+clipDur(c).toFixed(1)}" style="width:72px"><span class="muted small">segundos</span></div>${state.video.filter((x) => (state.media[x.mediaId] || {}).kind === 'image').length > 1 ? '<div class="row"><span></span><button class="ghost small" id="insImgAll" title="Pone esta misma duración a todas las fotos del vídeo">Igual en todas las fotos</button></div>' : ''}` : `<div class="row"><span>Velocidad</span><input type="range" id="insSpeed" min="0.25" max="4" step="0.05" value="${c.speed || 1}"><span class="val" id="insSpeedV">${(c.speed || 1).toFixed(2).replace('.', ',')}×</span></div>`}
+      ${m.kind === 'image' ? `<div class="row" title="Cuántos segundos se ve esta foto"><span>Duración</span><input type="number" id="insImgDur" min="0.5" max="60" step="0.5" value="${+clipDur(c).toFixed(1)}" style="width:72px"><span class="muted small">segundos</span></div>${state.video.filter((x) => (state.media[x.mediaId] || {}).kind === 'image').length > 1 ? '<div class="row"><span></span><button class="ghost small" id="insImgAll" title="Pone esta misma duración a todas las fotos del vídeo">Esta duración en todas las fotos</button></div>' : ''}` : `<div class="row"><span>Velocidad</span><input type="range" id="insSpeed" min="0.25" max="4" step="0.05" value="${c.speed || 1}"><span class="val" id="insSpeedV">${(c.speed || 1).toFixed(2).replace('.', ',')}×</span></div>`}
       <div class="row" title="Acercar la imagen (por ejemplo a una cara o un detalle)"><span>Zoom</span><input type="range" id="insZoom" min="1" max="3" step="0.05" value="${c.zoom || 1}"><span class="val" id="insZoomV">${Math.round((c.zoom || 1) * 100)}%</span></div>
       ${(c.zoom || 1) > 1 ? `<div class="row" title="Hacia dónde se acerca"><span>↔ Centro</span><input type="range" id="insZoomX" min="0" max="1" step="0.01" value="${c.zoomX ?? 0.5}"><span class="val" id="insZoomXV">${Math.round((c.zoomX ?? 0.5) * 100)}%</span></div>
       <div class="row" title="Hacia dónde se acerca"><span>↕ Centro</span><input type="range" id="insZoomY" min="0" max="1" step="0.01" value="${c.zoomY ?? 0.5}"><span class="val" id="insZoomYV">${Math.round((c.zoomY ?? 0.5) * 100)}%</span></div>` : ''}
@@ -654,7 +654,7 @@ function renderInspector() {
     const setDur = (x, d) => speedRipple(x, () => { x.out = x.in + d * (x.speed || 1); });
     const val = () => Math.max(0.5, Math.min(60, parseFloat($('#insImgDur').value) || 4));
     $('#insImgDur').addEventListener('change', () => { const d = val(); $('#insImgDur').value = d; setDur(c, d); renderAll(); setPlayhead(); snapshot(); });
-    if ($('#insImgAll')) $('#insImgAll').onclick = () => { const d = val(), fotos = state.video.filter((x) => (state.media[x.mediaId] || {}).kind === 'image'); fotos.forEach((x) => setDur(x, d)); renderAll(); setPlayhead(); snapshot(); const ov = state.video.some((x, i) => i && x.transition && x.transition.type && x.transition.type !== 'none'); toast(`Las ${fotos.length} fotos duran ahora ${String(d).replace('.', ',')} s cada una${ov ? ` (el vídeo dura ${fmtT(videoDur())}: en cada fundido dos fotos se ven a la vez)` : ''}. Ctrl+Z para deshacer.`); };
+    if ($('#insImgAll')) $('#insImgAll').onclick = () => { const d = val(), fotos = state.video.filter((x) => (state.media[x.mediaId] || {}).kind === 'image'); fotos.forEach((x) => setDur(x, d)); renderAll(); setPlayhead(); snapshot(); const ov = state.video.some((x, i) => i && x.transition && x.transition.type && x.transition.type !== 'none'); toast(`Las ${fotos.length} fotos duran ahora ${String(d).replace('.', ',')} s cada una${ov ? `. El vídeo dura ${fmtLen(videoDur())} y no ${fmtLen(d * fotos.length)} porque, al fundirse, cada foto empieza a verse mientras se va la anterior` : ''}. Ctrl+Z para deshacer.`); };
   }
   if (isV && $('#insSpeed')) { let sp0 = c.speed || 1; $('#insSpeed').addEventListener('pointerdown', () => { sp0 = c.speed || 1; });
     $('#insSpeed').addEventListener('change', () => { const v = c.speed || 1; c.speed = sp0; speedRipple(c, () => { c.speed = v; }); sp0 = v; renderAll(); snapshot(); }); }
@@ -1402,9 +1402,9 @@ async function cutsToBeat(music) {
     if (best == null || Math.abs(best - end) < 0.01) continue;
     c.out = c.in + (best - it.start) * cs; moved++;
   }
-  fitMusicToVideo();
+  const musicOut0 = music.out; fitMusicToVideo(); const musicCut = Math.abs(music.out - musicOut0) > 0.05;
   renderAll(); snapshot();
-  toast(`Ritmo: ${Math.round(r.bpm)} golpes por minuto. ${moved ? `${moved} ${moved === 1 ? 'corte cuadrado' : 'cortes cuadrados'} con el golpe` : 'Los cortes ya caían en el golpe'}. Los golpes se ven en la línea de tiempo.`, { ms: 8000 });
+  toast(`Ritmo: ${Math.round(r.bpm)} golpes por minuto. ${moved ? `${moved === 1 ? 'Un clip ha cambiado de duración' : moved + ' clips han cambiado de duración'} para que el cambio caiga justo en un golpe` : 'Tus clips ya cambiaban justo en un golpe: no hacía falta moverlos'}. Los golpes son las rayitas de la línea de tiempo.${musicCut ? ` La música se ha ajustado al nuevo final (${fmtLen(videoDur())}) con fundido.` : ''}`, { ms: 10000 });
 }
 // Cámara lenta de un trozo: corta ~1 s del clip desde el cursor y lo pone a la mitad de velocidad (lo de detrás se mueve).
 function slowHere(c, tAt, secs = 1) {
@@ -2318,7 +2318,7 @@ async function endScreen(t, d) {
 let pastEndWarned = '', wantEndScreen = false;
 function warnPastEnd(t) {
   const vd = videoDur(), over = t.end - vd;
-  if (!state.video.length || vd <= 0 || over < 0.15) { if (pastEndWarned.startsWith(t.id)) pastEndWarned = ''; return; }
+  if (!state.video.length || vd <= 0 || over < 0.15) { if (pastEndWarned.startsWith(t.id)) { pastEndWarned = ''; const el = $('#toast'); if (el && el.textContent.startsWith('El vídeo acaba en')) el.classList.add('hidden'); } return; } // ya cabe: fuera el aviso viejo
   const key = t.id + ':' + t.end.toFixed(1); if (pastEndWarned === key) return; pastEndWarned = key;
   toast(`El vídeo acaba en ${fmtShort(vd)}: ${t.start >= vd ? 'este texto no se verá' : 'el final de este texto no se verá'}.`, { action: { label: `Alargar el vídeo ${(Math.ceil(over * 10) / 10).toFixed(1).replace('.', ',')} s (última imagen quieta)`, fn: async () => { await holdLastFrame(Math.ceil(over * 10) / 10); renderTextLayer(); } } });
 }
