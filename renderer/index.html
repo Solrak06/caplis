@@ -228,6 +228,7 @@
             <label class="field">Tamaño <input id="imSize" type="range" min="4" max="100" value="25"></label>
             <label class="field">Opacidad <input id="imOpacity" type="range" min="10" max="100" value="100"></label>
           </div>
+          <label class="check hidden" id="imKeyWrap" title="Si te grabaste delante de una tela o pared verde, la quita y se ve solo tu persona"><input id="imKey" type="checkbox"> Quitar fondo verde (croma)</label>
           <div class="row-actions">
             <button id="imDelete" class="ghost small"><svg class="ic"><use href="#i-trash"/></svg> Eliminar</button>
             <button id="imDone" class="primary small">Listo</button>
@@ -606,8 +607,8 @@
           <li><b>Corta.</b> Haz clic en la regla de tiempo para mover el cursor y pulsa <kbd>S</kbd> para dividir. Selecciona el trozo sobrante y pulsa <kbd>Supr</kbd>.</li>
           <li><b>Recorta y ordena.</b> Arrastra el borde de un clip para acortarlo; arrástralo entero para cambiarlo de sitio.</li>
           <li><b>Ajusta.</b> Clic en un clip → panel de la derecha: volumen, velocidad, color, movimiento y transición con el siguiente.</li>
-          <li><b>Decora.</b> Pestañas <i>Texto</i> (títulos e <i>imagen o vídeo encima</i>: tu logo, una pegatina o tu cámara), <i>Efectos</i> (looks e impactos), <i>Sonidos</i> (música y efectos de sonido).</li>
-          <li><b>Automático.</b> <i>Subtítulos</i> los escribe solos escuchando el audio (estilo «Resaltar palabra» para Reels); <i>Narrar</i> convierte texto en voz; <i>Mejorar</i> limpia el ruido de una voz. En un clip: <i>Quitar silencios</i>, <i>Dividir por escenas</i>; en una música: <i>Cortes al ritmo</i>.</li>
+          <li><b>Decora.</b> Pestañas <i>Texto</i> (títulos con emojis en color e <i>imagen o vídeo encima</i>: tu logo, una pegatina o tu cámara), <i>Efectos</i> (looks e impactos), <i>Sonidos</i> (música y efectos de sonido).</li>
+          <li><b>Automático.</b> <i>Subtítulos</i> los escribe solos escuchando el audio (estilo «Resaltar palabra» para Reels) y <i>Quitar muletillas</i> corta los «eh», «em»; <i>Narrar</i> convierte texto en voz; <i>Mejorar</i> limpia el ruido de una voz. En un clip: <i>Quitar silencios</i>, <i>Dividir por escenas</i>; en una música: <i>Cortes al ritmo</i>.</li>
           <li><b>Vertical.</b> Si un vídeo horizontal no llena el Reel, en Proyecto elige <i>Desenfoque</i> (se ve entero con fondo difuminado) o <i>Llenar</i>.</li>
           <li><b>Descarga.</b> Botón <i>Descargar MP4</i> (abajo a la derecha). Lo que ves en la vista previa es lo que sale.</li>
         </ol>

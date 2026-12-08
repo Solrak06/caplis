@@ -43,6 +43,7 @@ Pulsa **F1** dentro del programa para ver la guía y todos los atajos.
 - **Imagen o vídeo encima**: logo, marca de agua o pegatina (un PNG se coloca solo en la esquina todo el vídeo), o tu cámara/una reacción en pequeño, con su sonido en una pista aparte.
 - **Quitar muletillas**: en Subtítulos, un botón escucha el montaje y corta los «eh», «em», «mmm» sin dejar huecos.
 - **Edición por texto**: en la lista de subtítulos, ✂ quita esa frase del vídeo. Al borrar, recortar o quitar silencios, subtítulos, voces y textos se mueven con el vídeo.
+- **Emojis en color** en los textos (fila de emojis en el editor), igual en la vista previa que en el MP4.
 - **Dividir por escenas**, **zoom** fijo por clip, **copiar y pegar** clips (también entre proyectos).
 - **Encuadre «Desenfoque»**: un vídeo horizontal en un Reel se ve entero con su propio fondo difuminado.
 - **Cortes al ritmo** de la música, **repetir música** hasta el final y bajarla sola cuando hablas.

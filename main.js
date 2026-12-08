@@ -202,10 +202,13 @@ ipcMain.handle('subs:transcribe', async (_e, { file, model, lang, project, maxch
   if (project) { // todo el montaje: primero su sonido, con los tiempos de la línea de tiempo
     const wav = path.join(CACHE(), `montaje-${Date.now()}.wav`);
     await renderLib.renderAudioMix(project, wav, (p) => send('job:progress', { kind: 'subs', p: p * 0.15, label: 'Preparando el audio del montaje' }));
-    try { return await subtitles.transcribe(wav, { model, lang, maxchars, prompt, onProgress: (p) => send('job:progress', { kind: 'subs', p: 0.15 + p * 0.85, label: 'Transcribiendo' }) }); }
-    finally { try { fs.unlinkSync(wav); } catch {} }
+    const ctrl = new AbortController(); currentJob = ctrl;
+    try { return await subtitles.transcribe(wav, { model, lang, maxchars, prompt, signal: ctrl.signal, onProgress: (p, label) => send('job:progress', { kind: 'subs', p: 0.15 + p * 0.85, label: label || 'Escuchando y escribiendo' }) }); }
+    finally { currentJob = null; try { fs.unlinkSync(wav); } catch {} }
   }
-  return subtitles.transcribe(file, { model, lang, maxchars, onProgress: (p) => send('job:progress', { kind: 'subs', p, label: 'Transcribiendo' }) });
+  const ctrl = new AbortController(); currentJob = ctrl;
+  try { return await subtitles.transcribe(file, { model, lang, maxchars, signal: ctrl.signal, onProgress: (p, label) => send('job:progress', { kind: 'subs', p, label: label || 'Escuchando y escribiendo' }) }); }
+  finally { currentJob = null; }
 });
 
 ipcMain.handle('text:save', async (_e, { text, name, srt }) => {

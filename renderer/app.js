@@ -271,10 +271,13 @@ function makeOverlayEl(item, kind) {
     const left = h.classList.contains('l'), x0 = e.clientX, s0 = item.start, e0 = item.end;
     const move = (ev) => {
       const d = (ev.clientX - x0) / PPS;
-      if (left) item.start = clamp(snapTime(s0 + d), 0, e0 - 0.2); else item.end = Math.max(s0 + 0.2, snapTime(e0 + d));
+      // un vídeo encima recortado por delante empieza más adentro (in), y no se alarga más allá de lo que dura
+      const vm = item.img && (state.media[item.img] || {}).kind === 'video' ? state.media[item.img] : null, in0 = item._in0 ?? (item._in0 = item.in || 0);
+      if (left) { let ns = clamp(snapTime(s0 + d), 0, e0 - 0.2); if (vm) { ns = Math.max(ns, s0 - in0); item.in = in0 + (ns - s0); } item.start = ns; }
+      else { let ne = Math.max(s0 + 0.2, snapTime(e0 + d)); if (vm && vm.duration) ne = Math.min(ne, item.start + vm.duration - (item.in || 0)); item.end = ne; }
       renderTracks(); renderTextLayer();
     };
-    const up = () => { document.removeEventListener('mousemove', move); document.removeEventListener('mouseup', up); snapshot(); selectText(item.id); renderHeads(); renderTracks(); };
+    const up = () => { document.removeEventListener('mousemove', move); document.removeEventListener('mouseup', up); delete item._in0; snapshot(); selectText(item.id); renderHeads(); renderTracks(); };
     document.addEventListener('mousemove', move); document.addEventListener('mouseup', up);
   }));
   el.addEventListener('mousedown', (e) => {
@@ -1091,7 +1094,7 @@ function rippleCut(t0, t1) {
   if (state.captions && state.captions.items) {
     state.captions.items = state.captions.items.filter((c) => !(c.start >= t0 - 0.02 && c.end <= t1 + 0.02)).map((c) => ({ ...c, start: shift(c.start), end: shift(c.end), words: c.words && c.words.map((w) => ({ ...w, s: shift(w.s), e: shift(w.e) })) })).filter((c) => c.end - c.start > 0.05);
   }
-  for (const t of state.texts || []) { if (t.clip) continue; /* los pegados a un plano ya lo siguen (followClips) */ const len = t.end - t.start; t.start = shift(t.start); t.end = Math.max(t.start + Math.min(len, 0.5), shift(t.end)); }
+  for (const t of state.texts || []) { if (t.clip) continue; /* los pegados a un plano ya lo siguen (followClips) */ if (t.img && t.start > t0 && t.start < t1) t.in = (t.in || 0) + (t1 - t.start); /* vídeo encima: se salta lo cortado */ const len = t.end - t.start; t.start = shift(t.start); t.end = Math.max(t.start + Math.min(len, 0.5), shift(t.end)); }
   for (const f of state.fx || []) f.start = shift(f.start);
   if (state.beats) state.beats = null;
   fitMusicToVideo();
@@ -1577,10 +1580,13 @@ function initNarrYo() {
 function showJob(label, cancelable) { jobT0 = 0; jobLastP = 0; $('#jobLabel').textContent = label; $('#jobBar').style.width = '0%'; $('#jobCancel').classList.toggle('hidden', !cancelable); $('#job').classList.remove('hidden'); }
 function hideJob() { $('#job').classList.add('hidden'); }
 let jobT0 = 0, jobLastP = 0;
+let jobLabelNow = '';
 caplis.onProgress((d) => {
-  if (d.p < jobLastP || !jobT0) jobT0 = performance.now(); jobLastP = d.p;
+  if (d.p < jobLastP || !jobT0 || (d.label && d.label !== jobLabelNow)) { jobT0 = performance.now(); jobLastP = d.p; } // fase nueva: el cálculo de lo que queda empieza de cero
+  if (d.label) jobLabelNow = d.label;
+  const p0 = jobLastP; jobLastP = Math.max(jobLastP, d.p);
   $('#jobBar').style.width = Math.round(d.p * 100) + '%';
-  const el = (performance.now() - jobT0) / 1000, eta = d.p > 0.04 && el > 2 ? el * (1 - d.p) / d.p : null;
+  const el = (performance.now() - jobT0) / 1000, eta = d.p > 0.04 && el > 2 && d.p > p0 ? el * (1 - d.p) / d.p : null;
   if (d.label) $('#jobLabel').textContent = d.label + ` · ${Math.round(d.p * 100)}%` + (eta != null && d.p < 0.99 ? ` · quedan ~${eta < 60 ? Math.ceil(eta) + ' s' : Math.ceil(eta / 60) + ' min'}` : '');
 });
 
@@ -1957,6 +1963,7 @@ function fillImgEditor(t) {
   const mm = state.media[t.img] || {}; $('#imName').textContent = (mm.kind === 'video' ? '🎥 ' : '') + (mm.name || 'Imagen');
   $('#imStart').value = t.start.toFixed(1); $('#imDur').value = (t.end - t.start).toFixed(1);
   $('#imSize').value = Math.round((t.w ?? 0.25) * 100); $('#imOpacity').value = Math.round((t.opacity ?? 1) * 100);
+  $('#imKeyWrap').classList.toggle('hidden', mm.kind !== 'video'); $('#imKey').checked = !!t.key;
   $$('#imPos button').forEach((b) => b.classList.toggle('on', Math.abs(+b.dataset.x - (t.x ?? 0.5)) < 0.04 && Math.abs(+b.dataset.y - (t.y ?? 0.5)) < 0.04));
 }
 function initImgEditor() {
@@ -1964,8 +1971,9 @@ function initImgEditor() {
   const upd = (snap) => { const t = currentText(); if (!t || !t.img) return;
     const s = Math.max(0, parseFloat($('#imStart').value.replace(',', '.')) || 0), d = Math.max(0.3, parseFloat($('#imDur').value.replace(',', '.')) || 3);
     t.start = s; t.end = s + d; t.w = +$('#imSize').value / 100; t.opacity = +$('#imOpacity').value / 100;
+    if ($('#imKey').checked) t.key = '00ff00'; else delete t.key;
     renderTextLayer(); renderTracks(); renderTextList(); if (snap) snapshot(); };
-  ['imStart', 'imDur', 'imSize', 'imOpacity'].forEach((id) => { $('#' + id).addEventListener('input', () => upd(false)); $('#' + id).addEventListener('change', () => upd(true)); });
+  ['imStart', 'imDur', 'imSize', 'imOpacity', 'imKey'].forEach((id) => { $('#' + id).addEventListener('input', () => upd(false)); $('#' + id).addEventListener('change', () => upd(true)); });
   $$('#imPos button').forEach((b) => b.onclick = () => { const t = currentText(); if (!t) return; t.x = +b.dataset.x; t.y = +b.dataset.y; fillImgEditor(t); renderTextLayer(); snapshot(); });
   $('#imAtCursor').onclick = (e) => { e.preventDefault(); const t = currentText(); if (!t) return; const d = t.end - t.start; t.start = Math.round(playT * 10) / 10; t.end = t.start + d; fillImgEditor(t); renderTracks(); renderTextLayer(); snapshot(); };
   $('#imAll').onclick = (e) => { e.preventDefault(); const t = currentText(); if (!t) return; t.start = 0; t.end = Math.max(0.5, videoDur()); fillImgEditor(t); renderTracks(); renderTextLayer(); snapshot(); };
@@ -2087,9 +2095,10 @@ const pipEls = new Map();
 // Textos con emoji → imagen PNG dibujada aquí (el navegador pinta los emojis en color; libass no).
 // Mismo tamaño, contorno, caja y reparto de líneas que el texto normal del MP4.
 const EMOJI = /\p{Extended_Pictographic}/u;
+const hexA = (hex, a) => { const h = String(hex || '000000').replace('#', ''); return `rgba(${parseInt(h.slice(0, 2), 16)},${parseInt(h.slice(2, 4), 16)},${parseInt(h.slice(4, 6), 16)},${a})`; };
 function textToPng(t, W, H) {
   const size = Math.round((t.size || 72) * H / 1080), fk = fontK(t.font), box = t.box && t.box !== 'none';
-  const bord = box ? Math.max(6, Math.round(size * 0.22)) : Math.max(2, Math.round(size * 0.05));
+  const bord = t.bordPx || (box ? Math.max(6, Math.round(size * 0.22)) : Math.max(2, Math.round(size * 0.05)));
   const cv = document.createElement('canvas'), cx = cv.getContext('2d');
   const font = `${t.italic ? 'italic ' : ''}${t.bold === false || t.italic ? 400 : 700} ${size * fk}px '${t.font || 'Arial'}', Arial, 'Segoe UI Emoji', sans-serif`;
   cx.font = font;
@@ -2108,7 +2117,7 @@ function textToPng(t, W, H) {
   const ax = al === 'left' ? pad : al === 'right' ? cv.width - pad : cv.width / 2;
   lines.forEach((l, i) => {
     const y = pad + size * (i + 0.5);
-    if (box) { cx.fillStyle = '#' + t.box; const x0 = al === 'left' ? ax : al === 'right' ? ax - lw[i] : ax - lw[i] / 2; cx.fillRect(x0 - bord, y - size / 2 - bord / 2, lw[i] + bord * 2, size + bord); }
+    if (box) { cx.fillStyle = t.boxFill || '#' + t.box; const x0 = al === 'left' ? ax : al === 'right' ? ax - lw[i] : ax - lw[i] / 2; cx.fillRect(x0 - bord, y - size / 2 - bord / 2, lw[i] + bord * 2, size + bord); }
     else {
       if (t.glow) { cx.save(); cx.shadowColor = '#' + (t.outline || '000000'); cx.shadowBlur = size * 0.3; cx.fillStyle = '#' + (t.outline || '000000'); cx.fillText(l, ax, y); cx.restore(); }
       cx.strokeStyle = '#' + (t.outline || '000000'); cx.lineWidth = bord * 2; cx.strokeText(l, ax, y);
@@ -2116,11 +2125,24 @@ function textToPng(t, W, H) {
     cx.fillStyle = '#' + (t.color || 'ffffff'); cx.fillText(l, ax, y);
   });
   const wf = cv.width / W, x = t.x ?? 0.5;
-  return { png: cv.toDataURL('image/png'), pngW: wf, pngX: al === 'left' ? x + wf / 2 - pad / W : al === 'right' ? x - wf / 2 + pad / W : x };
+  return { png: cv.toDataURL('image/png'), pngW: wf, textH: lines.length * size, pngX: al === 'left' ? x + wf / 2 - pad / W : al === 'right' ? x - wf / 2 + pad / W : x };
 }
 function bakeEmojiTexts(p) {
   const W = (p.settings || state.settings).width, H = (p.settings || state.settings).height;
   p.texts = (p.texts || []).map((t) => (!t.img && !t.hidden && EMOJI.test(t.text || '') ? { ...t, ...textToPng(t, W, H) } : t));
+  // subtítulos con emoji (estilo normal): igual, como imagen con el estilo de los subtítulos
+  const cp = p.captions;
+  if (cp && cp.burn && cp.items && (cp.style || {}).mode !== 'palabra' && cp.items.some((c) => EMOJI.test(c.text || ''))) {
+    const s = { font: 'Arial', size: Math.round(H * 0.052), color: 'FFFFFF', outline: '000000', outlineW: Math.max(2, Math.round(H / 360)), pos: 'abajo', margin: Math.round(H * 0.06), ...(cp.style || {}) };
+    const keep = [];
+    for (const c of cp.items) {
+      if (!EMOJI.test(c.text || '')) { keep.push(c); continue; }
+      const t = { text: s.upper ? String(c.text).toUpperCase() : c.text, size: s.size * 1080 / H, font: s.font === 'Arial' ? undefined : s.font, color: s.color, outline: s.outline, bordPx: s.box ? Math.max(s.outlineW, Math.round(s.size * 0.18)) : s.outlineW, wrap: true, box: s.box ? s.outline : undefined, boxFill: s.box ? hexA(s.outline, 0.67) : undefined, bold: s.bold === 0 ? false : undefined };
+      const r = textToPng(t, W, H), y = s.pos === 'centro' ? H / 2 : s.pos === 'arriba' ? s.margin + r.textH / 2 : H - s.margin - r.textH / 2;
+      p.texts.push({ id: 'cap' + keep.length + '_' + c.start, text: c.text, start: c.start, end: c.end, x: 0.5, y: y / H, ...r });
+    }
+    p.captions = { ...cp, items: keep };
+  }
   return p;
 }
 const fontKCache = {};
@@ -2134,7 +2156,7 @@ function renderPip() {
   const layer = $('#pipLayer'); if (!layer) return;
   const st = $('#stage'), list = (state.texts || []).filter((t) => t.img && (state.media[t.img] || {}).kind === 'video' && !t.hidden);
   const ids = new Set(list.map((t) => t.id));
-  for (const [id, v] of pipEls) if (!ids.has(id)) { v.pause(); v.remove(); pipEls.delete(id); }
+  for (const [id, v] of pipEls) if (!ids.has(id)) { v.pause(); v._cv?.remove(); v.remove(); pipEls.delete(id); }
   for (const t of list) {
     const m = state.media[t.img] || {};
     let v = pipEls.get(t.id);
@@ -2151,7 +2173,28 @@ function renderPip() {
     const want = (t.in || 0) + (playT - t.start);
     if (Math.abs(v.currentTime - want) > (playing ? 0.3 : 0.04)) v.currentTime = want;
     if (playing && v.paused) v.play().catch(() => {}); else if (!playing && !v.paused) v.pause();
+    keyPip(t, v);
   }
+}
+// Pantalla verde en la vista previa: se dibuja el vídeo en un lienzo y se vuelve transparente lo que se parece al
+// color clave, con la misma cuenta que colorkey de ffmpeg (distancia RGB normalizada; 0,32 umbral, 0,12 degradado).
+function keyPip(t, v) {
+  if (!t.key) { if (v._cv) { v._cv.remove(); v._cv = null; v.style.visibility = ''; } return; }
+  let cv = v._cv; if (!cv) { cv = v._cv = document.createElement('canvas'); cv.className = 'img-item pip-key'; v.after(cv); cv.onmousedown = v.onmousedown; }
+  v.style.visibility = 'hidden';
+  Object.assign(cv.style, { left: v.style.left, top: v.style.top, width: v.style.width, opacity: v.style.opacity, display: v.style.display });
+  cv.classList.toggle('sel', v.classList.contains('sel'));
+  if (v.style.display === 'none' || !v.videoWidth) return;
+  const w = Math.min(640, Math.round(parseFloat(v.style.width) || 320)), h = Math.round(w * v.videoHeight / v.videoWidth);
+  if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+  const cx = cv.getContext('2d', { willReadFrequently: true }); cx.drawImage(v, 0, 0, w, h);
+  const img = cx.getImageData(0, 0, w, h), d = img.data, kr = parseInt(t.key.slice(0, 2), 16), kg = parseInt(t.key.slice(2, 4), 16), kb = parseInt(t.key.slice(4, 6), 16);
+  const norm = 1 / (255 * 255 * 3);
+  for (let i = 0; i < d.length; i += 4) {
+    const dr = d[i] - kr, dg = d[i + 1] - kg, db = d[i + 2] - kb, diff = Math.sqrt((dr * dr + dg * dg + db * db) * norm);
+    if (diff < 0.44) d[i + 3] = diff <= 0.32 ? 0 : Math.round((diff - 0.32) / 0.12 * 255);
+  }
+  cx.putImageData(img, 0, 0);
 }
 function syncPipAudio() {
   for (const t of state.texts || []) {
@@ -2234,7 +2277,7 @@ async function runTranscribe() {
   const mix = $('#subSource').value === '__mix__';
   const m = state.media[$('#subSource').value]; if (!m && !mix) return;
   try {
-    showJob('Transcribiendo con IA local…', false);
+    showJob('Transcribiendo con IA local…', true);
     const maxchars = state.settings.height > state.settings.width ? 24 : state.settings.height === state.settings.width ? 30 : 42; // en vertical, líneas cortas
     const res = await caplis.transcribe(mix ? { project: exportProject(), model: $('#subModel').value, lang: $('#subLang').value, maxchars } : { file: m.path, model: $('#subModel').value, lang: $('#subLang').value, maxchars });
     hideJob();
@@ -2244,7 +2287,7 @@ async function runTranscribe() {
     $('#subStyle').classList.remove('hidden');
     renderSubList(); renderAll(); snapshot();
     toast(state.captions.items.length ? `${state.captions.items.length} subtítulos listos: ya se ven en el vídeo. Corrige el texto en la lista de abajo; saldrán en el MP4.` : 'No se ha entendido ninguna frase. ¿Hay voz en el audio elegido?');
-  } catch (e) { hideJob(); toast('Error al transcribir: ' + e.message, { err: true }); }
+  } catch (e) { hideJob(); if (/Cancelado/.test(e.message)) toast('Subtítulos cancelados.'); else toast('Error al transcribir: ' + e.message, { err: true }); }
 }
 // Muletillas: sonidos de duda sin significado. «e» sola o «este» no entran (son palabras de verdad).
 const FILLER = /^(e+h+m*|e+m+|e{2,}|m{2,}h*|h+m+|u+h+m*|u+m+|a+h{2,})$/;
@@ -2254,11 +2297,11 @@ async function removeFillers() {
   if (!(await caplis.subsAvailable())) { toast('Para esto hacen falta los subtítulos automáticos: instálalos en Tu equipo (pantalla de inicio).', { err: true }); return; }
   let words = [];
   try {
-    showJob('Buscando «eh», «em»… en el montaje', false);
+    showJob('Buscando «eh», «em»… en el montaje', true);
     const res = await caplis.transcribe({ project: exportProject(), model: $('#subModel').value, lang: $('#subLang').value, maxchars: 42, prompt: 'Eh... em, mmm, bueno, eh, o sea, em... vale.' });
     hideJob();
     for (const sg of res.segments || []) for (const w of sg.words || []) words.push(w);
-  } catch (e) { hideJob(); toast('No se ha podido escuchar el audio: ' + e.message, { err: true }); return; }
+  } catch (e) { hideJob(); toast(/Cancelado/.test(e.message) ? 'Cancelado.' : 'No se ha podido escuchar el audio: ' + e.message, /Cancelado/.test(e.message) ? {} : { err: true }); return; }
   const ranges = [];
   words.forEach((w, i) => {
     if (!fillerWord(w.w)) return;
@@ -2298,7 +2341,7 @@ async function runTranscript() {
     const r = await caplis.saveText(text, (state.name || 'transcripcion').slice(0, 40), items.map((s) => ({ start: s.start, end: s.end, text: s.text.trim() })));
     if (r && r.path) toast('Texto guardado y copiado al portapapeles.', { link: r.path });
     else toast('Texto copiado al portapapeles (' + text.length + ' caracteres).');
-  } catch (e) { hideJob(); toast('Error al transcribir: ' + e.message, { err: true }); }
+  } catch (e) { hideJob(); if (/Cancelado/.test(e.message)) toast('Subtítulos cancelados.'); else toast('Error al transcribir: ' + e.message, { err: true }); }
 }
 function renderSubList() {
   const box = $('#subList'); if (!box) return; const items = (state.captions && state.captions.items) || [];
@@ -2346,7 +2389,11 @@ function renderCaptionOverlay() {
   } else tx.textContent = up(c.text);
   ov.className = 'cap-overlay pos-' + (st.pos || 'abajo') + (st.box ? ' box' : '');
   const stageH = $('#stage').clientHeight || 400;
-  tx.style.fontSize = Math.max(10, (st.size || 56) * stageH / state.settings.height * fontK(st.font)) + 'px';
+  // mismo sitio y caja que el MP4 (margen = 6 % del alto, caja con margen proporcional al tamaño)
+  const SH_ = state.settings.height, sz = st.size || Math.round(SH_ * 0.052), sc = stageH / SH_, mg = (st.margin ?? Math.round(SH_ * 0.06)) * sc;
+  ov.style.bottom = st.pos === 'abajo' || !st.pos ? mg + 'px' : ''; ov.style.top = st.pos === 'arriba' ? mg + 'px' : '';
+  tx.style.fontSize = Math.max(10, sz * sc * fontK(st.font)) + 'px'; tx.style.lineHeight = (1 / fontK(st.font)).toFixed(3);
+  tx.style.padding = st.box ? `0 ${Math.round(sz * 0.18 * sc)}px` : ''; tx.style.background = st.box ? hexA(st.outline || '000000', 0.67) : '';
   tx.style.color = '#' + (st.color || 'ffffff');
   tx.style.webkitTextStroke = Math.max(2, 2 * (st.outlineW || 3) * stageH / state.settings.height) + 'px #' + (st.outline || '000000');
 }
@@ -2702,7 +2749,7 @@ async function quickFromFiles(paths) {
   const vEnd = videoDur(); // con los solapes de las transiciones
   if (vEnd > 0) for (const lane of state.audioLanes) for (const a of lane) if (a.role !== 'voice' && a.out - a.in > vEnd) { a.out = a.in + vEnd; a.fadeOut = Math.max(a.fadeOut || 0, 1.5); }
   if (visual) autoFitIfNeeded(visual);
-  renderMedia(); renderAll(); snapshot(); requestAnimationFrame(() => zoomFit());
+  renderMedia(); renderAll(); history.length = 0; hIdx = -1; snapshot(); requestAnimationFrame(() => zoomFit()); // deshacer no vuelve al proyecto vacío
   const nv = state.video.length, na = state.audioLanes.flat().length;
   toast(`Listo: ${nv ? nv + (nv === 1 ? ' clip' : ' clips') : ''}${nv && na ? ' y ' : ''}${na ? na + ' audio' + (na > 1 ? 's' : '') : ''} en la línea de tiempo. Pulsa Espacio para verlo.`);
 }
