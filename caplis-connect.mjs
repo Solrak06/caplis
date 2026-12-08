@@ -252,7 +252,7 @@ try {
     const outDir = path.resolve(flag('out') && flag('out') !== true ? flag('out') : defaultOut(file, project, 'publicar'));
     const r = await publishLib.packageProject(project, outDir, { video: has('no-video') ? false : has('video') ? true : 'auto', quality: flag('quality', 'alta'), format: flag('format', 'jpg'), onProgress: progress, log });
     process.stderr.write('\n');
-    if (appRunning()) pushInbox({ action: 'toast', message: `Paquete de subida listo → ${path.basename(outDir)}`, link: outDir });
+    if (appRunning()) pushInbox({ action: 'toast', message: `Carpeta para subir lista → ${path.basename(outDir)}`, link: outDir });
     out({ ok: true, project: file, ...r });
 
   } else if (cmd === 'styles') {

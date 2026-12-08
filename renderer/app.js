@@ -1037,11 +1037,11 @@ function duplicateSelected() {
 async function splitScenes(c) {
   const m = state.media[c.mediaId]; if (!m || m.kind !== 'video') return;
   const sp = c.speed || 1;
-  showJob('Buscando cambios de plano en ' + m.name + '…', false);
+  showJob('Buscando cambios de escena en ' + m.name + '…', false);
   let times;
-  try { times = await caplis.scenes(m.path, c.in, c.out - c.in); } catch (e) { toast('No se pudieron buscar los cambios de plano: ' + cleanErr(e), { err: true }); return; } finally { hideJob(); }
+  try { times = await caplis.scenes(m.path, c.in, c.out - c.in); } catch (e) { toast('No se pudieron buscar los cambios de escena: ' + cleanErr(e), { err: true }); return; } finally { hideJob(); }
   times = times.filter((t) => t > c.in + 0.3 && t < c.out - 0.3);
-  if (!times.length) { toast('No se encontraron cambios de plano claros en este clip.'); return; }
+  if (!times.length) { toast('No se encontraron cambios de escena claros en este clip.'); return; }
   const idx = state.video.indexOf(c); const parts = [];
   let a = c.in;
   for (const t of [...times, c.out]) { parts.push({ ...structuredClone(c), id: parts.length ? uid() : c.id, in: a, out: t, transition: parts.length ? null : c.transition }); a = t; }
@@ -3101,14 +3101,14 @@ async function quickFromFiles(paths) {
   // la música no debe alargar el vídeo: se corta donde acaba la imagen, con un fundido
   const vEnd = videoDur(); // con los solapes de las transiciones
   let trimmed = null;
-  if (vEnd > 0) for (const lane of state.audioLanes) for (const a of lane) if (a.role !== 'voice' && a.out - a.in > vEnd) { trimmed = trimmed || { from: a.out - a.in }; a.out = a.in + vEnd; a.fadeOut = Math.max(a.fadeOut || 0, 1.5); }
+  if (vEnd > 0) for (const lane of state.audioLanes) for (const a of lane) if (a.role !== 'voice' && a.out - a.in > vEnd) { trimmed = trimmed || { from: a.out - a.in, music: a.role === 'music' }; a.out = a.in + vEnd; a.fadeOut = Math.max(a.fadeOut || 0, 1.5); }
   if (visual) autoFitIfNeeded(visual);
   renderMedia(); renderAll(); history.length = 0; hIdx = -1; snapshot(); requestAnimationFrame(() => zoomFit()); // deshacer no vuelve al proyecto vacío
   const nv = state.video.length, na = state.audioLanes.flat().length;
   // si hay archivos de otra forma, decir qué formato se ha elegido y ofrecer el otro con un clic
   const ASPN = { '1920x1080': 'horizontal (YouTube)', '1080x1920': 'vertical (Reels, TikTok)', '1080x1080': 'cuadrado', '1080x1350': 'Instagram 4:5' };
   const alt = aspects.find((a) => a !== chosenAspect);
-  const base = `Listo: ${nv ? nv + (nv === 1 ? ' clip' : ' clips') : ''}${nv && na ? ' y ' : ''}${na ? na + ' audio' + (na > 1 ? 's' : '') : ''} en la línea de tiempo.${trimmed ? ` La música (${fmtShort(trimmed.from)}) se ha ajustado al vídeo (${fmtShort(vEnd)}) con un fundido al final, y baja sola cuando hablas.` : ''}`;
+  const base = `Listo: ${nv ? nv + (nv === 1 ? ' clip' : ' clips') : ''}${nv && na ? ' y ' : ''}${na ? na + ' audio' + (na > 1 ? 's' : '') : ''} en la línea de tiempo.${trimmed ? ` ${trimmed.music ? "La música" : "El audio"} (${fmtShort(trimmed.from)}) se ha ajustado al vídeo (${fmtShort(vEnd)}) con un fundido al final${trimmed.music ? ", y baja sola cuando hablas" : ""}.` : ''}`;
   if (alt) toast(`${base} Formato: ${ASPN[chosenAspect] || chosenAspect}, como la mayoría de tus archivos.`, { action: { label: 'Mejor ' + (ASPN[alt] || alt).replace(/ \(.*\)/, ''), fn: () => { setAspect(alt); renderInspector(); } }, ms: 12000 });
   else {
     // todos con la misma forma: ofrecer igualmente la otra más usada (p. ej. pasar a vertical para TikTok)

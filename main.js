@@ -119,7 +119,7 @@ ipcMain.handle('media:import', async (_e, file) => {
 ipcMain.handle('media:missing', (_e, paths) => (paths || []).filter((p) => { try { return !fs.existsSync(p); } catch { return true; } }));
 
 // Ritmo de una música (BPM y golpes) para montar al ritmo
-ipcMain.handle('media:scenes', (_e, { file, from, dur }) => require('./lib/scenes').scenes(file, from || 0, dur || 0, { onProgress: (p) => send('job:progress', { kind: 'scenes', p, label: 'Buscando cambios de plano' }) }));
+ipcMain.handle('media:scenes', (_e, { file, from, dur }) => require('./lib/scenes').scenes(file, from || 0, dur || 0, { onProgress: (p) => send('job:progress', { kind: 'scenes', p, label: 'Buscando cambios de escena' }) }));
 ipcMain.handle('media:audioKind', (_e, { file, dur }) => require('./lib/highlights').audioKind(file, dur || 0).catch(() => null));
 ipcMain.handle('media:autolight', (_e, { file, from, dur, isImage }) => require('./lib/autolight').autolight(file, from || 0, dur || 0, !!isImage));
 ipcMain.handle('media:autocrop', (_e, { file, from, dur, sw, sh, w, h }) => require('./lib/autocrop').autocrop(file, from || 0, dur || 0, sw, sh, w, h));
