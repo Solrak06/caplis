@@ -37,7 +37,7 @@ Guía del conector para Claude: [CONECTOR.md](CONECTOR.md) (`build`, `get`, `edi
 - Pestaña **Publicar**: título (y alternativas de Noctguion con un clic), descripción, hashtags, instante de portada y
   sonido en tendencia, con botones de **copiar**; **importar `publicacion.json`** de Noctguion.
 - **Revisar el montaje** (Publicar; el mismo `lint` que usa Claude, de vídeo o de carrusel) sin renderizar.
-- **Paquete de subida**: MP4 o imágenes, `portada.jpg`, `descripcion.txt` lista para pegar, `titulo.txt` y
+- **Carpeta para subir** («Preparar carpeta para subir»): MP4 o imágenes, `portada.jpg`, `descripcion.txt` lista para pegar, `titulo.txt` y
   `publicacion.json`, en la carpeta de la producción de Noctguion.
 - **Estilo de canal** (Nefralis, Solrak, Mr Owl): look, tipografías y colores por papel de texto con un clic
   (`apply_style`).
