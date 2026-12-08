@@ -2912,6 +2912,7 @@ const TOUR = [
 function startTour(i = 0) {
   $('#tourLayer')?.remove();
   const step = TOUR[i]; if (!step) { localStorage.setItem('noct.tour', '1'); return; }
+  if (step[0] === '.right' && inEditor && state.video.length && !state.sel) select('video', state.video[0].id); // que se vean los ajustes de un clip
   const el = $(step[0]); if (!el || !el.getBoundingClientRect().width) return startTour(i + 1);
   const r = el.getBoundingClientRect(), pad = 6;
   const L = document.createElement('div'); L.id = 'tourLayer'; L.className = 'tour-layer';
