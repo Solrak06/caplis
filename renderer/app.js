@@ -2585,7 +2585,13 @@ async function runTranscribe() {
     hideJob();
     state.captions = state.captions || {};
     state.captions.items = mergeOrphans(res.segments || []);
-    subsEmptyNote = !state.captions.items.length;
+    subsEmptyNote = !state.captions.items.length; subsEmptyWhy = '';
+    // ¿sin sonido, o con sonido que no es voz (música, pitidos)? se dice en la nota
+    const sm = m || (state.video.length === 1 && state.media[state.video[0].mediaId]); // con la mezcla, solo si hay un único clip
+    if (subsEmptyNote && sm) {
+      if (!sm.hasAudio) subsEmptyWhy = 'mudo';
+      else try { const sil = await caplis.silences({ file: sm.path, from: 0, to: sm.duration, noise: -45, min: 0.3 }); subsEmptyWhy = sil.reduce((a, x) => a + (x.e - x.s), 0) > 0.9 * sm.duration ? 'mudo' : 'sonido'; } catch {}
+    }
   if (subsEmptyNote) setTimeout(() => { const n = $('#subList .err-note'); if (n) n.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 80);
     captureStyle();
     $('#subStyle').classList.remove('hidden');
@@ -2647,13 +2653,13 @@ async function runTranscript() {
     else toast('Texto copiado al portapapeles (' + text.length + ' caracteres).');
   } catch (e) { hideJob(); if (/Cancelado/.test(e.message)) toast('Subtítulos cancelados.'); else toast('Error al transcribir: ' + e.message, { err: true }); }
 }
-var subsEmptyNote = false; // var: showHome() puede llamarse antes de llegar aquí
+var subsEmptyNote = false, subsEmptyWhy = ''; // var: showHome() puede llamarse antes de llegar aquí
 function renderSubList() {
   const box = $('#subList'); if (!box) return; const items = (state.captions && state.captions.items) || [];
   box.innerHTML = '';
   // si la última vez no salió ninguna frase, decirlo aquí (el aviso flotante se va solo y se pierde)
   if (!items.length && subsEmptyNote) {
-    box.innerHTML = `<div class="target err-note"><b>No he oído ninguna frase.</b> Comprueba que el vídeo tiene a alguien hablando (y que no está en silencio). Si habla en otro idioma, elige <i>Detectar</i> en Idioma; si se oye mal, prueba <i>Precisión: Alta</i> y vuelve a pulsar <i>Generar subtítulos</i>. Si el vídeo no tiene voz, puedes ponerle una con <a data-goto="tts">Narrar</a> o escribir títulos en <a data-goto="text">Texto</a>.</div>`;
+    box.innerHTML = `<div class="target err-note"><b>No he oído ninguna frase.</b> ${subsEmptyWhy === 'mudo' ? 'Este archivo está en silencio (no tiene sonido). ' : subsEmptyWhy === 'sonido' ? 'El archivo tiene sonido, pero no parece una voz (¿música, pitidos o ruido?). ' : ''}Comprueba que el vídeo tiene a alguien hablando (y que no está en silencio). Si habla en otro idioma, elige <i>Detectar</i> en Idioma; si se oye mal, prueba <i>Precisión: Alta</i> y vuelve a pulsar <i>Generar subtítulos</i>. Si el vídeo no tiene voz, puedes ponerle una con <a data-goto="tts">Narrar</a> o escribir títulos en <a data-goto="text">Texto</a>.</div>`;
     $$('[data-goto]', box).forEach((a) => a.onclick = () => openTab(a.dataset.goto));
     return;
   }
