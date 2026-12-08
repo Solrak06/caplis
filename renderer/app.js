@@ -1592,6 +1592,7 @@ async function loadLibrary() {
 // Galería de pistas (28/11/2026): filtros Todas / Música / Efectos / Usadas / Sin usar y, en cada pista, en qué
 // proyectos se ha usado. La música usada que no está en la biblioteca sale en su propio grupo.
 let libUso = {}, libFiltro = 'todas';
+const niceGroup = (n) => ({ musica: 'Música', interfaz: 'Interfaz (clics)', transiciones: 'Transiciones (whoosh)', golpes: 'Golpes', comedia: 'Comedia' })[n] || (n ? n[0].toUpperCase() + n.slice(1) : n);
 const ES_MUSICA = /(m[uú]sica|music|cancion|canci[oó]n|song|beat|track|loop|bgm|ost|tema|edit)/i;
 const esMusica = (it, g) => ES_MUSICA.test(g || '') || ES_MUSICA.test(it.name) || (libUso[it.path.toLowerCase()]?.uses || []).some((u) => u.role === 'music');
 function usoDe(it) { return (libUso[it.path.toLowerCase()] || {}).uses || []; }
@@ -1615,12 +1616,12 @@ function renderLibrary() {
   renderLibRoots();
   if (!libData.total && !fuera.length) { box.innerHTML = '<p class="muted small">No hay sonidos todavía. Pulsa «Añadir carpeta» y elige la carpeta donde guardas tu música o tus efectos.</p>'; return; }
   let shown = 0;
-  const grupos = [...(fuera.length ? [{ name: 'Usadas en proyectos (fuera de la biblioteca)', items: fuera.map((u) => ({ path: u.path, name: `${u.uses[0].project} · ${u.name}`, folder: '' })) }] : []), ...libData.groups];
+  const grupos = [...(fuera.length ? [{ name: 'De tus proyectos', items: fuera.map((u) => ({ path: u.path, name: `${u.uses[0].project} · ${u.name}`, folder: '' })) }] : []), ...libData.groups];
   grupos.forEach((g, gi) => {
     const items = g.items.filter((it) => (!q || it.name.toLowerCase().includes(q)) && pasaFiltro(it, g.name));
     if (!items.length) return; shown += items.length;
     const det = document.createElement('details'); det.className = 'lib-group'; if (q || gi === 0) det.open = true;
-    det.innerHTML = `<summary>${esc(g.name)}<span class="lg-count">${items.length}</span></summary>`;
+    det.innerHTML = `<summary>${esc(niceGroup(g.name))}<span class="lg-count">${items.length}</span></summary>`;
     const list = document.createElement('div'); list.className = 'lib-items';
     for (const it of items.slice(0, q ? 200 : 400)) {
       const on = libPlayingPath === it.path;
