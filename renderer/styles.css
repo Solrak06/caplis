@@ -587,6 +587,8 @@ kbd { display: inline-block; min-width: 18px; text-align: center; padding: 1px 6
 .ctx-item { width: 100%; justify-content: space-between; border: 0; background: transparent; padding: 7px 10px; border-radius: 8px; font-size: 12.5px; color: #e8dcde; }
 .ctx-item:hover:not(:disabled) { background: #e0464f22; color: #fff; border: 0; }
 .ctx-item.danger { color: #ff8a9c; }
+button.primary.danger { background: #d9364f; border-color: #d9364f; }
+button.primary.danger:hover { background: #e94a62; }
 .ctx-item kbd { font-size: 10px; opacity: .75; }
 .ctx-sep { height: 1px; background: var(--line); margin: 4px 6px; }
 .ctx-row { display: flex; align-items: center; gap: 3px; padding: 4px 6px 4px 10px; font-size: 12.5px; color: #e8dcde; }

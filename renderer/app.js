@@ -2958,6 +2958,21 @@ function askText(title, placeholder) {
   });
 }
 
+// Confirmación dentro de la app: el confirm() nativo de Windows puede quedar detrás de la ventana y parecer un cuelgue.
+function askConfirm(title, text, okLabel = 'Aceptar', danger = false) {
+  return new Promise((resolve) => {
+    const m = document.createElement('div'); m.className = 'modal';
+    m.innerHTML = `<div class="modal-card"><h2>${esc(title)}</h2>${text ? `<p class="muted" style="white-space:pre-line">${esc(text)}</p>` : ''}<div class="modal-actions"><button class="ghost ask-no">Cancelar</button><button class="primary ask-ok${danger ? ' danger' : ''}">${esc(okLabel)}</button></div></div>`;
+    document.body.append(m);
+    const done = (v) => { document.removeEventListener('keydown', key, true); m.remove(); resolve(v); };
+    const key = (e) => { if (e.key === 'Escape') { e.stopPropagation(); done(false); } };
+    document.addEventListener('keydown', key, true);
+    m.onclick = (e) => { if (e.target === m) done(false); };
+    $('.ask-ok', m).onclick = () => done(true); $('.ask-no', m).onclick = () => done(false);
+    setTimeout(() => $('.ask-no', m).focus(), 30); // por defecto, lo seguro
+  });
+}
+
 // ---------- Vistas: inicio / editor ----------
 let inEditor = false;
 function showHome() { subsEmptyNote = false;
@@ -3018,7 +3033,7 @@ function projectCard(p) {
     <div class="pc-body"><div class="pc-name">${esc(p.name)}</div>
     <div class="pc-meta"><span>${when} · ${p.carousel ? `<b class="pc-car">Carrusel</b> · ${p.clips} diapositivas` : `${p.clips} ${p.clips === 1 ? 'clip' : 'clips'}${p.audioClips ? ' · ' + p.audioClips + (p.audioClips === 1 ? ' audio' : ' audios') : ''}`}${p.versions ? ` · <b class="pc-v">v${p.version || p.versions}</b>` : ''}${p.viralis ? ' · <b class="pc-vir">Noctguion</b>' : ''}</span><button class="pc-del" title="Eliminar proyecto">Eliminar</button></div></div>`;
   const open = async () => { const r = await caplis.openProjectFile(p.filePath); loadProjectObject(r.project, r.filePath); showEditor(); };
-  const del = async () => { if (confirm('¿Eliminar «' + p.name + '»? Tus vídeos y audios no se borran, solo el proyecto.')) { await caplis.deleteProject(p.filePath); renderProjects(); } };
+  const del = async () => { if (await askConfirm('¿Eliminar «' + p.name + '»?', 'Tus vídeos y audios no se borran, solo el proyecto.', 'Eliminar proyecto', true)) { await caplis.deleteProject(p.filePath); renderProjects(); } };
   const dup = async () => { // copia para probar otra versión sin tocar la original
     const r = await caplis.openProjectFile(p.filePath); const name = (r.project.name || p.name) + ' (copia)';
     await caplis.saveProjectAs({ ...r.project, name }, name, null, false); await renderProjects(); toast(`Copia creada: «${name}».`);
@@ -3218,12 +3233,12 @@ async function renderSysCheck(force) {
 }
 async function installComponent(id) {
   const c = COMPONENTS.find((x) => x.id === id); if (!c) return;
-  if (!confirm(`Instalar «${c.name}»?\n\n${c.need}\n\nPuede tardar unos minutos y quizá Windows te pida permiso.`)) return;
+  if (!(await askConfirm(`¿Instalar «${c.name}»?`, `${c.need}\n\nPuede tardar unos minutos y quizá Windows te pida permiso.`, 'Instalar'))) return;
   showJob('Instalando ' + c.name + '…', true);
   try {
     const r = await caplis.systemInstall(id);
     hideJob();
-    if (r && r.restart) { if (confirm('Instalado. Noctcut tiene que reiniciarse para usarlo. ¿Reiniciar ahora?')) { caplis.relaunch(); return; } }
+    if (r && r.restart) { if (await askConfirm('Instalado', 'Noctcut tiene que reiniciarse para usarlo.', 'Reiniciar ahora')) { caplis.relaunch(); return; } }
     else toast('✓ ' + c.name + ' instalado.');
   } catch (e) { hideJob(); toast(cleanErr(e), { err: true }); }
   finally { $('#jobCancel').classList.add('hidden'); }
