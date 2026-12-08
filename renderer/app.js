@@ -1135,6 +1135,17 @@ async function freezeFrame() {
     renderMedia(); renderAll(); snapshot(); toast('Imagen congelada 2 s. Alarga o acorta el clip arrastrando su borde.');
   } catch (e) { toast('No se pudo congelar: ' + cleanErr(e), { err: true }); }
 }
+// Hashtags sin IA externa: las palabras con más peso de los subtítulos, textos y nombre del proyecto + los de la red.
+const STOP_ES = new Set('para pero porque como cuando donde este esta esto estos estas aqui alli algo alguien todo todos toda todas muy mucho mucha poco otra otro otros otras entre desde hasta sobre sino tambien solo cada nada ahora luego bueno vale pues entonces aunque mientras despues antes siempre nunca tiene tienen tengo hacer hace hecho hemos habia haber estar estoy estamos eres ser somos fue fueron sido vamos vais van voy dice dicho cosa cosas veces mismo misma ellos ellas nosotros vosotros usted ustedes nuestro nuestra vuestro suyo suya mio tuyo esos esas aquel aquella menos mejor peor tanto tanta bien hola gracias claro that this with from have your what just like'.split(' '));
+function suggestHashtags() {
+  const src = [...((state.captions && state.captions.items) || []).map((c) => c.text), ...(state.texts || []).filter((t) => !t.img).map((t) => t.text), (state.name || '').replace(/\d+/g, '')].join(' ');
+  const cnt = new Map();
+  for (const w of src.toLowerCase().normalize('NFC').match(/[a-záéíóúüñ]{4,}/g) || []) if (!/(amos|emos|imos|áis|éis|aos|ais|eis|ando|iendo|aron|ieron|aba|ían)$/.test(w) && !STOP_ES.has(w.normalize('NFD').replace(/[\u0300-\u036f]/g, ''))) cnt.set(w, (cnt.get(w) || 0) + 1);
+  const words = [...cnt].sort((a, b) => b[1] - a[1] || b[0].length - a[0].length).slice(0, 6).map(([w]) => '#' + w);
+  if (!words.length) return [];
+  const vert = state.settings.height > state.settings.width;
+  return [...words, ...(vert ? ['#reels', '#tiktok'] : ['#youtube'])];
+}
 // Alarga el final del vídeo `secs` segundos: congela su última imagen (o alarga la última foto).
 async function holdLastFrame(secs) {
   const last = state.video[state.video.length - 1]; if (!last) return;
@@ -3291,6 +3302,13 @@ function initPublishPanel() {
   $('#pubCover').onchange = () => { const v = parseFloat(String($('#pubCover').value).replace(',', '.')); setPub({ portada_s: isFinite(v) ? Math.max(0, v) : null }); };
   $('#pubCoverHere').onclick = () => setPub({ portada_s: Math.round(playT * 100) / 100 });
   $('#pubCopyDesc').onclick = async () => { await caplis.copyText(captionOf(state.publicacion || {})); toast('Descripción y hashtags copiados.'); };
+  $('#pubSuggestTags').onclick = () => {
+    const tags = suggestHashtags(); if (!tags.length) { toast('Pon antes subtítulos o algún texto: los hashtags salen de lo que se dice y se lee en el vídeo.'); return; }
+    const cur = ((state.publicacion || {}).hashtags || []), all = [...new Set([...cur, ...tags])].slice(0, 12);
+    setPub({ hashtags: all }); $('#pubTags').value = all.join(' ');
+    if (!$('#pubTitle').value.trim()) { const t = (state.texts || []).find((x) => !x.img && x.text && x.text.length > 3); if (t) { $('#pubTitle').value = t.text.replace(/\n/g, ' '); $('#pubTitle').dispatchEvent(new Event('change')); } }
+    toast('Hashtags sugeridos con las palabras de tu vídeo. Quita o cambia los que no te gusten.');
+  };
   $('#pubCopyTags').onclick = async () => { await caplis.copyText(((state.publicacion || {}).hashtags || []).join(' ')); toast('Hashtags copiados.'); };
   $('#pubImport').onclick = async () => { const f = await caplis.publishImportJson(); if (f) applyOpsUI([{ op: 'set_publish', file: f }], 'Publicación importada.'); };
   $('#pubWithVideo').onchange = () => { $('#pubWithVideo').dataset.touched = '1'; };
