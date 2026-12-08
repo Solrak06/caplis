@@ -2670,7 +2670,7 @@ function renderSubList() {
     $('.st', row).onclick = () => seek(c.start + 0.01);
     $('.cut-line', row).onclick = () => cutCaptionLine(i);
     const ta = $('textarea', row); ta.oninput = () => { c.text = ta.value; ta.style.height = 'auto'; ta.style.height = ta.scrollHeight + 'px'; renderCaptionOverlay(); };
-    ta.onchange = () => snapshot();
+    ta.onchange = () => { renderTracks(); snapshot(); }; // que el bloque de la línea de tiempo diga lo mismo
     box.append(row);
   });
   requestAnimationFrame(() => $$('#subList textarea').forEach((ta) => { ta.style.height = ta.scrollHeight + 'px'; }));
