@@ -2872,7 +2872,7 @@ let currentSnapshot = null; // estado actual guardado mientras se ve una versió
 async function renderVersions() {
   const box = $('#verList'); if (!box) return;
   $('#verBadge').classList.add('hidden');
-  if (!state.filePath) { box.innerHTML = '<p class="muted small">Guarda el proyecto para empezar su historial.</p>'; return; }
+  if (!state.filePath) { box.innerHTML = '<p class="muted small">Aún no hay versiones. Pulsa «Guardar versión» (o Ctrl+S) para guardar un punto al que volver.</p>'; return; }
   const list = await caplis.versionsList(state.filePath);
   if (!list.length) { box.innerHTML = '<p class="muted small">Aún no hay versiones. Pulsa «Guardar versión» (o Ctrl+S) para guardar un punto al que volver.</p>'; return; }
   const cur = state.version || (list[0] && list[0].v);
@@ -2921,7 +2921,7 @@ async function restoreVersion(v) {
   renderVersions();
 }
 async function saveVersion() {
-  if (previewingVersion) { toast('Restaura esta versión o vuelve a la actual antes de guardar.'); return; }
+  if (previewingVersion) { toast('Estás viendo una versión antigua: pulsa «Volver a esta» o vuelve a la actual antes de guardar.'); return; }
   const msg = await askText('Guardar una versión (tu proyecto ya se guarda solo: esto deja un punto al que volver)', 'Nombre opcional, p. ej. «antes de cambiar la música»');
   if (msg == null) return;
   clearTimeout(autosaveT); const fp = await saveProject(true); if (!fp) return;
