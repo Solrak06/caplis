@@ -605,7 +605,7 @@ function renderInspector() {
       ${(state.settings.fit || 'contain') === 'contain' && (m.kind === 'video' || m.kind === 'image') && cropMatters(m) ? `<div class="target fit-note">Este clip no tiene la forma del vídeo: se verán barras negras. <a data-fitfix="blur">Rellenar con desenfoque</a> · <a data-fitfix="cover">Llenar recortando</a></div>` : ''}
       ${state.settings.fit === 'cover' ? `<div class="row" title="Qué parte del vídeo se ve al recortar"><span>Encuadre</span><input type="range" id="insCropX" min="0" max="1" step="0.01" value="${c.cropX ?? 0.5}"><span class="val" id="insCropXV">${Math.round((c.cropX ?? 0.5) * 100)}%</span></div>${m.kind === 'video' && cropMatters(m) ? '<button id="insAutoCrop" class="ghost small wide" title="Mira dónde hay más movimiento en este clip y coloca ahí el encuadre">🎯 Centrar en la acción</button>' : ''}` : ''}
     </div>
-    ${idx > 0 ? `<div class="group">
+    ${idx > 0 && !state.carousel ? `<div class="group">
       <div class="lbl">Transición de entrada</div>
       <select id="insTrans" style="width:100%">${Object.entries((CAT && CAT.transitions) || { none: 'Corte' }).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('')}</select>
       <div class="row" style="margin-top:8px"><span>Duración</span><input type="range" id="insTransDur" min="0.2" max="2" step="0.1" value="${(c.transition && c.transition.dur) || 0.6}"><span class="val" id="insTransDurV">${((c.transition && c.transition.dur) || 0.6).toFixed(1).replace('.', ',')} s</span></div>
@@ -1424,7 +1424,7 @@ function clipContextMenu(e, clip, kind, lane) {
   if (clipBoard) items.push({ label: 'Pegar en el cursor', kbd: 'Ctrl+V', action: pasteClip });
   if (kind === 'video') {
     items.push('-'); // grupos: tiempo · sonido · imagen y automático
-    if (state.video.indexOf(clip) > 0) items.push({ label: 'Transición', title: 'Cómo entra este clip después del anterior', row: [['', 'Corte'], ['fade', 'Fundido'], ['smoothleft', 'Empuje'], ['fadeblack', 'A negro']].map(([v, l]) => ({ label: l, on: ((clip.transition && clip.transition.type !== 'none' && clip.transition.type) || '') === v || (v === 'fade' && clip.transition && clip.transition.type === 'crossfade'), action: () => setTransition(clip, v) })) });
+    if (!state.carousel && state.video.indexOf(clip) > 0) items.push({ label: 'Transición', title: 'Cómo entra este clip después del anterior', row: [['', 'Corte'], ['fade', 'Fundido'], ['smoothleft', 'Empuje'], ['fadeblack', 'A negro']].map(([v, l]) => ({ label: l, on: ((clip.transition && clip.transition.type !== 'none' && clip.transition.type) || '') === v || (v === 'fade' && clip.transition && clip.transition.type === 'crossfade'), action: () => setTransition(clip, v) })) });
     items.push({ label: 'Velocidad', row: [0.5, 1, 1.5, 2, 3].map((v) => ({ label: String(v).replace('.', ',') + '×', on: (clip.speed || 1) === v, action: () => setClipSpeed(clip, v) })) });
     if (m.kind === 'video') items.push({ label: 'Cámara lenta aquí (1 s)', action: () => slowHere(clip, tAt), title: 'Ralentiza a la mitad el segundo que empieza en el cursor' });
     if (m.kind === 'video') items.push({ label: 'Congelar imagen aquí (2 s)', action: () => { seek(tAt); freezeFrame(); } });
