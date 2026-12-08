@@ -980,7 +980,7 @@ function splitAtPlayhead() {
 function deleteSelected() {
   const s = state.sel; if (!s) { toast('Selecciona un clip para eliminarlo.'); return; }
   // qué se borra, para avisar (y poder deshacer) por si no era lo que se quería
-  const what = (() => { if (s.kind === 'text') { const t = (state.texts || []).find((x) => x.id === s.id); return t ? (t.img ? 'la imagen «' + ((state.media[t.img] || {}).name || '') + '»' : 'el texto «' + String(t.text).slice(0, 30) + '»') : 'el texto'; } if (s.kind === 'fx') return 'el efecto'; const c = s.kind === 'video' ? state.video.find((x) => x.id === s.id) : (state.audioLanes[s.lane] || []).find((x) => x.id === s.id); return c ? '«' + ((state.media[c.mediaId] || {}).name || 'clip') + '»' : 'el clip'; })();
+  const what = (() => { if (s.kind === 'text') { const t = (state.texts || []).find((x) => x.id === s.id); return t ? (t.img ? 'la imagen «' + ((state.media[t.img] || {}).name || '') + '»' : 'el texto «' + String(t.text).slice(0, 30) + '»') : 'el texto'; } if (s.kind === 'fx') return 'el efecto'; const c = s.kind === 'video' ? state.video.find((x) => x.id === s.id) : (state.audioLanes[s.lane] || []).find((x) => x.id === s.id); if (!c) return 'el clip'; const md = state.media[c.mediaId] || {}, nm = '«' + (md.name || 'clip') + '»'; const part = md.kind !== 'image' && md.duration && (c.in > 0.05 || c.out < md.duration - 0.05); return part ? `un trozo de ${fmtShort((c.out - c.in) / (c.speed || 1))} de ${nm}` : nm; })();
   const told = () => toast('Eliminado ' + what + '.', { action: { label: 'Deshacer', fn: undo } });
   if (s.kind === 'video') {
     // Borrar un plano «en cadena»: lo que va después (voces, subtítulos, textos) se adelanta con el vídeo.
@@ -3502,7 +3502,7 @@ function wire() {
   }
 
   $('#btnNew').onclick = () => openNewDialog();
-  $('#btnHelp').onclick = openHelp;
+  $('#btnHelp').onclick = openHelp; $('#tbHelp').onclick = openHelp;
   $('#recBtn').onclick = toggleRecording;
   $('#helpClose').onclick = () => $('#helpDialog').classList.add('hidden');
   $('#helpTour').onclick = () => { $('#helpDialog').classList.add('hidden'); startTour(0); };
