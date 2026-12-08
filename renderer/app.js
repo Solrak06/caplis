@@ -326,7 +326,7 @@ function renderTracks() {
     at.dataset.empty = 'Arrastra aquí música, voz o efectos';
     if (!lane.length && i === 0 && !state.audioLanes.flat().length && state.video.length) { // atajo a la música para quien no sabe dónde está
       const b = document.createElement('button'); b.className = 'lane-add'; b.textContent = '♪ Añadir música';
-      b.onclick = (e) => { e.stopPropagation(); openTab('sounds'); }; at.append(b); at.classList.add('has-add'); at.dataset.empty = 'o arrastra aquí música, voz o efectos';
+      b.onclick = (e) => { e.stopPropagation(); openTab('library'); setTimeout(() => $('#libFiltro [data-v=musica]')?.click(), 50); }; at.append(b); at.classList.add('has-add'); at.dataset.empty = 'o arrastra aquí música, voz o efectos';
     }
     lane.forEach((c) => at.append(makeClipEl(c, 'audio', i)));
     tr.append(at);
