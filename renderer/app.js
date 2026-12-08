@@ -440,8 +440,19 @@ function rippleAfterTrim(clip, inO, outO) {
 }
 
 // Reordenar clips de vídeo arrastrando.
+// Tras reordenar: cada subtítulo, voz, texto o efecto viaja con el plano sobre el que empezaba.
+function followReorder(before) {
+  const after = SH ? SH.clipSpans(state.video) : {}; const ids = Object.keys(before);
+  const map = (t) => { const id = ids.find((k) => t >= before[k][0] - 1e-3 && t < before[k][1] - 1e-3); return id && after[id] ? t - before[id][0] + after[id][0] : t; };
+  for (const lane of state.audioLanes) for (const c of lane) if (roleOf(c) !== 'music') c.start = map(c.start);
+  if (state.captions && state.captions.items) {
+    state.captions.items = state.captions.items.map((c) => { const d = map(c.start) - c.start; return d ? { ...c, start: c.start + d, end: c.end + d, words: c.words && c.words.map((w) => ({ ...w, s: w.s + d, e: w.e + d })) } : c; }).sort((a, b) => a.start - b.start);
+  }
+  for (const x of state.texts || []) if (!x.clip) { const d = map(x.start) - x.start; x.start += d; x.end += d; }
+  for (const f of state.fx || []) f.start = map(f.start);
+}
 function startReorder(e, clip) {
-  const startX = e.clientX; let moved = false;
+  const startX = e.clientX; let moved = false; const spans0 = SH ? SH.clipSpans(state.video) : {};
   const move = (ev) => {
     if (Math.abs(ev.clientX - startX) < 6 && !moved) return; moved = true;
     const idx = state.video.findIndex((c) => c.id === clip.id);
@@ -450,7 +461,7 @@ function startReorder(e, clip) {
     let target = centers.findIndex((c) => mouseT < c); if (target === -1) target = state.video.length - 1;
     if (target !== idx && target >= 0) { const [x] = state.video.splice(idx, 1); state.video.splice(target, 0, x); renderTracks(); }
   };
-  const up = () => { document.removeEventListener('mousemove', move); document.removeEventListener('mouseup', up); if (moved) snapshot(); };
+  const up = () => { document.removeEventListener('mousemove', move); document.removeEventListener('mouseup', up); if (moved) { followReorder(spans0); renderAll(); snapshot(); } };
   document.addEventListener('mousemove', move); document.addEventListener('mouseup', up);
 }
 
@@ -3081,7 +3092,7 @@ function wire() {
   initBridge();
   showHome();
   // Gancho para pruebas automáticas (scripts/ y el conector): no lo usa la interfaz.
-  window.__noct = { addImageOverlay, setClipSpeed, rippleAfterTrim, rippleCut, cutCaptionLine, splitScenes, copySelected, pasteClip, state, relinkMissing, quickFromFiles, quickCreate, importFiles, appendMedia, seek, splitAtPlayhead, showHome, showEditor, openTab, renderAll, select, removeSilences, detachAudio, freezeFrame, duplicateSelected, clipDur, totalDur, exportProject: () => exportProject(), get playT() { return playT; } };
+  window.__noct = { addImageOverlay, followReorder, setClipSpeed, rippleAfterTrim, rippleCut, cutCaptionLine, splitScenes, copySelected, pasteClip, state, relinkMissing, quickFromFiles, quickCreate, importFiles, appendMedia, seek, splitAtPlayhead, showHome, showEditor, openTab, renderAll, select, removeSilences, detachAudio, freezeFrame, duplicateSelected, clipDur, totalDur, exportProject: () => exportProject(), get playT() { return playT; } };
   await initEnhancePanel().catch(() => {});
   await initTtsPanel().catch((e) => toast('Narración: ' + e.message, { err: true }));
 })();
