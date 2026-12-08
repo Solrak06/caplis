@@ -680,3 +680,4 @@ kbd { display: inline-block; min-width: 18px; text-align: center; padding: 1px 6
 .clip .trans .trans-ic { position: absolute; left: 3px; bottom: 4px; width: 18px; height: 18px; border-radius: 50%; background: var(--accent); color: #fff; font-size: 11px; line-height: 18px; text-align: center; box-shadow: 0 1px 4px #0009; z-index: 3; }
 /* portátiles pequeños (1366×768 al 125 %): la línea de tiempo cede algo de alto y las pestañas caben todas */
 @media (max-height: 720px) { .timeline-area { grid-template-rows: 44px var(--tl-h, 200px); } .tabs { gap: 1px; padding: 4px 6px; } .tabs button { min-height: 0; padding: 2px; gap: 1px; font-size: 9.5px; } .tabs button .ic { width: 16px; height: 16px; } }
+.target.err-note { border-color: #e0464f66; background: #e0464f12; color: var(--text); line-height: 1.5; }

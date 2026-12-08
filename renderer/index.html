@@ -240,7 +240,7 @@
           <div class="emoji-row" id="txEmoji" title="Clic para añadir el emoji (salen en color en el MP4). Más emojis: tecla Windows + punto"></div>
           <div class="two">
             <label class="field"><span class="field-row">Inicio <button class="ghost tiny" id="txAtCursor" title="Que empiece donde está el cursor">↧ cursor</button></span><input id="txStart" type="text" value="0.0"></label>
-            <label class="field">Duración (s) <input id="txDur" type="text" value="3.0"></label>
+            <label class="field">Duración (s) <a id="txWhole" class="small" title="Que se vea desde el principio hasta el final del vídeo">todo el vídeo</a><input id="txDur" type="text" value="3.0"></label>
           </div>
           <label class="field">Posición</label>
           <div class="seg" id="txPos"><button data-y="0.14">Arriba</button><button data-y="0.5">Centro</button><button data-y="0.8">Abajo</button></div>
@@ -292,9 +292,9 @@
         <button id="btnTranscript" class="ghost wide" disabled>Guardar subtítulos (.srt) o texto</button>
         <p id="subNote" class="note"></p>
 
-        <div id="subStyle" class="hidden">
+        <div id="subStyle">
           <div class="section-title">Estilo</div>
-          <label class="field">Estilo
+          <label class="field">Cómo se ven
             <div class="seg" id="styleModePick"><button data-v="clasico" class="on">Clásico</button><button data-v="palabra" title="La palabra que se está diciendo se ilumina, como en Reels y TikTok">Resaltar palabra</button></div>
             <input type="hidden" id="styleMode" value="clasico">
           </label>

@@ -1826,7 +1826,7 @@ function loadProjectObject(project, filePath, { keepView = false } = {}) {
   $('#tbProject').textContent = state.name || '';
   history.length = 0; hIdx = -1; selText = null; hideTextEditors();
   const hasCaps = state.captions && (state.captions.items || []).length;
-  $('#subStyle').classList.toggle('hidden', !hasCaps);
+  $('#subStyle').classList.remove('hidden'); // el estilo se puede elegir antes de generar
   if (hasCaps && state.captions.style) {
     const st = state.captions.style;
     $('#styleSize').value = Math.round((st.size || 56) * 1080 / state.settings.height); { const v = +$('#styleSize').value; $('#styleSizeV').textContent = v < 44 ? 'Pequeño' : v < 66 ? 'Normal' : v < 92 ? 'Grande' : 'Muy grande'; }
@@ -2021,6 +2021,7 @@ function initTextPanel() {
   $('#txFont').innerHTML = ((CAT && CAT.fonts) || ['Arial']).map((f) => `<option value="${esc(f)}" style="font-family:'${esc(f)}'">${esc(f)}</option>`).join('');
   $('#txDone').onclick = () => { selText = null; $('#textEditor').classList.add('hidden'); renderTextList(); renderTextLayer(); };
   $('#txDelete').onclick = deleteText;
+  $('#txWhole').onclick = (e) => { e.preventDefault(); const t = currentText(); if (!t) return; t.start = 0; t.end = Math.max(0.5, totalDur()); selectText(t.id); renderTextList(); renderTextLayer(); renderTracks(); snapshot(); toast('El texto se ve durante todo el vídeo.'); };
   initImgEditor();
   const upd = () => { const t = currentText(); if (!t) return; captureTextEditor(t); renderTextList(); renderTextLayer(); renderTracks(); };
   $('#txEmoji').innerHTML = ['🔥', '😂', '😱', '👀', '❤️', '✨', '💀', '👇', '✅', '❌', '🎉', '💯', '🤯', '😍'].map((e) => `<button type="button">${e}</button>`).join('');
@@ -2050,7 +2051,10 @@ async function addImageOverlay(pathArg) {
     return;
   }
   const logo = /\.png$/i.test(f) || /logo|marca|watermark/i.test(info.name); // PNG con transparencia: suele ser un logo
-  const t = { id: uid(), img: info.path, text: '', start: logo ? 0 : start, end: logo ? total : start + 3, x: logo ? 0.85 : 0.5, y: logo ? 0.12 : 0.5, w: logo ? 0.18 : 0.4, opacity: 1 };
+  // el logo va a la primera esquina libre: que no pise un título ya puesto (arriba suelen ir los títulos)
+  const W_ = state.settings.width, busyAt = (cx, cy) => (state.texts || []).some((x) => !x.img && Math.abs((x.y ?? 0.5) - cy) < 0.13 && Math.abs((x.x ?? 0.5) - cx) < Math.min(1, String(x.text || '').length * (x.size || 64) * 0.55 / W_) / 2 + 0.1);
+  const corner = [[0.85, 0.1], [0.15, 0.1], [0.85, 0.7], [0.15, 0.7]].find(([cx, cy]) => !busyAt(cx, cy)) || [0.85, 0.1];
+  const t = { id: uid(), img: info.path, text: '', start: logo ? 0 : start, end: logo ? total : start + 3, x: logo ? corner[0] : 0.5, y: logo ? corner[1] : 0.5, w: logo ? 0.18 : 0.4, opacity: 1 };
   state.texts.push(t); renderMedia(); selectText(t.id); renderHeads(); renderTracks(); snapshot(); seek(Math.max(t.start, Math.min(playT, t.end - 0.1)));
   toast(logo ? 'Logo puesto en la esquina durante todo el vídeo. Cámbialo en el panel o arrástralo en el visor.' : 'Imagen añadida en el cursor (3 s). Arrástrala en el visor para moverla.');
 }
@@ -2403,10 +2407,11 @@ async function runTranscribe() {
     hideJob();
     state.captions = state.captions || {};
     state.captions.items = mergeOrphans(res.segments || []);
+    subsEmptyNote = !state.captions.items.length;
     captureStyle();
     $('#subStyle').classList.remove('hidden');
     renderSubList(); renderAll(); snapshot();
-    toast(state.captions.items.length ? `${state.captions.items.length} subtítulos listos: ya se ven en el vídeo. Corrige el texto en la lista de abajo; saldrán en el MP4.` : 'No se ha entendido ninguna frase. ¿Hay voz en el audio elegido?');
+    toast(state.captions.items.length ? `${state.captions.items.length} subtítulos listos: ya se ven en el vídeo. Corrige el texto en la lista de abajo; saldrán en el MP4.` : 'No he oído ninguna frase. ¿Hay alguien hablando en el vídeo? Abajo tienes ideas para volver a probar.', state.captions.items.length ? {} : { err: true });
   } catch (e) { hideJob(); if (/Cancelado/.test(e.message)) toast('Subtítulos cancelados.'); else toast('Error al transcribir: ' + e.message, { err: true }); }
 }
 // Muletillas: sonidos de duda sin significado. «e» sola o «este» no entran (son palabras de verdad).
@@ -2463,9 +2468,15 @@ async function runTranscript() {
     else toast('Texto copiado al portapapeles (' + text.length + ' caracteres).');
   } catch (e) { hideJob(); if (/Cancelado/.test(e.message)) toast('Subtítulos cancelados.'); else toast('Error al transcribir: ' + e.message, { err: true }); }
 }
+var subsEmptyNote = false; // var: showHome() puede llamarse antes de llegar aquí
 function renderSubList() {
   const box = $('#subList'); if (!box) return; const items = (state.captions && state.captions.items) || [];
   box.innerHTML = '';
+  // si la última vez no salió ninguna frase, decirlo aquí (el aviso flotante se va solo y se pierde)
+  if (!items.length && subsEmptyNote) {
+    box.innerHTML = `<div class="target err-note"><b>No he oído ninguna frase.</b> Comprueba que el vídeo tiene a alguien hablando (y que no está en silencio). Si habla en otro idioma, elige <i>Detectar</i> en Idioma; si se oye mal, prueba <i>Precisión: Alta</i> y vuelve a pulsar <i>Generar subtítulos</i>.</div>`;
+    return;
+  }
   items.forEach((c, i) => {
     const row = document.createElement('div'); row.className = 'sub-row'; row.dataset.i = i;
     row.innerHTML = `<span class="st" title="Ir aquí">${fmtShort(c.start)}</span><textarea rows="1">${esc(c.text)}</textarea><button class="cut-line" title="Quitar esta frase del vídeo (corta la imagen y la voz)">✂</button>`;
@@ -2678,7 +2689,7 @@ function askText(title, placeholder) {
 
 // ---------- Vistas: inicio / editor ----------
 let inEditor = false;
-function showHome() {
+function showHome() { subsEmptyNote = false;
   if (inEditor && autosaveT) { clearTimeout(autosaveT); if (state.video.length + state.audioLanes.flat().length) saveProject(true); }
   if (previewingVersion) exitVersionPreview();
   inEditor = false; pause(); updateVersionChip();
@@ -2806,7 +2817,7 @@ function createNewProject() {
   $('#newDialog').classList.add('hidden');
   $('#stage').style.aspectRatio = `${w}/${h}`; applyFit();
   history.length = 0; hIdx = -1; playT = 0; selText = null; hideTextEditors();
-  renderSubList(); renderTextList(); $('#subStyle').classList.add('hidden'); $('#textEditor').classList.add('hidden');
+  renderSubList(); renderTextList(); $('#textEditor').classList.add('hidden');
   const canal = $('#newCanal').value;
   if (canal) state.viralis = { canal }; // el proyecto queda en el apartado de su canal
   showEditor(); snapshot(true); setSaved('');
