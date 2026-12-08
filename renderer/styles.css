@@ -678,7 +678,7 @@ kbd { display: inline-block; min-width: 18px; text-align: center; padding: 1px 6
 .emoji-row button:hover { background: #ffffff14; transform: scale(1.18); }
 .pip-layer .pip-key { pointer-events: auto; height: auto; }
 /* Unión entre clips: botón para elegir la transición */
-.track .join { position: absolute; top: 50%; width: 22px; height: 22px; margin: -11px 0 0 -11px; padding: 0; border-radius: 50%; z-index: 4; background: #1a1d26; border: 1.5px solid #5b6275; color: #c9cfdc; font-size: 11px; line-height: 19px; text-align: center; cursor: pointer; box-shadow: 0 1px 5px #000a; opacity: .8; transition: transform .12s, opacity .12s, background .12s; }
+.track .join { position: absolute; bottom: -5px; width: 20px; height: 20px; margin: 0 0 0 -10px; padding: 0; border-radius: 50%; z-index: 4; /* abajo, en la unión: deja libre el asa de recorte del clip */ background: #1a1d26; border: 1.5px solid #5b6275; color: #c9cfdc; font-size: 11px; line-height: 17px; text-align: center; cursor: pointer; box-shadow: 0 1px 5px #000a; opacity: .8; transition: transform .12s, opacity .12s, background .12s; }
 .track .join:hover { opacity: 1; transform: scale(1.15); border-color: var(--accent); }
 .track .join.on { background: var(--accent); border-color: #fff4; color: #fff; opacity: 1; }
 /* portátiles pequeños (1366×768 al 125 %): la línea de tiempo cede algo de alto y las pestañas caben todas */
