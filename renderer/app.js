@@ -1561,7 +1561,7 @@ function loadProjectObject(project, filePath, { keepView = false } = {}) {
   hydrateMedia();
   $('#stage').style.aspectRatio = `${state.settings.width}/${state.settings.height}`; applyFit();
   $('#tbProject').textContent = state.name || '';
-  history.length = 0; hIdx = -1; selText = null;
+  history.length = 0; hIdx = -1; selText = null; hideTextEditors();
   const hasCaps = state.captions && (state.captions.items || []).length;
   $('#subStyle').classList.toggle('hidden', !hasCaps);
   if (hasCaps && state.captions.style) {
@@ -1754,6 +1754,7 @@ function initTextPanel() {
   ['txText', 'txStart', 'txDur', 'txSize', 'txAnim', 'txColor', 'txOutline', 'txFont', 'txBox', 'txBoxOn', 'txGlow'].forEach((id) => { $('#' + id).addEventListener('input', upd); $('#' + id).addEventListener('change', () => { upd(); snapshot(); }); });
   $('#txAnim').addEventListener('change', () => { const t = currentText(); if (t) { seek(t.start); if (!playing) { play(); setTimeout(() => { if (playing) pause(); }, 1300); } } });
 }
+function hideTextEditors() { $('#textEditor')?.classList.add('hidden'); $('#imgEditor')?.classList.add('hidden'); }
 function currentText() { return (state.texts || []).find((t) => t.id === selText); }
 async function addImageOverlay(pathArg) {
   const files = pathArg ? [pathArg] : (await caplis.openMedia()) || []; const f = files[0]; if (!f) return;
@@ -2318,7 +2319,7 @@ function createNewProject() {
   previewingVersion = null; $('#verPreview').classList.add('hidden'); updateVersionChip(); renderFxPanel();
   $('#newDialog').classList.add('hidden');
   $('#stage').style.aspectRatio = `${w}/${h}`; applyFit();
-  history.length = 0; hIdx = -1; playT = 0; selText = null;
+  history.length = 0; hIdx = -1; playT = 0; selText = null; hideTextEditors();
   renderSubList(); renderTextList(); $('#subStyle').classList.add('hidden'); $('#textEditor').classList.add('hidden');
   const canal = $('#newCanal').value;
   if (canal) state.viralis = { canal }; // el proyecto queda en el apartado de su canal
