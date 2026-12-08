@@ -1069,7 +1069,10 @@ function trimToCursor(side) {
   const it = videoLayout().items.find((x) => playT > x.start + 0.05 && playT < x.start + x.d - 0.05);
   if (!it) { toast('Pon el cursor dentro de un clip de vídeo.'); return; }
   const c = it.c, cs = c.speed || 1, off = (playT - it.start) * cs;
-  if (side === 'start') { c.in += off; seek(it.start); } else c.out = c.in + off;
+  const idx = state.video.indexOf(c), next = state.video[idx + 1];
+  const plain = !it.td && !(next && next.transition && next.transition.type);
+  if (plain) { const t = playT; if (side === 'start') { rippleCut(it.start, t); seek(it.start); } else rippleCut(t, it.start + it.d); } // lo de después se adelanta
+  else if (side === 'start') { c.in += off; seek(it.start); } else c.out = c.in + off;
   state.sel = { kind: 'video', id: c.id };
   renderAll(); snapshot();
 }
